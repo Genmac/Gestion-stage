@@ -1,0 +1,167 @@
+// src/middleware/upload.js
+// Le dépôt de fichier, commun à toutes les routes qui reçoivent un fichier.
+//
+// Utilisation dans une route, toujours dans cet ordre :
+//   router.post('/', authentifier, exigerRole('etudiant'),
+//     upload.single('fichier'), validerContenuFichier,
+//     controleur.action,
+//     gererErreurUpload);
+//
+// Trois contrôles, du plus simple au plus sûr :
+//   1. upload (multer)       : refuse au-delà de 10 Mo et les extensions non autorisées ;
+//   2. validerContenuFichier : lit les premiers octets pour vérifier que le CONTENU
+//                              correspond à l'extension (un .exe renommé en .pdf est refusé) ;
+//   3. gererErreurUpload     : transforme les erreurs en réponse JSON et supprime le fichier rejeté.
+//
+// Le dossier uploads/ n'est JAMAIS servi en statique : un fichier ne sort que par une route
+// qui vérifie la règle d'accès au stage (services/acces.js).
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const multer = require('multer');
+
+const DOSSIER_UPLOADS = 'uploads';
+const TAILLE_MAXIMALE = 10 * 1024 * 1024; // 10 Mo, en octets
+const EXTENSIONS_AUTORISEES = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
+
+//On le dossier crée au démarrage s'il manque
+fs.mkdirSync(DOSSIER_UPLOADS, { recursive: true });
+
+// ----- 1. Réception du fichier par multer -----
+
+// Nom aléatoire : on ne garde jamais le nom choisi par l'utilisateur sur le disque
+// (il pourrait contenir « ../ » ou écraser le fichier d'un autre). Le vrai nom reste
+// disponible dans req.file.originalname, à enregistrer dans la table documents.
+const stockage = multer.diskStorage({
+  destination: DOSSIER_UPLOADS,
+  filename: function (req, fichier, rappel) {
+    const extension = path.extname(fichier.originalname).toLowerCase();
+    rappel(null, crypto.randomUUID() + extension);
+  },
+});
+
+// Premier tri, sur l'extension
+// Appelé par multer avant d'écrire le fichier : un type refusé n'arrive jamais sur le disque.
+function filtrerExtension(req, fichier, rappel) {
+  const extension = path.extname(fichier.originalname).toLowerCase();
+  if (!EXTENSIONS_AUTORISEES.includes(extension)) {
+    const erreur = new Error('Type de fichier refusé. Formats acceptés : PDF, JPEG, PNG, WEBP.');
+    erreur.code = 'TYPE_FICHIER_REFUSE';
+    return rappel(erreur);
+  }
+  rappel(null, true);
+}
+
+const upload = multer({
+  storage: stockage,
+  fileFilter: filtrerExtension,
+  limits: { fileSize: TAILLE_MAXIMALE, files: 1 },
+});
+
+// ----- 2. Vérification du contenu réel -----
+
+// Lit les 12 premiers octets du fichier .
+async function lireDebutFichier(chemin) {
+  const descripteur = await fs.promises.open(chemin, 'r');
+  try {
+    const tampon = Buffer.alloc(12);
+    await descripteur.read(tampon, 0, 12, 0);
+    return tampon;
+  } finally {
+    await descripteur.close();
+  }
+}
+
+// Le contenu correspond-il à l'extension annoncée ?
+function contenuCorrespondAExtension(debut, extension) {
+  if (extension === '.pdf') {
+    // « %PDF »
+    return debut.toString('latin1', 0, 4) === '%PDF';
+  }
+  if (extension === '.jpg' || extension === '.jpeg') {
+    return debut[0] === 0xff && debut[1] === 0xd8 && debut[2] === 0xff;
+  }
+  if (extension === '.png') {
+    // 0x89 puis « PNG »
+    return debut[0] === 0x89 && debut.toString('latin1', 1, 4) === 'PNG';
+  }
+  if (extension === '.webp') {
+    // « RIFF », 4 octets de taille, puis « WEBP »
+    return debut.toString('latin1', 0, 4) === 'RIFF' && debut.toString('latin1', 8, 12) === 'WEBP';
+  }
+  return false;
+}
+
+// Middleware : à placer juste après upload.single('fichier').
+// Sans fichier, on laisse passer : c'est le contrôleur qui décide si le fichier est obligatoire.
+async function validerContenuFichier(req, res, next) {
+  if (!req.file) {
+    return next();
+  }
+  try {
+    const debut = await lireDebutFichier(req.file.path);
+    const extension = path.extname(req.file.filename).toLowerCase();
+    if (!contenuCorrespondAExtension(debut, extension)) {
+      await supprimerFichierDepose(req);
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Le contenu du fichier ne correspond pas à son type. Formats acceptés : PDF, JPEG, PNG, WEBP.' },
+      });
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ----- 3. Nettoyage et erreurs -----
+
+// Supprime le fichier reçu, quand la demande est refusée (contenu faux, mauvais statut, erreur SQL…).
+// À appeler aussi dans le contrôleur avant chaque « return res.status(400 / 403 / 404 / 409) »
+// qui suit le dépôt. Ne lève jamais d'erreur : un fichier déjà absent n'est pas un problème.
+async function supprimerFichierDepose(req) {
+  if (!req.file) {
+    return;
+  }
+  try {
+    await fs.promises.unlink(req.file.path);
+  } catch (err) {
+    console.error('Fichier déposé non supprimé :', req.file.path, err.message);
+  }
+}
+
+// Gestionnaire d'erreurs (4 paramètres) : à placer en DERNIER dans la route.
+// Il reçoit les erreurs de multer, et aussi celles du contrôleur (next(err)).
+// Dans tous les cas le fichier est supprimé ; les erreurs qu'il ne connaît pas
+// sont passées au gestionnaire final (middleware/erreurs.js), qui répond 500.
+async function gererErreurUpload(err, req, res, next) {
+  await supprimerFichierDepose(req);
+
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({
+      success: false,
+      error: { code: 'FICHIER_TROP_GROS', message: 'Le fichier dépasse la taille maximale de 10 Mo.' },
+    });
+  }
+  if (err.code === 'TYPE_FICHIER_REFUSE') {
+    return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: err.message } });
+  }
+  if (err.code === 'LIMIT_UNEXPECTED_FILE' || err.code === 'LIMIT_FILE_COUNT') {
+    return res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Envoyez un seul fichier, dans le champ « fichier ».' },
+    });
+  }
+  if (err instanceof multer.MulterError) {
+    return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Le fichier envoyé est invalide.' } });
+  }
+  next(err);
+}
+
+module.exports = {
+  upload,
+  validerContenuFichier,
+  supprimerFichierDepose,
+  gererErreurUpload,
+};

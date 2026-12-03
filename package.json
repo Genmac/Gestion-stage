@@ -1,0 +1,27 @@
+{
+  "name": "gestion-stages",
+  "version": "1.0.0",
+  "description": "Plateforme de gestion de stage",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "db:schema": "node db/schema.js",
+    "db:seed": "node db/seed.js",
+    "db:reset": "node db/schema.js && node db/seed.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.5",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1"
+  }
+}

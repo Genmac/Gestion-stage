@@ -1,0 +1,70 @@
+// src/middleware/authentifier.js
+// authentifier : vérifie le jeton, recharge l'utilisateur en base et le range dans req.utilisateur.
+// exigerRole   : laisse passer seulement certains rôles.
+// Ordre sur une route protégée : authentifier, puis exigerRole(...) si besoin.
+
+const jwt = require('jsonwebtoken');
+const authService = require('../services/auth');
+
+function repondreNonAuthentifie(res, message) {
+  return res.status(401).json({ success: false, error: { code: 'NON_AUTHENTIFIE', message: message } });
+}
+
+async function authentifier(req, res, next) {
+  try {
+    // Le front envoie l'en-tête :  Authorization: Bearer <jeton>
+    const entete = req.headers.authorization;
+    if (!entete || !entete.startsWith('Bearer ')) {
+      return repondreNonAuthentifie(res, 'Vous devez être connecté.');
+    }
+    const jeton = entete.slice('Bearer '.length);
+
+    // jwt.verify vérifie la signature et la date d'expiration.
+    let contenuJeton;
+    try {
+      contenuJeton = jwt.verify(jeton, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    } catch (err) {
+      return repondreNonAuthentifie(res, 'Session expirée ou invalide. Reconnectez-vous.');
+    }
+
+    // On relit le compte À CHAQUE requête : un compte désactivé ou modifié
+    // est pris en compte tout de suite, sans attendre l'expiration du jeton
+    const utilisateur = await authService.trouverUtilisateurParId(contenuJeton.id);
+    if (!utilisateur) {
+      return repondreNonAuthentifie(res, 'Ce compte n\'existe plus.');
+    }
+    // 401 : le front déconnecte l'utilisateur sur un 401
+    if (utilisateur.statut === 'desactive') {
+      return repondreNonAuthentifie(res, 'Votre compte est désactivé. Contactez l\'administration.');
+    }
+
+    req.utilisateur = utilisateur;
+
+    // Première connexion : tant que le mot de passe donné par l'admin n'est pas changé,
+    // seules les routes de son propre compte (/api/auth/...) restent ouvertes
+    if (utilisateur.premiere_connexion && req.baseUrl !== '/api/auth') {
+      return res.status(403).json({ success: false, error: { code: 'ACCES_REFUSE', message: 'Vous devez d\'abord changer votre mot de passe.' } });
+    }
+
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Utilisation dans une route : exigerRole('admin')  ou  exigerRole('encadrant', 'admin')
+// C'est la seule fonction du projet qui fabrique une fonction : Express attend un middleware
+// (req, res, next), et c'est la façon la plus courte de lui donner la liste des rôles autorisés.
+function exigerRole(...rolesAutorises) {
+  return function verifierRole(req, res, next) {
+    if (!rolesAutorises.includes(req.utilisateur.role)) {
+      return res.status(403).json({ success: false, error: { code: 'ACCES_REFUSE', message: 'Vous n\'avez pas accès à cette action.' } });
+    }
+    next();
+  };
+}
+
+module.exports = {
+  authentifier,
+  exigerRole,
+};
