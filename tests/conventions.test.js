@@ -21,3 +21,4 @@ require('./conventions/etape2-lecture');
 require('./conventions/etape3-a-traiter');
 require('./conventions/etape4-etudiant');
 require('./conventions/etape5-circuit');
+require('./conventions/etape6-refus-generation');

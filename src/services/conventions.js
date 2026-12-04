@@ -320,6 +320,115 @@ async function corrigerConvention(conventionId, stageId, ancienStatut, motif, ut
   }
 }
 
+// ===================== LA PARTIE DE L'ADMIN =====================
+
+// validee_encadrant → refusee ET stage declare → annule, dans UNE transaction :
+// ou les deux changent, ou aucun. Deux lignes d'historique : une pour la convention,
+// une pour le stage. Le même motif est gardé dans conventions.motif et stages.motif_annulation.
+// Renvoie true si c'est fait, false si l'un des deux statuts a changé entre-temps.
+async function refuserConvention(conventionId, stageId, motif, utilisateurId) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+
+    const resultatConvention = await client.query(
+      `UPDATE conventions SET statut = 'refusee', motif = $2
+       WHERE id = $1 AND statut = 'validee_encadrant'`,
+      [conventionId, motif]
+    );
+    if (resultatConvention.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+
+    const resultatStage = await client.query(
+      `UPDATE stages SET statut = 'annule', motif_annulation = $2
+       WHERE id = $1 AND statut = 'declare'`,
+      [stageId, motif]
+    );
+    if (resultatStage.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'convention', $2, 'validee_encadrant', 'refusee', $3, $4)`,
+      [stageId, conventionId, motif, utilisateurId]
+    );
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'stage', $1, 'declare', 'annule', $2, $3)`,
+      [stageId, motif, utilisateurId]
+    );
+
+    await client.query('COMMIT');
+    return true;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// « CONV-2026-0006 » : l'année en cours, puis le numéro de la séquence sur 4 chiffres.
+function fabriquerNumeroConvention(numeroDeSequence) {
+  const annee = new Date().getFullYear();
+  return 'CONV-' + annee + '-' + String(numeroDeSequence).padStart(4, '0');
+}
+
+// validee_encadrant → generee, avec le numéro, en une seule transaction.
+// Renvoie le numéro de la convention, ou null si elle n'est plus « validee_encadrant »
+// (le contrôleur répondra 409).
+//
+// - FOR UPDATE verrouille la ligne : si deux admins cliquent en même temps, le second attend,
+//   puis constate que le statut a changé et ne trouve rien. Un seul numéro est consommé.
+// - Le numéro est attribué UNE SEULE fois : s'il existe déjà (régénération après une correction),
+//   on le garde et la séquence n'avance pas.
+// (À l'étape du PDF, sa création sera ajoutée ici, entre le numéro et la mise à jour.)
+async function genererConvention(conventionId, stageId, utilisateurId) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+
+    const verrou = await client.query(
+      `SELECT numero FROM conventions
+       WHERE id = $1 AND statut = 'validee_encadrant'
+       FOR UPDATE`,
+      [conventionId]
+    );
+    if (verrou.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+
+    let numero = verrou.rows[0].numero;
+    if (numero === null) {
+      const sequence = await client.query(`SELECT nextval('seq_numero_convention') AS valeur`);
+      numero = fabriquerNumeroConvention(sequence.rows[0].valeur);
+    }
+
+    await client.query(
+      `UPDATE conventions SET statut = 'generee', numero = $2 WHERE id = $1`,
+      [conventionId, numero]
+    );
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'convention', $2, 'validee_encadrant', 'generee', $3, $4)`,
+      [stageId, conventionId, 'Convention ' + numero, utilisateurId]
+    );
+
+    await client.query('COMMIT');
+    return numero;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   trouverStageIdDeLaConvention,
   lireConventionComplete,
@@ -335,4 +444,6 @@ module.exports = {
   confirmerConvention,
   validerConvention,
   corrigerConvention,
+  refuserConvention,
+  genererConvention,
 };

@@ -25,4 +25,8 @@ router.post('/:id/confirmer', authentifier, exigerRole('maitre_stage'), conventi
 router.post('/:id/valider', authentifier, exigerRole('encadrant'), conventionsController.valider);
 router.post('/:id/corriger', authentifier, exigerRole('maitre_stage', 'encadrant', 'admin'), conventionsController.corriger);
 
+// La partie de l'admin
+router.post('/:id/refuser', authentifier, exigerRole('admin'), conventionsController.refuser);
+router.post('/:id/generer', authentifier, exigerRole('admin'), conventionsController.generer);
+
 module.exports = router;

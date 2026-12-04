@@ -650,6 +650,96 @@ async function corriger(req, res, next) {
   }
 }
 
+// ===================== LA PARTIE DE L'ADMIN =====================
+
+// POST /api/conventions/:id/refuser   corps : { motif }   (admin)
+// La preuve d'acceptation n'est pas valable : la convention est refusée ET le stage annulé.
+// L'étudiant pourra déclarer un nouveau stage (un stage annulé ne compte plus dans la limite annuelle).
+async function refuser(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const messageMotif = verifierMotif(req.body);
+    if (messageMotif !== null) {
+      return repondreErreurValidation(res, messageMotif);
+    }
+    const motif = req.body.motif.trim();
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (convention.statut !== 'validee_encadrant') {
+      return repondreConflit(res, 'Cette convention ne peut pas être refusée dans son état actuel.');
+    }
+    if (stage.statut !== 'declare') {
+      return repondreConflit(res, 'Le stage n\'est plus à l\'état « déclaré » : la convention ne peut pas être refusée.');
+    }
+
+    const refusee = await conventionsService.refuserConvention(conventionId, stage.id, motif, req.utilisateur.id);
+    if (!refusee) {
+      return repondreConflit(res, 'Cette convention ne peut pas être refusée dans son état actuel.');
+    }
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    const nomAdmin = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    await notifier(
+      stage.etudiant_id,
+      nomAdmin + ' a refusé votre convention : ' + motif + ' Votre stage est annulé : vous pouvez en déclarer un nouveau.',
+      'etudiant.html#convention'
+    );
+
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/conventions/:id/generer   (admin)
+// L'admin a vérifié la preuve d'acceptation : la convention reçoit son numéro officiel.
+// (Le PDF lui-même sera ajouté à l'étape suivante.)
+async function generer(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (convention.statut !== 'validee_encadrant') {
+      return repondreConflit(res, 'Cette convention n\'est pas prête à être générée.');
+    }
+
+    const numero = await conventionsService.genererConvention(conventionId, stage.id, req.utilisateur.id);
+    if (numero === null) {
+      return repondreConflit(res, 'Cette convention n\'est pas prête à être générée.');
+    }
+
+    await notifier(
+      stage.etudiant_id,
+      'Votre convention ' + numero + ' est générée : téléchargez-la, faites-la signer, puis déposez le scan.',
+      'etudiant.html#convention'
+    );
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   listerATraiter,
   lire,
@@ -659,4 +749,6 @@ module.exports = {
   confirmer,
   valider,
   corriger,
+  refuser,
+  generer,
 };
