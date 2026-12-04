@@ -11,7 +11,13 @@ const conventionsController = require('../controllers/conventions');
 
 const router = express.Router();
 
+// Lectures
 router.get('/a-traiter', authentifier, exigerRole('maitre_stage', 'encadrant', 'admin'), conventionsController.listerATraiter);
 router.get('/:id', authentifier, conventionsController.lire);
+
+// Partie de l'étudiant
+router.post('/', authentifier, exigerRole('etudiant'), conventionsController.creer);
+router.put('/:id', authentifier, exigerRole('etudiant'), conventionsController.modifier);
+router.post('/:id/soumettre', authentifier, exigerRole('etudiant'), conventionsController.soumettre);
 
 module.exports = router;

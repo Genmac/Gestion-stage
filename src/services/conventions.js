@@ -1,5 +1,5 @@
 // src/services/conventions.js
-// Requêtes SQL des conventions (et, plus tard, leurs transactions).
+// Requêtes SQL des conventions (et leurs transactions).
 // Ce fichier ne vérifie aucune règle métier et ne touche jamais à « res » :
 // les vérifications sont dans controllers/conventions.js.
 
@@ -55,6 +55,25 @@ async function lireConventionComplete(conventionId) {
      LEFT JOIN maitres_stage ms ON ms.utilisateur_id = s.maitre_stage_id
      LEFT JOIN utilisateurs ua ON ua.id = s.encadrant_id
      WHERE c.id = $1`,
+    [conventionId]
+  );
+  if (resultat.rows.length === 0) {
+    return null;
+  }
+  return resultat.rows[0];
+}
+
+// La convention « brute » : seulement ses propres colonnes, sans les jointures.
+// Sert aux vérifications des actions (statut actuel, champs remplis, dates actuelles).
+// Renvoie null si elle n'existe pas.
+async function lireConventionBrute(conventionId) {
+  const resultat = await db.query(
+    `SELECT id, stage_id, sujet, missions,
+            to_char(date_debut, 'YYYY-MM-DD') AS date_debut,
+            to_char(date_fin, 'YYYY-MM-DD') AS date_fin,
+            gratification, statut
+     FROM conventions
+     WHERE id = $1`,
     [conventionId]
   );
   if (resultat.rows.length === 0) {
@@ -135,11 +154,89 @@ async function listerATraiterAdminTous() {
   return resultat.rows;
 }
 
+// ===================== PARTIE DE L'ÉTUDIANT =====================
+
+// Une convention existe-t-elle déjà pour ce stage ? (une seule par stage)
+async function conventionExistePourStage(stageId) {
+  const resultat = await db.query(
+    'SELECT 1 FROM conventions WHERE stage_id = $1',
+    [stageId]
+  );
+  return resultat.rows.length > 0;
+}
+
+// Crée le brouillon. Les champs absents valent null : un brouillon peut être incomplet.
+// Renvoie l'id de la convention créée.
+// La création d'un brouillon n'est pas un changement de statut : pas de ligne d'historique.
+async function creerBrouillon(stageId, champs) {
+  const resultat = await db.query(
+    `INSERT INTO conventions (stage_id, sujet, missions, date_debut, date_fin, gratification)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id`,
+    [stageId, champs.sujet, champs.missions, champs.date_debut, champs.date_fin, champs.gratification]
+  );
+  return resultat.rows[0].id;
+}
+
+// Modifie seulement les champs fournis : COALESCE garde l'ancienne valeur quand le nouveau est null.
+// « AND statut IN (...) » : si la convention a changé de statut entre-temps (soumise par
+// un autre onglet, par exemple), rien n'est modifié.
+// Renvoie true si la modification a eu lieu, false sinon (le contrôleur répondra 409).
+async function modifierBrouillon(conventionId, champs) {
+  const resultat = await db.query(
+    `UPDATE conventions
+     SET sujet = COALESCE($2::varchar, sujet),
+         missions = COALESCE($3::text, missions),
+         date_debut = COALESCE($4::date, date_debut),
+         date_fin = COALESCE($5::date, date_fin),
+         gratification = COALESCE($6::numeric, gratification)
+     WHERE id = $1 AND statut IN ('brouillon', 'a_corriger')`,
+    [conventionId, champs.sujet, champs.missions, champs.date_debut, champs.date_fin, champs.gratification]
+  );
+  return resultat.rowCount > 0;
+}
+
+// brouillon (ou a_corriger) → soumise, avec la ligne d'historique, en une seule transaction.
+// ancienStatut : le VRAI statut d'avant, qui sert à la fois à la condition du UPDATE
+// et à l'historique.
+// Renvoie true si c'est fait, false si le statut a changé entre-temps (le contrôleur répondra 409).
+async function soumettreConvention(conventionId, stageId, ancienStatut, utilisateurId) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+    const resultat = await client.query(
+      `UPDATE conventions SET statut = 'soumise' WHERE id = $1 AND statut = $2`,
+      [conventionId, ancienStatut]
+    );
+    if (resultat.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'convention', $2, $3, 'soumise', NULL, $4)`,
+      [stageId, conventionId, ancienStatut, utilisateurId]
+    );
+    await client.query('COMMIT');
+    return true;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();   // rend la connexion ; sans ça, le serveur finit par se bloquer
+  }
+}
+
 module.exports = {
   trouverStageIdDeLaConvention,
   lireConventionComplete,
+  lireConventionBrute,
   listerATraiterMaitreStage,
   listerATraiterEncadrant,
   listerATraiterAdminDepartement,
   listerATraiterAdminTous,
+  conventionExistePourStage,
+  creerBrouillon,
+  modifierBrouillon,
+  soumettreConvention,
 };

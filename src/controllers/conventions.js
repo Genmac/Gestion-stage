@@ -4,8 +4,9 @@
 
 const conventionsService = require('../services/conventions');
 const { trouverStageAccessible } = require('../services/acces');
+const { notifier } = require('../services/notifications');
 
-// ----- Petites fonctions communes -----
+// ===================== PETITES FONCTIONS COMMUNES =====================
 
 function repondreIdentifiantInvalide(res) {
   return res.status(400).json({
@@ -21,6 +22,51 @@ function repondreConventionIntrouvable(res) {
     success: false,
     error: { code: 'INTROUVABLE', message: 'Cette convention est introuvable.' },
   });
+}
+
+function repondreErreurValidation(res, message) {
+  return res.status(400).json({
+    success: false,
+    error: { code: 'VALIDATION_ERROR', message: message },
+  });
+}
+
+function repondreConflit(res, message) {
+  return res.status(409).json({
+    success: false,
+    error: { code: 'CONFLIT', message: message },
+  });
+}
+
+function repondreAccesRefuse(res, message) {
+  return res.status(403).json({
+    success: false,
+    error: { code: 'ACCES_REFUSE', message: message },
+  });
+}
+
+// Lit l'identifiant de l'URL. Renvoie l'entier, ou null s'il est invalide.
+function lireIdentifiantConvention(req) {
+  const conventionId = Number(req.params.id);
+  if (!Number.isInteger(conventionId) || conventionId <= 0) {
+    return null;
+  }
+  return conventionId;
+}
+
+// Charge la convention et vérifie que l'utilisateur a le droit de voir son stage.
+// Renvoie { convention, stage }, ou null si elle n'existe pas OU si l'utilisateur
+// n'a pas le droit de la voir (le contrôleur répond 404 dans les deux cas).
+async function chargerConventionEtStage(utilisateur, conventionId) {
+  const convention = await conventionsService.lireConventionBrute(conventionId);
+  if (convention === null) {
+    return null;
+  }
+  const stage = await trouverStageAccessible(utilisateur, convention.stage_id);
+  if (stage === null) {
+    return null;
+  }
+  return { convention: convention, stage: stage };
 }
 
 // Met en forme la ligne SQL (à plat) en un objet plus lisible pour le client.
@@ -86,7 +132,151 @@ function presenterConvention(ligne) {
   };
 }
 
-// ----- Lectures -----
+// ===================== VÉRIFICATION DES CHAMPS =====================
+// Les champs sont tous facultatifs (un brouillon peut être incomplet) :
+// « undefined » veut dire « non envoyé », donc rien à vérifier.
+// Chaque fonction renvoie un message d'erreur en français, ou null si tout va bien.
+
+const FORMAT_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const GRATIFICATION_MAXIMALE = 9999999999;   // limite de la colonne NUMERIC(12, 2)
+
+// « 2026-02-30 » a le bon format mais n'existe pas : on le détecte en recalculant la date.
+function dateValide(texte) {
+  if (typeof texte !== 'string' || !FORMAT_DATE.test(texte)) {
+    return false;
+  }
+  const date = new Date(texte + 'T00:00:00Z');
+  if (Number.isNaN(date.getTime())) {
+    return false;
+  }
+  return date.toISOString().slice(0, 10) === texte;
+}
+
+function verifierTextes(corps) {
+  if (corps.sujet !== undefined) {
+    if (typeof corps.sujet !== 'string' || corps.sujet.trim() === '') {
+      return 'Le sujet ne peut pas être vide.';
+    }
+    if (corps.sujet.trim().length > 255) {
+      return 'Le sujet ne doit pas dépasser 255 caractères.';
+    }
+  }
+  if (corps.missions !== undefined) {
+    if (typeof corps.missions !== 'string' || corps.missions.trim() === '') {
+      return 'Les missions ne peuvent pas être vides.';
+    }
+  }
+  return null;
+}
+
+// dateDebutActuelle et dateFinActuelle : les dates déjà enregistrées (ou null).
+// Elles servent quand un seul des deux champs est envoyé : on compare avec l'autre, déjà en base.
+function verifierDates(corps, dateDebutActuelle, dateFinActuelle) {
+  if (corps.date_debut !== undefined && !dateValide(corps.date_debut)) {
+    return 'La date de début est invalide (format attendu : AAAA-MM-JJ).';
+  }
+  if (corps.date_fin !== undefined && !dateValide(corps.date_fin)) {
+    return 'La date de fin est invalide (format attendu : AAAA-MM-JJ).';
+  }
+
+  let dateDebut = dateDebutActuelle;
+  if (corps.date_debut !== undefined) {
+    dateDebut = corps.date_debut;
+  }
+  let dateFin = dateFinActuelle;
+  if (corps.date_fin !== undefined) {
+    dateFin = corps.date_fin;
+  }
+
+  // Les dates « AAAA-MM-JJ » se comparent correctement comme du texte
+  if (dateDebut && dateFin && dateFin <= dateDebut) {
+    return 'La date de fin doit être postérieure à la date de début.';
+  }
+  return null;
+}
+
+function verifierGratification(corps) {
+  if (corps.gratification === undefined) {
+    return null;
+  }
+  const valeur = corps.gratification;
+  if (typeof valeur !== 'number' || !Number.isFinite(valeur) || valeur < 0 || valeur > GRATIFICATION_MAXIMALE) {
+    return 'La gratification doit être un nombre positif ou nul (en FCFA par mois).';
+  }
+  return null;
+}
+
+function verifierChampsConvention(corps, dateDebutActuelle, dateFinActuelle) {
+  const erreurTextes = verifierTextes(corps);
+  if (erreurTextes !== null) {
+    return erreurTextes;
+  }
+  const erreurDates = verifierDates(corps, dateDebutActuelle, dateFinActuelle);
+  if (erreurDates !== null) {
+    return erreurDates;
+  }
+  return verifierGratification(corps);
+}
+
+// Aucun des cinq champs n'est envoyé : il n'y a rien à modifier.
+function aucunChampFourni(corps) {
+  return corps.sujet === undefined
+    && corps.missions === undefined
+    && corps.date_debut === undefined
+    && corps.date_fin === undefined
+    && corps.gratification === undefined;
+}
+
+// Prépare les valeurs pour le service : les champs non envoyés valent null
+// (la base les laisse vides à la création, et garde l'ancienne valeur à la modification).
+function preparerChamps(corps) {
+  const champs = {
+    sujet: null,
+    missions: null,
+    date_debut: null,
+    date_fin: null,
+    gratification: null,
+  };
+  if (corps.sujet !== undefined) {
+    champs.sujet = corps.sujet.trim();
+  }
+  if (corps.missions !== undefined) {
+    champs.missions = corps.missions.trim();
+  }
+  if (corps.date_debut !== undefined) {
+    champs.date_debut = corps.date_debut;
+  }
+  if (corps.date_fin !== undefined) {
+    champs.date_fin = corps.date_fin;
+  }
+  if (corps.gratification !== undefined) {
+    champs.gratification = corps.gratification;
+  }
+  return champs;
+}
+
+// Pour soumettre, TOUS les champs doivent être remplis : on dit lequel manque.
+// Renvoie le message, ou null si la convention est complète.
+function trouverChampManquant(convention) {
+  if (convention.sujet === null || convention.sujet.trim() === '') {
+    return 'Le sujet est obligatoire pour soumettre la convention.';
+  }
+  if (convention.missions === null || convention.missions.trim() === '') {
+    return 'Les missions sont obligatoires pour soumettre la convention.';
+  }
+  if (convention.date_debut === null) {
+    return 'La date de début est obligatoire pour soumettre la convention.';
+  }
+  if (convention.date_fin === null) {
+    return 'La date de fin est obligatoire pour soumettre la convention.';
+  }
+  if (convention.gratification === null) {
+    return 'La gratification est obligatoire pour soumettre la convention (0 s\'il n\'y en a pas).';
+  }
+  return null;
+}
+
+// ===================== LECTURES =====================
 
 // GET /api/conventions/a-traiter
 // Les conventions qui attendent une action de la personne connectée.
@@ -115,8 +305,8 @@ async function listerATraiter(req, res, next) {
 // GET /api/conventions/:id
 async function lire(req, res, next) {
   try {
-    const conventionId = Number(req.params.id);
-    if (!Number.isInteger(conventionId) || conventionId <= 0) {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
       return repondreIdentifiantInvalide(res);
     }
 
@@ -137,7 +327,154 @@ async function lire(req, res, next) {
   }
 }
 
+// ===================== PARTIE DE L'ÉTUDIANT =====================
+
+// POST /api/conventions   corps : { stage_id, sujet?, missions?, date_debut?, date_fin?, gratification? }
+async function creer(req, res, next) {
+  try {
+    const corps = req.body;
+
+    if (typeof corps.stage_id !== 'number' || !Number.isInteger(corps.stage_id) || corps.stage_id <= 0) {
+      return repondreErreurValidation(res, 'Identifiant de stage invalide.');
+    }
+    const messageErreur = verifierChampsConvention(corps, null, null);
+    if (messageErreur !== null) {
+      return repondreErreurValidation(res, messageErreur);
+    }
+
+    // 404 si le stage n'existe pas OU si l'utilisateur n'a pas le droit de le voir
+    const stage = await trouverStageAccessible(req.utilisateur, corps.stage_id);
+    if (stage === null) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'INTROUVABLE', message: 'Ce stage est introuvable.' },
+      });
+    }
+    if (stage.etudiant_id !== req.utilisateur.id) {
+      return repondreAccesRefuse(res, 'Vous ne pouvez créer une convention que pour votre propre stage.');
+    }
+    if (stage.statut !== 'declare') {
+      return repondreConflit(res, 'Une convention ne peut être créée que pour un stage déclaré.');
+    }
+    if (await conventionsService.conventionExistePourStage(stage.id)) {
+      return repondreConflit(res, 'Une convention existe déjà pour ce stage.');
+    }
+
+    const conventionId = await conventionsService.creerBrouillon(stage.id, preparerChamps(corps));
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    return res.status(201).json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    // 23505 : violation d'unicité. Deux créations en même temps ont passé la vérification
+    // ci-dessus ; la base (stage_id UNIQUE) a arrêté la seconde.
+    if (err.code === '23505') {
+      return repondreConflit(res, 'Une convention existe déjà pour ce stage.');
+    }
+    next(err);
+  }
+}
+
+// PUT /api/conventions/:id   corps : un ou plusieurs de { sujet, missions, date_debut, date_fin, gratification }
+async function modifier(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (stage.etudiant_id !== req.utilisateur.id) {
+      return repondreAccesRefuse(res, 'Seul l\'étudiant du stage peut modifier sa convention.');
+    }
+    // Après la génération, le contenu est figé : seul l'admin peut la renvoyer en « à corriger »
+    if (convention.statut !== 'brouillon' && convention.statut !== 'a_corriger') {
+      return repondreConflit(res, 'La convention ne peut plus être modifiée.');
+    }
+
+    const corps = req.body;
+    if (aucunChampFourni(corps)) {
+      return repondreErreurValidation(res, 'Envoyez au moins un champ à modifier.');
+    }
+    const messageErreur = verifierChampsConvention(corps, convention.date_debut, convention.date_fin);
+    if (messageErreur !== null) {
+      return repondreErreurValidation(res, messageErreur);
+    }
+
+    const modifiee = await conventionsService.modifierBrouillon(conventionId, preparerChamps(corps));
+    if (!modifiee) {
+      return repondreConflit(res, 'La convention ne peut plus être modifiée.');
+    }
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/conventions/:id/soumettre
+async function soumettre(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (stage.etudiant_id !== req.utilisateur.id) {
+      return repondreAccesRefuse(res, 'Seul l\'étudiant du stage peut soumettre sa convention.');
+    }
+    if (convention.statut !== 'brouillon' && convention.statut !== 'a_corriger') {
+      return repondreConflit(res, 'Cette convention ne peut pas être soumise dans son état actuel.');
+    }
+
+    const champManquant = trouverChampManquant(convention);
+    if (champManquant !== null) {
+      return repondreErreurValidation(res, champManquant);
+    }
+
+    // Sans compte rattaché, personne ne pourrait confirmer la convention
+    if (stage.maitre_stage_id === null) {
+      return repondreConflit(res, 'Votre maître de stage n\'a pas encore de compte : l\'administration doit le créer avant que vous puissiez soumettre.');
+    }
+
+    const soumise = await conventionsService.soumettreConvention(
+      conventionId, stage.id, convention.statut, req.utilisateur.id
+    );
+    if (!soumise) {
+      return repondreConflit(res, 'Cette convention ne peut pas être soumise dans son état actuel.');
+    }
+
+    // Après le COMMIT : une notification ratée n'annule jamais la soumission
+    const nomEtudiant = req.utilisateur.prenom + ' ' + req.utilisateur.nom;
+    await notifier(
+      stage.maitre_stage_id,
+      nomEtudiant + ' a soumis sa convention : elle est à confirmer.',
+      'maitre-stage.html#conventions'
+    );
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   listerATraiter,
   lire,
+  creer,
+  modifier,
+  soumettre,
 };
