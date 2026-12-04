@@ -20,4 +20,9 @@ router.post('/', authentifier, exigerRole('etudiant'), conventionsController.cre
 router.put('/:id', authentifier, exigerRole('etudiant'), conventionsController.modifier);
 router.post('/:id/soumettre', authentifier, exigerRole('etudiant'), conventionsController.soumettre);
 
+// Le circuit des validateurs
+router.post('/:id/confirmer', authentifier, exigerRole('maitre_stage'), conventionsController.confirmer);
+router.post('/:id/valider', authentifier, exigerRole('encadrant'), conventionsController.valider);
+router.post('/:id/corriger', authentifier, exigerRole('maitre_stage', 'encadrant', 'admin'), conventionsController.corriger);
+
 module.exports = router;

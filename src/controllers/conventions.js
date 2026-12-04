@@ -4,7 +4,7 @@
 
 const conventionsService = require('../services/conventions');
 const { trouverStageAccessible } = require('../services/acces');
-const { notifier } = require('../services/notifications');
+const { notifier, notifierAdminsDuDepartement } = require('../services/notifications');
 
 // ===================== PETITES FONCTIONS COMMUNES =====================
 
@@ -67,6 +67,11 @@ async function chargerConventionEtStage(utilisateur, conventionId) {
     return null;
   }
   return { convention: convention, stage: stage };
+}
+
+// « Prénom Nom », pour les messages des notifications.
+function nomComplet(prenom, nom) {
+  return prenom + ' ' + nom;
 }
 
 // Met en forme la ligne SQL (à plat) en un objet plus lisible pour le client.
@@ -139,6 +144,7 @@ function presenterConvention(ligne) {
 
 const FORMAT_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const GRATIFICATION_MAXIMALE = 9999999999;   // limite de la colonne NUMERIC(12, 2)
+const LONGUEUR_MAXIMALE_MOTIF = 1000;
 
 // « 2026-02-30 » a le bon format mais n'existe pas : on le détecte en recalculant la date.
 function dateValide(texte) {
@@ -272,6 +278,18 @@ function trouverChampManquant(convention) {
   }
   if (convention.gratification === null) {
     return 'La gratification est obligatoire pour soumettre la convention (0 s\'il n\'y en a pas).';
+  }
+  return null;
+}
+
+// Le motif d'une correction (ou d'un refus) est obligatoire.
+// Renvoie le message d'erreur, ou null si le motif est correct.
+function verifierMotif(corps) {
+  if (typeof corps.motif !== 'string' || corps.motif.trim() === '') {
+    return 'Le motif est obligatoire.';
+  }
+  if (corps.motif.trim().length > LONGUEUR_MAXIMALE_MOTIF) {
+    return 'Le motif ne doit pas dépasser 1000 caractères.';
   }
   return null;
 }
@@ -457,7 +475,7 @@ async function soumettre(req, res, next) {
     }
 
     // Après le COMMIT : une notification ratée n'annule jamais la soumission
-    const nomEtudiant = req.utilisateur.prenom + ' ' + req.utilisateur.nom;
+    const nomEtudiant = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
     await notifier(
       stage.maitre_stage_id,
       nomEtudiant + ' a soumis sa convention : elle est à confirmer.',
@@ -471,10 +489,174 @@ async function soumettre(req, res, next) {
   }
 }
 
+// ===================== LE CIRCUIT DES VALIDATEURS =====================
+
+// POST /api/conventions/:id/confirmer   (maître de stage du stage)
+// Pas de test « est-ce bien SON stage ? » : trouverStageAccessible renvoie déjà null
+// pour un maître de stage qui n'est pas celui du stage, donc la réponse est un 404.
+async function confirmer(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (convention.statut !== 'soumise') {
+      return repondreConflit(res, 'Cette convention n\'est pas en attente de confirmation.');
+    }
+
+    const confirmee = await conventionsService.confirmerConvention(conventionId, stage.id, req.utilisateur.id);
+    if (!confirmee) {
+      return repondreConflit(res, 'Cette convention n\'est pas en attente de confirmation.');
+    }
+
+    // Après le COMMIT : on relit la convention pour avoir le nom de l'étudiant
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    const nomMaitreStage = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    const nomEtudiant = nomComplet(ligne.etudiant_prenom, ligne.etudiant_nom);
+
+    if (stage.encadrant_id !== null) {
+      await notifier(
+        stage.encadrant_id,
+        nomMaitreStage + ' a confirmé la convention de ' + nomEtudiant + ' : elle est à valider.',
+        'encadrant.html#conventions'
+      );
+    } else {
+      // Sans encadrant, personne ne peut valider : on prévient l'administration du département
+      await notifierAdminsDuDepartement(
+        stage.etudiant_departement_id,
+        nomMaitreStage + ' a confirmé la convention de ' + nomEtudiant + ' : aucun encadrant n\'est encore affecté.',
+        'admin.html#conventions'
+      );
+    }
+
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/conventions/:id/valider   (encadrant du stage)
+// Même remarque que pour confirmer : un encadrant qui n'encadre pas ce stage reçoit un 404.
+async function valider(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (convention.statut !== 'confirmee') {
+      return repondreConflit(res, 'Cette convention n\'est pas en attente de validation.');
+    }
+
+    const validee = await conventionsService.validerConvention(conventionId, stage.id, req.utilisateur.id);
+    if (!validee) {
+      return repondreConflit(res, 'Cette convention n\'est pas en attente de validation.');
+    }
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    const nomEncadrant = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    const nomEtudiant = nomComplet(ligne.etudiant_prenom, ligne.etudiant_nom);
+    await notifierAdminsDuDepartement(
+      stage.etudiant_departement_id,
+      nomEncadrant + ' a validé la convention de ' + nomEtudiant + ' : elle est à générer.',
+      'admin.html#conventions'
+    );
+
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Qui a le droit de demander une correction, selon le statut ACTUEL ?
+// Renvoie le rôle autorisé, ou null si personne ne peut corriger dans ce statut.
+function trouverRoleQuiPeutCorriger(statut) {
+  if (statut === 'soumise') {
+    return 'maitre_stage';
+  }
+  if (statut === 'confirmee') {
+    return 'encadrant';
+  }
+  if (statut === 'validee_encadrant' || statut === 'generee') {
+    return 'admin';
+  }
+  return null;
+}
+
+// POST /api/conventions/:id/corriger   corps : { motif }
+async function corriger(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const messageMotif = verifierMotif(req.body);
+    if (messageMotif !== null) {
+      return repondreErreurValidation(res, messageMotif);
+    }
+    const motif = req.body.motif.trim();
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    // Statut où personne ne peut corriger (brouillon, a_corriger, signee, validee, refusee) : 409
+    const roleAutorise = trouverRoleQuiPeutCorriger(convention.statut);
+    if (roleAutorise === null) {
+      return repondreConflit(res, 'Cette convention ne peut pas être renvoyée en correction dans son état actuel.');
+    }
+    // Bon stage, mais ce n'est pas à cette personne d'agir dans ce statut : 403
+    if (req.utilisateur.role !== roleAutorise) {
+      return repondreAccesRefuse(res, 'Ce n\'est pas à vous d\'agir sur cette convention dans son état actuel.');
+    }
+
+    const corrigee = await conventionsService.corrigerConvention(
+      conventionId, stage.id, convention.statut, motif, req.utilisateur.id
+    );
+    if (!corrigee) {
+      return repondreConflit(res, 'Cette convention ne peut pas être renvoyée en correction dans son état actuel.');
+    }
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    const nomAuteur = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    await notifier(
+      stage.etudiant_id,
+      nomAuteur + ' demande une correction de votre convention : ' + motif,
+      'etudiant.html#convention'
+    );
+
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   listerATraiter,
   lire,
   creer,
   modifier,
   soumettre,
+  confirmer,
+  valider,
+  corriger,
 };

@@ -227,6 +227,99 @@ async function soumettreConvention(conventionId, stageId, ancienStatut, utilisat
   }
 }
 
+// ===================== LE CIRCUIT DES VALIDATEURS =====================
+
+// soumise → confirmee (par le maître de stage).
+// « AND statut = 'soumise' » : si le statut a changé entre-temps (double clic, deux personnes
+// en même temps), rien n'est modifié et rowCount vaut 0.
+// Renvoie true si c'est fait, false sinon (le contrôleur répondra 409).
+async function confirmerConvention(conventionId, stageId, utilisateurId) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+    const resultat = await client.query(
+      `UPDATE conventions SET statut = 'confirmee' WHERE id = $1 AND statut = 'soumise'`,
+      [conventionId]
+    );
+    if (resultat.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'convention', $2, 'soumise', 'confirmee', NULL, $3)`,
+      [stageId, conventionId, utilisateurId]
+    );
+    await client.query('COMMIT');
+    return true;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// confirmee → validee_encadrant (par l'encadrant).
+// Renvoie true si c'est fait, false si le statut a changé entre-temps.
+async function validerConvention(conventionId, stageId, utilisateurId) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+    const resultat = await client.query(
+      `UPDATE conventions SET statut = 'validee_encadrant' WHERE id = $1 AND statut = 'confirmee'`,
+      [conventionId]
+    );
+    if (resultat.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'convention', $2, 'confirmee', 'validee_encadrant', NULL, $3)`,
+      [stageId, conventionId, utilisateurId]
+    );
+    await client.query('COMMIT');
+    return true;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// N'importe quel statut corrigeable → a_corriger, avec le motif.
+// ancienStatut sert à la condition du UPDATE et à l'historique ; le motif est gardé dans
+// conventions.motif (le dernier seulement) ET dans l'historique (tous, dans l'ordre).
+// Renvoie true si c'est fait, false si le statut a changé entre-temps.
+async function corrigerConvention(conventionId, stageId, ancienStatut, motif, utilisateurId) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+    const resultat = await client.query(
+      `UPDATE conventions SET statut = 'a_corriger', motif = $3 WHERE id = $1 AND statut = $2`,
+      [conventionId, ancienStatut, motif]
+    );
+    if (resultat.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'convention', $2, $3, 'a_corriger', $4, $5)`,
+      [stageId, conventionId, ancienStatut, motif, utilisateurId]
+    );
+    await client.query('COMMIT');
+    return true;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   trouverStageIdDeLaConvention,
   lireConventionComplete,
@@ -239,4 +332,7 @@ module.exports = {
   creerBrouillon,
   modifierBrouillon,
   soumettreConvention,
+  confirmerConvention,
+  validerConvention,
+  corrigerConvention,
 };
