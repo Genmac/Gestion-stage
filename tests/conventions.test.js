@@ -1,0 +1,23 @@
+// tests/conventions.test.js
+// Le fichier à lancer :  node --test tests/conventions.test.js
+// Il démarre le serveur, connecte les comptes du seed, puis déroule les étapes dans l'ordre.
+// Chaque étape remet la base à zéro avant ses tests.
+// Pour ajouter une étape : créer tests/conventions/etapeN-....js et ajouter UNE ligne require ci-dessous.
+
+const { before, after } = require('node:test');
+const aide = require('./conventions/aide');
+
+before(async () => {
+  aide.reinitialiserBase();
+  await aide.demarrerServeur();
+  await aide.connecterTous();
+});
+
+after(async () => {
+  await aide.arreterServeur();
+});
+
+require('./conventions/etape2-lecture');
+require('./conventions/etape3-a-traiter');
+require('./conventions/etape4-etudiant');
+require('./conventions/etape5-circuit');
