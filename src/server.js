@@ -42,6 +42,7 @@ app.get('/api/sante', async (req, res, next) => {
 
 // Les routes
 app.use('/api/auth', require('./routes/auth'));
+app.use('/api/conventions', require('./routes/conventions'));   // ← NOUVEAU
 
 
 // ===================== FIN DE CHAÎNE =====================
