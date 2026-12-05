@@ -167,6 +167,30 @@ async function appelerFichier(chemin, qui) {
   };
 }
 
+// Envoie un fichier comme le ferait un formulaire HTML (multipart), avec POST.
+// fichier : { octets, nom, typeMime }, ou null pour n'envoyer aucun fichier.
+// nomChamp : le nom du champ du formulaire (« fichier » est le seul accepté par l'API).
+// Renvoie { statut, json }.
+async function envoyerFichier(chemin, qui, fichier, nomChamp) {
+  const entetes = fabriquerEntetes(qui, false);   // pas de Content-Type : fetch le fabrique avec la bonne limite
+
+  const formulaire = new FormData();
+  if (fichier === null) {
+    formulaire.append('commentaire', 'aucun fichier dans cette requête');
+  } else {
+    formulaire.append(nomChamp, new Blob([fichier.octets], { type: fichier.typeMime }), fichier.nom);
+  }
+
+  const reponse = await fetch(adresse + chemin, { method: 'POST', headers: entetes, body: formulaire });
+  let json = null;
+  try {
+    json = await reponse.json();
+  } catch (err) {
+    json = null;
+  }
+  return { statut: reponse.status, json: json };
+}
+
 // Connecte chaque compte une seule fois : le jeton ne contient que l'id,
 // il reste valable après chaque remise à zéro de la base.
 async function connecterTous() {
@@ -211,6 +235,7 @@ module.exports = {
   connecterTous,
   appeler,
   appelerFichier,
+  envoyerFichier,
   verifierSucces,
   verifierRefus,
   listerIds,

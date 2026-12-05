@@ -7,6 +7,7 @@ const path = require('path');
 const conventionsService = require('../services/conventions');
 const { trouverStageAccessible } = require('../services/acces');
 const { notifier, notifierAdminsDuDepartement } = require('../services/notifications');
+const { supprimerFichierDepose } = require('../middleware/upload');
 
 // ===================== PETITES FONCTIONS COMMUNES =====================
 
@@ -797,6 +798,185 @@ async function generer(req, res, next) {
   }
 }
 
+// ===================== LE SCAN SIGNÉ =====================
+
+// Les informations du fichier déposé, telles qu'elles seront enregistrées dans « documents ».
+// Le nom et le type sont coupés à la taille de leur colonne (255 et 100 caractères).
+function lireFichierDepose(req) {
+  return {
+    nomOriginal: req.file.originalname.slice(0, 255),
+    chemin: req.file.path,
+    typeMime: req.file.mimetype.slice(0, 100),
+    taille: req.file.size,
+  };
+}
+
+// POST /api/conventions/:id/scan   (étudiant du stage ; fichier dans le champ « fichier »)
+// Le fichier est déjà écrit sur le disque quand on arrive ici : à chaque refus,
+// on le supprime avant de répondre.
+async function deposerScan(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      await supprimerFichierDepose(req);
+      return repondreIdentifiantInvalide(res);
+    }
+    if (!req.file) {
+      return repondreErreurValidation(res, 'Le fichier est obligatoire : envoyez le scan signé dans le champ « fichier ».');
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      await supprimerFichierDepose(req);
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (stage.etudiant_id !== req.utilisateur.id) {
+      await supprimerFichierDepose(req);
+      return repondreAccesRefuse(res, 'Seul l\'étudiant du stage peut déposer le scan de sa convention.');
+    }
+    if (convention.statut !== 'generee') {
+      await supprimerFichierDepose(req);
+      return repondreConflit(res, 'Le scan signé ne peut être déposé que lorsque la convention est générée.');
+    }
+
+    const depose = await conventionsService.deposerScanSigne(
+      conventionId, stage.id, lireFichierDepose(req), req.utilisateur.id
+    );
+    if (!depose) {
+      await supprimerFichierDepose(req);
+      return repondreConflit(res, 'Le scan signé ne peut être déposé que lorsque la convention est générée.');
+    }
+
+    // Le fichier appartient maintenant à la base : si une erreur survenait plus loin,
+    // gererErreurUpload ne doit surtout plus le supprimer.
+    req.file = null;
+
+    const nomEtudiant = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    await notifierAdminsDuDepartement(
+      stage.etudiant_departement_id,
+      nomEtudiant + ' a déposé le scan signé de sa convention : il est à valider.',
+      'admin.html#conventions'
+    );
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Prévient les trois personnes concernées que le stage a démarré.
+// Le maître de stage et l'encadrant peuvent être absents : on ne les prévient que s'ils existent.
+async function prevenirDuDemarrageDuStage(stage, ligne) {
+  const nomEtudiant = nomComplet(ligne.etudiant_prenom, ligne.etudiant_nom);
+  const entreprise = ligne.entreprise_raison_sociale;
+
+  await notifier(
+    stage.etudiant_id,
+    'Votre convention est validée : votre stage chez ' + entreprise + ' a démarré.',
+    'etudiant.html#mon-stage'
+  );
+  if (stage.maitre_stage_id !== null) {
+    await notifier(
+      stage.maitre_stage_id,
+      'Le stage de ' + nomEtudiant + ' chez ' + entreprise + ' a démarré.',
+      'maitre-stage.html#stages'
+    );
+  }
+  if (stage.encadrant_id !== null) {
+    await notifier(
+      stage.encadrant_id,
+      'Le stage de ' + nomEtudiant + ' chez ' + entreprise + ' a démarré.',
+      'encadrant.html#stages'
+    );
+  }
+}
+
+// POST /api/conventions/:id/valider-scan   (admin)
+// L'admin a vérifié le scan : la convention est validée et LE STAGE DÉMARRE.
+async function validerScan(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (convention.statut !== 'signee') {
+      return repondreConflit(res, 'Le scan de cette convention n\'est pas en attente de validation.');
+    }
+    if (stage.statut !== 'declare') {
+      return repondreConflit(res, 'Le stage n\'est plus à l\'état « déclaré » : le scan ne peut pas être validé.');
+    }
+
+    const validee = await conventionsService.validerScan(conventionId, stage.id, req.utilisateur.id);
+    if (!validee) {
+      return repondreConflit(res, 'Le scan de cette convention n\'est pas en attente de validation.');
+    }
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    await prevenirDuDemarrageDuStage(stage, ligne);
+
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/conventions/:id/refuser-scan   corps : { motif }   (admin)
+// Le scan est illisible ou incomplet : la convention redevient « generee », l'étudiant redépose.
+async function refuserScan(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const messageMotif = verifierMotif(req.body);
+    if (messageMotif !== null) {
+      return repondreErreurValidation(res, messageMotif);
+    }
+    const motif = req.body.motif.trim();
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (convention.statut !== 'signee') {
+      return repondreConflit(res, 'Le scan de cette convention n\'est pas en attente de validation.');
+    }
+
+    const refuse = await conventionsService.refuserScan(conventionId, stage.id, motif, req.utilisateur.id);
+    if (!refuse) {
+      return repondreConflit(res, 'Le scan de cette convention n\'est pas en attente de validation.');
+    }
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    const nomAdmin = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    await notifier(
+      stage.etudiant_id,
+      nomAdmin + ' a refusé le scan de votre convention : ' + motif + ' Déposez un nouveau scan.',
+      'etudiant.html#convention'
+    );
+
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   listerATraiter,
   lire,
@@ -809,4 +989,7 @@ module.exports = {
   corriger,
   refuser,
   generer,
+  deposerScan,
+  validerScan,
+  refuserScan,
 };

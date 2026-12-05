@@ -519,6 +519,152 @@ async function genererConvention(conventionId, stageId, utilisateurId) {
   }
 }
 
+// ===================== LE SCAN SIGNÉ =====================
+
+// generee → signee : le document est enregistré, le statut change, l'historique est écrit,
+// en une seule transaction. fichier : { nomOriginal, chemin, typeMime, taille }.
+// Renvoie true si c'est fait, false si le statut a changé entre-temps (le contrôleur répondra 409,
+// et supprimera le fichier déposé).
+async function deposerScanSigne(conventionId, stageId, fichier, utilisateurId) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+
+    const resultat = await client.query(
+      `UPDATE conventions SET statut = 'signee' WHERE id = $1 AND statut = 'generee'`,
+      [conventionId]
+    );
+    if (resultat.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+
+    await client.query(
+      `INSERT INTO documents (stage_id, jalon_id, type, nom_original, chemin, mime_type, taille, depose_par)
+       VALUES ($1, NULL, 'convention_signee', $2, $3, $4, $5, $6)`,
+      [stageId, fichier.nomOriginal, fichier.chemin, fichier.typeMime, fichier.taille, utilisateurId]
+    );
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'convention', $2, 'generee', 'signee', NULL, $3)`,
+      [stageId, conventionId, utilisateurId]
+    );
+
+    await client.query('COMMIT');
+    return true;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// signee → validee, ET le stage démarre, en UNE transaction :
+//   1. la convention passe « validee » ;
+//   2. le stage passe « declare » → « en_cours » ;
+//   3. les trois jalons sont créés, avec leurs dates calculées à partir de la convention ;
+//   4. deux lignes d'historique : une pour la convention, une pour le stage.
+// En PostgreSQL, « date - date » donne un nombre de jours et « date + nombre » donne une date :
+// le milieu de la période est donc date_debut + (date_fin - date_debut) / 2.
+// Renvoie true si c'est fait, false si l'un des deux statuts a changé entre-temps
+// (rien n'est alors modifié, pas même un jalon).
+async function validerScan(conventionId, stageId, utilisateurId) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+
+    const resultatConvention = await client.query(
+      `UPDATE conventions SET statut = 'validee' WHERE id = $1 AND statut = 'signee'`,
+      [conventionId]
+    );
+    if (resultatConvention.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+
+    const resultatStage = await client.query(
+      `UPDATE stages SET statut = 'en_cours' WHERE id = $1 AND statut = 'declare'`,
+      [stageId]
+    );
+    if (resultatStage.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+
+    await client.query(
+      `INSERT INTO jalons (stage_id, type, libelle, date_limite)
+       VALUES ($1, 'rapport_intermediaire', 'Rapport intermédiaire',
+               (SELECT date_debut + (date_fin - date_debut) / 2 FROM conventions WHERE id = $2))`,
+      [stageId, conventionId]
+    );
+    await client.query(
+      `INSERT INTO jalons (stage_id, type, libelle, date_limite)
+       VALUES ($1, 'rapport_final', 'Rapport final',
+               (SELECT date_fin + 7 FROM conventions WHERE id = $2))`,
+      [stageId, conventionId]
+    );
+    await client.query(
+      `INSERT INTO jalons (stage_id, type, libelle, date_limite)
+       VALUES ($1, 'attestation', 'Attestation de fin de stage',
+               (SELECT date_fin + 14 FROM conventions WHERE id = $2))`,
+      [stageId, conventionId]
+    );
+
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'convention', $2, 'signee', 'validee', NULL, $3)`,
+      [stageId, conventionId, utilisateurId]
+    );
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'stage', $1, 'declare', 'en_cours', NULL, $2)`,
+      [stageId, utilisateurId]
+    );
+
+    await client.query('COMMIT');
+    return true;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// signee → generee, avec le motif : l'étudiant redépose un scan.
+// Le document refusé n'est PAS supprimé de « documents » : il reste comme trace.
+// Renvoie true si c'est fait, false si le statut a changé entre-temps.
+async function refuserScan(conventionId, stageId, motif, utilisateurId) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+
+    const resultat = await client.query(
+      `UPDATE conventions SET statut = 'generee', motif = $2 WHERE id = $1 AND statut = 'signee'`,
+      [conventionId, motif]
+    );
+    if (resultat.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'convention', $2, 'signee', 'generee', $3, $4)`,
+      [stageId, conventionId, motif, utilisateurId]
+    );
+
+    await client.query('COMMIT');
+    return true;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   trouverStageIdDeLaConvention,
   lireConventionComplete,
@@ -537,4 +683,7 @@ module.exports = {
   corrigerConvention,
   refuserConvention,
   genererConvention,
+  deposerScanSigne,
+  validerScan,
+  refuserScan,
 };

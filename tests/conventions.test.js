@@ -23,3 +23,4 @@ require('./conventions/etape4-etudiant');
 require('./conventions/etape5-circuit');
 require('./conventions/etape6-refus-generation');
 require('./conventions/etape7-pdf');
+require('./conventions/etape8-scan');

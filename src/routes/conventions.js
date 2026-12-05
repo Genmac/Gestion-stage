@@ -7,6 +7,7 @@
 
 const express = require('express');
 const { authentifier, exigerRole } = require('../middleware/authentifier');
+const { upload, validerContenuFichier, gererErreurUpload } = require('../middleware/upload');
 const conventionsController = require('../controllers/conventions');
 
 const router = express.Router();
@@ -29,5 +30,13 @@ router.post('/:id/corriger', authentifier, exigerRole('maitre_stage', 'encadrant
 // La partie de l'admin
 router.post('/:id/refuser', authentifier, exigerRole('admin'), conventionsController.refuser);
 router.post('/:id/generer', authentifier, exigerRole('admin'), conventionsController.generer);
+
+// Le scan signé : l'étudiant le dépose (fichier dans le champ « fichier »), l'admin le valide ou le refuse
+router.post('/:id/scan', authentifier, exigerRole('etudiant'),
+  upload.single('fichier'), validerContenuFichier,
+  conventionsController.deposerScan,
+  gererErreurUpload);
+router.post('/:id/valider-scan', authentifier, exigerRole('admin'), conventionsController.validerScan);
+router.post('/:id/refuser-scan', authentifier, exigerRole('admin'), conventionsController.refuserScan);
 
 module.exports = router;
