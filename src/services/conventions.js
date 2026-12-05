@@ -3,7 +3,12 @@
 // Ce fichier ne vérifie aucune règle métier et ne touche jamais à « res » :
 // les vérifications sont dans controllers/conventions.js.
 
+const fs = require('fs');
+const crypto = require('crypto');
 const db = require('../config/db');
+const { creerPdfConvention } = require('./pdf-convention');
+
+const DOSSIER_PDF = 'uploads/conventions';
 
 // ===================== LECTURE D'UNE CONVENTION =====================
 
@@ -28,14 +33,15 @@ async function trouverStageIdDeLaConvention(conventionId) {
 // - to_char sur les dates : sans cela, le serveur renvoie des dates avec une heure
 //   et un fuseau (« 2026-12-04T00:00:00.000Z ») qui peuvent afficher la veille.
 // - chemin_pdf n'est JAMAIS sélectionné : on ne montre pas où est rangé un fichier.
-//   On calcule seulement un booléen pdf_disponible.
+//   On calcule seulement un booléen pdf_disponible : après une demande de correction,
+//   le PDF existe encore mais il est périmé, donc il n'est plus « disponible ».
 async function lireConventionComplete(conventionId) {
   const resultat = await db.query(
     `SELECT c.id, c.stage_id, c.sujet, c.missions,
             to_char(c.date_debut, 'YYYY-MM-DD') AS date_debut,
             to_char(c.date_fin, 'YYYY-MM-DD') AS date_fin,
             c.gratification, c.statut, c.motif, c.numero,
-            (c.chemin_pdf IS NOT NULL) AS pdf_disponible,
+            (c.chemin_pdf IS NOT NULL AND c.statut IN ('generee', 'signee', 'validee')) AS pdf_disponible,
             c.created_at,
             s.statut AS stage_statut, s.poste, s.annee_universitaire,
             ue.id AS etudiant_id, ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom,
@@ -74,6 +80,20 @@ async function lireConventionBrute(conventionId) {
             gratification, statut
      FROM conventions
      WHERE id = $1`,
+    [conventionId]
+  );
+  if (resultat.rows.length === 0) {
+    return null;
+  }
+  return resultat.rows[0];
+}
+
+// Ce qu'il faut pour servir le PDF : le statut, le numéro (nom du fichier téléchargé)
+// et le chemin sur le disque. Ce chemin ne sort JAMAIS vers le client.
+// Renvoie null si la convention n'existe pas.
+async function lireInfosPdf(conventionId) {
+  const resultat = await db.query(
+    'SELECT statut, numero, chemin_pdf FROM conventions WHERE id = $1',
     [conventionId]
   );
   if (resultat.rows.length === 0) {
@@ -378,22 +398,79 @@ function fabriquerNumeroConvention(numeroDeSequence) {
   return 'CONV-' + annee + '-' + String(numeroDeSequence).padStart(4, '0');
 }
 
-// validee_encadrant → generee, avec le numéro, en une seule transaction.
+// Toutes les valeurs que le PDF écrit sur le modèle, lues avec le client de la transaction.
+// LEFT JOIN pour le maître de stage et l'encadrant : s'il en manque un, sa ligne reste vierge.
+async function lireDonneesPourPdf(client, conventionId) {
+  const resultat = await client.query(
+    `SELECT c.sujet,
+            to_char(c.date_debut, 'YYYY-MM-DD') AS date_debut,
+            to_char(c.date_fin, 'YYYY-MM-DD') AS date_fin,
+            c.gratification,
+            ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom, ue.telephone AS etudiant_telephone,
+            et.matricule AS etudiant_matricule, et.filiere AS etudiant_filiere, et.niveau AS etudiant_niveau,
+            en.raison_sociale AS entreprise_raison_sociale, en.adresse AS entreprise_adresse,
+            en.ville AS entreprise_ville, en.telephone AS entreprise_telephone,
+            en.secteur_activite AS entreprise_secteur,
+            um.nom AS maitre_stage_nom, um.prenom AS maitre_stage_prenom,
+            um.telephone AS maitre_stage_telephone, ms.fonction AS maitre_stage_fonction,
+            ua.nom AS encadrant_nom, ua.prenom AS encadrant_prenom
+     FROM conventions c
+     JOIN stages s ON s.id = c.stage_id
+     JOIN utilisateurs ue ON ue.id = s.etudiant_id
+     JOIN etudiants et ON et.utilisateur_id = s.etudiant_id
+     JOIN entreprises en ON en.id = s.entreprise_id
+     LEFT JOIN utilisateurs um ON um.id = s.maitre_stage_id
+     LEFT JOIN maitres_stage ms ON ms.utilisateur_id = s.maitre_stage_id
+     LEFT JOIN utilisateurs ua ON ua.id = s.encadrant_id
+     WHERE c.id = $1`,
+    [conventionId]
+  );
+  return resultat.rows[0];
+}
+
+// Écrit le PDF dans uploads/conventions/ sous un nom aléatoire (jamais un nom choisi par
+// l'utilisateur) et renvoie son chemin, tel qu'il sera enregistré dans conventions.chemin_pdf.
+async function rangerPdf(octets) {
+  await fs.promises.mkdir(DOSSIER_PDF, { recursive: true });
+  const chemin = DOSSIER_PDF + '/' + crypto.randomUUID() + '.pdf';
+  await fs.promises.writeFile(chemin, octets);
+  return chemin;
+}
+
+// Supprime un fichier sans jamais lever d'erreur : un fichier déjà absent n'est pas un problème.
+async function supprimerFichierSansErreur(chemin) {
+  try {
+    await fs.promises.unlink(chemin);
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      console.error('Fichier non supprimé :', chemin, err.message);
+    }
+  }
+}
+
+// validee_encadrant → generee, avec le numéro et le PDF, en une seule transaction.
 // Renvoie le numéro de la convention, ou null si elle n'est plus « validee_encadrant »
 // (le contrôleur répondra 409).
+//
+// Ordre : verrou, numéro, lecture des données, création du PDF, écriture du fichier,
+// mise à jour, historique, COMMIT. Si l'une des étapes échoue : ROLLBACK, et le fichier
+// déjà écrit est supprimé. (Un numéro de séquence consommé puis annulé laisse un trou
+// dans la numérotation : c'est normal et sans danger.)
 //
 // - FOR UPDATE verrouille la ligne : si deux admins cliquent en même temps, le second attend,
 //   puis constate que le statut a changé et ne trouve rien. Un seul numéro est consommé.
 // - Le numéro est attribué UNE SEULE fois : s'il existe déjà (régénération après une correction),
 //   on le garde et la séquence n'avance pas.
-// (À l'étape du PDF, sa création sera ajoutée ici, entre le numéro et la mise à jour.)
+// - L'ancien PDF (régénération) est supprimé APRÈS le COMMIT : tant que rien n'est validé,
+//   on le garde.
 async function genererConvention(conventionId, stageId, utilisateurId) {
   const client = await db.getTransactionClient();
+  let nouveauCheminPdf = null;
   try {
     await client.query('BEGIN');
 
     const verrou = await client.query(
-      `SELECT numero FROM conventions
+      `SELECT numero, chemin_pdf FROM conventions
        WHERE id = $1 AND statut = 'validee_encadrant'
        FOR UPDATE`,
       [conventionId]
@@ -404,14 +481,19 @@ async function genererConvention(conventionId, stageId, utilisateurId) {
     }
 
     let numero = verrou.rows[0].numero;
+    const ancienCheminPdf = verrou.rows[0].chemin_pdf;
     if (numero === null) {
       const sequence = await client.query(`SELECT nextval('seq_numero_convention') AS valeur`);
       numero = fabriquerNumeroConvention(sequence.rows[0].valeur);
     }
 
+    const donnees = await lireDonneesPourPdf(client, conventionId);
+    const octets = await creerPdfConvention(numero, donnees);
+    nouveauCheminPdf = await rangerPdf(octets);
+
     await client.query(
-      `UPDATE conventions SET statut = 'generee', numero = $2 WHERE id = $1`,
-      [conventionId, numero]
+      `UPDATE conventions SET statut = 'generee', numero = $2, chemin_pdf = $3 WHERE id = $1`,
+      [conventionId, numero, nouveauCheminPdf]
     );
     await client.query(
       `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
@@ -420,9 +502,17 @@ async function genererConvention(conventionId, stageId, utilisateurId) {
     );
 
     await client.query('COMMIT');
+    nouveauCheminPdf = null;   // c'est validé : ce fichier ne doit plus jamais être supprimé
+
+    if (ancienCheminPdf !== null) {
+      await supprimerFichierSansErreur(ancienCheminPdf);
+    }
     return numero;
   } catch (err) {
     await client.query('ROLLBACK');
+    if (nouveauCheminPdf !== null) {
+      await supprimerFichierSansErreur(nouveauCheminPdf);
+    }
     throw err;
   } finally {
     client.release();
@@ -433,6 +523,7 @@ module.exports = {
   trouverStageIdDeLaConvention,
   lireConventionComplete,
   lireConventionBrute,
+  lireInfosPdf,
   listerATraiterMaitreStage,
   listerATraiterEncadrant,
   listerATraiterAdminDepartement,

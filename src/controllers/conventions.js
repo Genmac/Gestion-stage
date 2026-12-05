@@ -2,6 +2,8 @@
 // Le circuit de la convention. Chaque fonction : lit la requête, vérifie,
 // appelle le service, répond. Aucun SQL ici.
 
+const fs = require('fs');
+const path = require('path');
 const conventionsService = require('../services/conventions');
 const { trouverStageAccessible } = require('../services/acces');
 const { notifier, notifierAdminsDuDepartement } = require('../services/notifications');
@@ -340,6 +342,61 @@ async function lire(req, res, next) {
 
     const ligne = await conventionsService.lireConventionComplete(conventionId);
     return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Le fichier existe-t-il vraiment sur le disque ? (les conventions du seed pointent vers
+// des fichiers qui n'existent pas ; un fichier peut aussi avoir été supprimé à la main)
+async function fichierExiste(chemin) {
+  try {
+    await fs.promises.access(chemin);
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+// GET /api/conventions/:id/pdf
+// Le PDF ne sort que par cette route, après la règle d'accès : le dossier uploads/ n'est jamais
+// servi directement. Disponible à partir de « generee » ; après une demande de correction
+// il est périmé, donc il n'est plus servi.
+async function telechargerPdf(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+
+    const infos = await conventionsService.lireInfosPdf(conventionId);
+    const statutsAvecPdf = ['generee', 'signee', 'validee'];
+    if (!statutsAvecPdf.includes(infos.statut) || infos.chemin_pdf === null) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'INTROUVABLE', message: 'Le PDF n\'est pas encore disponible.' },
+      });
+    }
+
+    const cheminComplet = path.resolve(infos.chemin_pdf);
+    if (!(await fichierExiste(cheminComplet))) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'INTROUVABLE', message: 'Le fichier PDF est introuvable.' },
+      });
+    }
+
+    // Le fichier téléchargé porte le numéro de la convention : CONV-2026-0006.pdf
+    return res.download(cheminComplet, infos.numero + '.pdf', function (err) {
+      if (err && !res.headersSent) {
+        next(err);
+      }
+    });
   } catch (err) {
     next(err);
   }
@@ -702,8 +759,8 @@ async function refuser(req, res, next) {
 }
 
 // POST /api/conventions/:id/generer   (admin)
-// L'admin a vérifié la preuve d'acceptation : la convention reçoit son numéro officiel.
-// (Le PDF lui-même sera ajouté à l'étape suivante.)
+// L'admin a vérifié la preuve d'acceptation : la convention reçoit son numéro officiel
+// et son PDF (créé dans la même transaction, voir genererConvention dans le service).
 async function generer(req, res, next) {
   try {
     const conventionId = lireIdentifiantConvention(req);
@@ -743,6 +800,7 @@ async function generer(req, res, next) {
 module.exports = {
   listerATraiter,
   lire,
+  telechargerPdf,
   creer,
   modifier,
   soumettre,

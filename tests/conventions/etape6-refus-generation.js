@@ -120,7 +120,7 @@ describe('Étape 6b : générer (POST /:id/generer)', () => {
     aide.verifierSucces(reponse, 200);
     assert.equal(reponse.json.data.statut, 'generee');
     assert.equal(reponse.json.data.numero, 'CONV-' + ANNEE + '-0006');
-    assert.equal(reponse.json.data.pdf_disponible, false);   // le PDF viendra à l'étape suivante
+    assert.equal(reponse.json.data.pdf_disponible, true);   
   });
 
   it('historique avec le numéro en commentaire, et notification à l\'étudiant', async () => {

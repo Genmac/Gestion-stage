@@ -14,6 +14,7 @@ const router = express.Router();
 // Lectures
 router.get('/a-traiter', authentifier, exigerRole('maitre_stage', 'encadrant', 'admin'), conventionsController.listerATraiter);
 router.get('/:id', authentifier, conventionsController.lire);
+router.get('/:id/pdf', authentifier, conventionsController.telechargerPdf);
 
 // Partie de l'étudiant
 router.post('/', authentifier, exigerRole('etudiant'), conventionsController.creer);

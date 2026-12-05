@@ -40,6 +40,7 @@ const CODES_ERREUR = {
   403: 'ACCES_REFUSE',
   404: 'INTROUVABLE',
   409: 'CONFLIT',
+  500: 'ERREUR_SERVEUR',
 };
 
 let serveur = null;
@@ -110,9 +111,7 @@ async function arreterServeur() {
 
 // ----- Requêtes -----
 
-// Envoie une requête. qui : le nom d'un compte de COMPTES, ou null pour « sans jeton ».
-// Renvoie { statut, json }.
-async function appeler(methode, chemin, qui, corps) {
+function fabriquerEntetes(qui, avecCorps) {
   const entetes = {};
   if (qui !== null && qui !== undefined) {
     if (!jetons[qui]) {
@@ -120,10 +119,19 @@ async function appeler(methode, chemin, qui, corps) {
     }
     entetes.Authorization = 'Bearer ' + jetons[qui];
   }
+  if (avecCorps) {
+    entetes['Content-Type'] = 'application/json';
+  }
+  return entetes;
+}
+
+// Envoie une requête. qui : le nom d'un compte de COMPTES, ou null pour « sans jeton ».
+// Renvoie { statut, json }.
+async function appeler(methode, chemin, qui, corps) {
+  const entetes = fabriquerEntetes(qui, corps !== undefined);
 
   let contenu;
   if (corps !== undefined) {
-    entetes['Content-Type'] = 'application/json';
     contenu = JSON.stringify(corps);
   }
 
@@ -135,6 +143,28 @@ async function appeler(methode, chemin, qui, corps) {
     json = null;
   }
   return { statut: reponse.status, json: json };
+}
+
+// Comme appeler, mais pour une réponse qui peut être un fichier (le PDF) :
+// renvoie { statut, typeContenu, disposition, octets, json }.
+// json n'est rempli que si la réponse est du JSON (les erreurs).
+async function appelerFichier(chemin, qui) {
+  const entetes = fabriquerEntetes(qui, false);
+  const reponse = await fetch(adresse + chemin, { method: 'GET', headers: entetes });
+
+  const octets = Buffer.from(await reponse.arrayBuffer());
+  const typeContenu = reponse.headers.get('content-type') || '';
+  let json = null;
+  if (typeContenu.includes('application/json')) {
+    json = JSON.parse(octets.toString('utf8'));
+  }
+  return {
+    statut: reponse.status,
+    typeContenu: typeContenu,
+    disposition: reponse.headers.get('content-disposition') || '',
+    octets: octets,
+    json: json,
+  };
 }
 
 // Connecte chaque compte une seule fois : le jeton ne contient que l'id,
@@ -180,6 +210,7 @@ module.exports = {
   arreterServeur,
   connecterTous,
   appeler,
+  appelerFichier,
   verifierSucces,
   verifierRefus,
   listerIds,
