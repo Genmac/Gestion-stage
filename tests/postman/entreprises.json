@@ -1,0 +1,4085 @@
+{
+  "info": {
+    "name": "Gestion des entreprises",
+    "description": "Collection Postman consacrée uniquement à la gestion des entreprises : authentification des comptes nécessaires, liste et recherche, entreprises à valider, consultation des maîtres de stage, proposition, validation et rejet. Les requêtes relatives aux stages ont été supprimées.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "url",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "jeton_admin_all",
+      "value": ""
+    },
+    {
+      "key": "jeton_admin_info",
+      "value": ""
+    },
+    {
+      "key": "jeton_admin_gestion",
+      "value": ""
+    },
+    {
+      "key": "jeton_aminata",
+      "value": ""
+    },
+    {
+      "key": "jeton_cheikh",
+      "value": ""
+    },
+    {
+      "key": "jeton_ibrahima",
+      "value": ""
+    },
+    {
+      "key": "jeton_binta",
+      "value": ""
+    },
+    {
+      "key": "jeton_encadrant",
+      "value": ""
+    },
+    {
+      "key": "jeton_maitre_stage",
+      "value": ""
+    },
+    {
+      "key": "jeton_kane",
+      "value": ""
+    },
+    {
+      "key": "jeton_seydou",
+      "value": ""
+    },
+    {
+      "key": "jeton_ndeye",
+      "value": ""
+    },
+    {
+      "key": "jeton_babacar",
+      "value": ""
+    },
+    {
+      "key": "jeton_moussa",
+      "value": ""
+    },
+    {
+      "key": "entreprise_atlantique_id",
+      "value": ""
+    },
+    {
+      "key": "entreprise_teranga_doublon_id",
+      "value": ""
+    },
+    {
+      "key": "entreprise_gestion_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Connexions (rangent un jeton par compte)",
+      "item": [
+        {
+          "name": "Admin de toute l'école (id 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_admin_all', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle admin', () => pm.expect(reponse.data.utilisateur.role).to.equal('admin'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin Informatique (id 11)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_admin_info', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle admin', () => pm.expect(reponse.data.utilisateur.role).to.equal('admin'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin.informatique@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin Gestion (id 20)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_admin_gestion', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle admin', () => pm.expect(reponse.data.utilisateur.role).to.equal('admin'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin.gestion@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Aminata Sow, étudiante Informatique (id 14)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_aminata', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle etudiant', () => pm.expect(reponse.data.utilisateur.role).to.equal('etudiant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"aminata.sow@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cheikh Faye, étudiant Informatique (id 3)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_cheikh', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle etudiant', () => pm.expect(reponse.data.utilisateur.role).to.equal('etudiant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"cheikh.faye@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ibrahima Ba, étudiant Gestion (id 7)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_ibrahima', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle etudiant', () => pm.expect(reponse.data.utilisateur.role).to.equal('etudiant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ibrahima.ba@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Binta Ndour, première connexion (id 22)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_binta', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle etudiant', () => pm.expect(reponse.data.utilisateur.role).to.equal('etudiant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"binta.ndour@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mamadou Diagne, encadrant (id 2)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_encadrant', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle encadrant', () => pm.expect(reponse.data.utilisateur.role).to.equal('encadrant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"mamadou.diagne@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Lamine Thiam, maître de stage (id 8)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_maitre_stage', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle maitre_stage', () => pm.expect(reponse.data.utilisateur.role).to.equal('maitre_stage'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lamine.thiam@teranga-digital.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Aïssatou Kane, encadrante Informatique (id 13)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_kane', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle encadrant', () => pm.expect(reponse.data.utilisateur.role).to.equal('encadrant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"aissatou.kane@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Seydou Cissé, encadrant Gestion (id 12)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_seydou', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle encadrant', () => pm.expect(reponse.data.utilisateur.role).to.equal('encadrant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"seydou.cisse@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ndeye Seck, maître de stage (id 9)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_ndeye', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle maitre_stage', () => pm.expect(reponse.data.utilisateur.role).to.equal('maitre_stage'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ndeye.seck@teranga-digital.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Babacar Niang, maître de stage (id 10)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_babacar', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle maitre_stage', () => pm.expect(reponse.data.utilisateur.role).to.equal('maitre_stage'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"babacar.niang@sahel-finance.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Moussa Camara, étudiant Informatique (id 5)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_moussa', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle etudiant', () => pm.expect(reponse.data.utilisateur.role).to.equal('etudiant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"moussa.camara@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Lister et rechercher (GET /entreprises)",
+      "item": [
+        {
+          "name": "Sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Code NON_AUTHENTIFIE', () => pm.expect(pm.response.json().error.code).to.equal('NON_AUTHENTIFIE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            }
+          }
+        },
+        {
+          "name": "Compte en première connexion (Binta) : refusé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_binta}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            }
+          }
+        },
+        {
+          "name": "Étudiant : seulement les 2 entreprises validées, triées (Baobab BTP absente)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('2 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(2));",
+                  "pm.test('Les bonnes entreprises', () => pm.expect([...noms].sort()).to.eql([\"Sahel Finance\", \"Teranga Digital\"].sort()));",
+                  "pm.test('Triées par raison sociale', () => pm.expect(noms).to.eql(['Sahel Finance', 'Teranga Digital']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            }
+          }
+        },
+        {
+          "name": "Maître de stage : tous les rôles connectés peuvent lister",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('2 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_maitre_stage}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            }
+          }
+        },
+        {
+          "name": "Encadrant : idem",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('2 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_encadrant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            }
+          }
+        },
+        {
+          "name": "Admin Gestion : idem",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('2 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_gestion}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            }
+          }
+        },
+        {
+          "name": "Recherche « tera »",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('1 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(1));",
+                  "pm.test('Les bonnes entreprises', () => pm.expect([...noms].sort()).to.eql([\"Teranga Digital\"].sort()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises?recherche=tera",
+              "host": ["{{url}}"],
+              "path": ["entreprises"],
+              "query": [
+                {
+                  "key": "recherche",
+                  "value": "tera"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Recherche en MAJUSCULES : ILIKE ignore la casse",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('1 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(1));",
+                  "pm.test('Les bonnes entreprises', () => pm.expect([...noms].sort()).to.eql([\"Teranga Digital\"].sort()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises?recherche=TERANGA",
+              "host": ["{{url}}"],
+              "path": ["entreprises"],
+              "query": [
+                {
+                  "key": "recherche",
+                  "value": "TERANGA"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Recherche avec des espaces autour : retirés par trim()",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('1 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(1));",
+                  "pm.test('Les bonnes entreprises', () => pm.expect([...noms].sort()).to.eql([\"Sahel Finance\"].sort()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises?recherche=%20%20sahel%20",
+              "host": ["{{url}}"],
+              "path": ["entreprises"],
+              "query": [
+                {
+                  "key": "recherche",
+                  "value": "  sahel "
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Recherche « baobab » : entreprise à valider, donc absente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('0 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises?recherche=baobab",
+              "host": ["{{url}}"],
+              "path": ["entreprises"],
+              "query": [
+                {
+                  "key": "recherche",
+                  "value": "baobab"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Recherche sans résultat : 200 et liste vide",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('0 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises?recherche=zzz",
+              "host": ["{{url}}"],
+              "path": ["entreprises"],
+              "query": [
+                {
+                  "key": "recherche",
+                  "value": "zzz"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Recherche vide : comme sans recherche",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('2 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises?recherche=",
+              "host": ["{{url}}"],
+              "path": ["entreprises"],
+              "query": [
+                {
+                  "key": "recherche",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Recherche donnée deux fois (tableau) : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises?recherche=a&recherche=b",
+              "host": ["{{url}}"],
+              "path": ["entreprises"],
+              "query": [
+                {
+                  "key": "recherche",
+                  "value": "a"
+                },
+                {
+                  "key": "recherche",
+                  "value": "b"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tentative d'injection SQL : traitée comme un simple texte, aucun résultat",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('0 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises?recherche=%27%20OR%20%271%27%3D%271",
+              "host": ["{{url}}"],
+              "path": ["entreprises"],
+              "query": [
+                {
+                  "key": "recherche",
+                  "value": "' OR '1'='1"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Entreprises à valider, avant les propositions (GET /entreprises/a-valider)",
+      "item": [
+        {
+          "name": "Sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Code NON_AUTHENTIFIE', () => pm.expect(pm.response.json().error.code).to.equal('NON_AUTHENTIFIE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/a-valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "a-valider"]
+            }
+          }
+        },
+        {
+          "name": "Étudiant : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/a-valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "a-valider"]
+            }
+          }
+        },
+        {
+          "name": "Maître de stage : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_maitre_stage}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/a-valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "a-valider"]
+            }
+          }
+        },
+        {
+          "name": "Encadrant : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_encadrant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/a-valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "a-valider"]
+            }
+          }
+        },
+        {
+          "name": "Admin Informatique : voit Baobab BTP, avec le nom de l'étudiante qui l'a proposée",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('1 entreprise', () => pm.expect(reponse.data).to.have.lengthOf(1));",
+                  "pm.test('Baobab BTP', () => pm.expect(reponse.data[0].raison_sociale).to.equal('Baobab BTP'));",
+                  "pm.test('Proposée par Aminata Sow (14)', () => {",
+                  "  pm.expect(reponse.data[0].proposee_par).to.equal(14);",
+                  "  pm.expect(reponse.data[0].proposee_par_prenom).to.equal('Aminata');",
+                  "  pm.expect(reponse.data[0].proposee_par_nom).to.equal('Sow');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/a-valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "a-valider"]
+            }
+          }
+        },
+        {
+          "name": "Admin Gestion : ne voit rien (Baobab est proposée par un étudiant d'Informatique)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Liste vide', () => pm.expect(reponse.data).to.have.lengthOf(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_gestion}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/a-valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "a-valider"]
+            }
+          }
+        },
+        {
+          "name": "Admin de toute l'école : voit Baobab BTP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('1 entreprise : Baobab BTP', () => {",
+                  "  pm.expect(reponse.data).to.have.lengthOf(1);",
+                  "  pm.expect(reponse.data[0].raison_sociale).to.equal('Baobab BTP');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/a-valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "a-valider"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Maîtres de stage d'une entreprise (GET /entreprises/:id/maitres-stage)",
+      "item": [
+        {
+          "name": "Sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Code NON_AUTHENTIFIE', () => pm.expect(pm.response.json().error.code).to.equal('NON_AUTHENTIFIE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/1/maitres-stage",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "1", "maitres-stage"]
+            }
+          }
+        },
+        {
+          "name": "Encadrant : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_encadrant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/1/maitres-stage",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "1", "maitres-stage"]
+            }
+          }
+        },
+        {
+          "name": "Maître de stage : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_maitre_stage}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/1/maitres-stage",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "1", "maitres-stage"]
+            }
+          }
+        },
+        {
+          "name": "Identifiant « abc » : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/abc/maitres-stage",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "abc", "maitres-stage"]
+            }
+          }
+        },
+        {
+          "name": "Identifiant -1 : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/-1/maitres-stage",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "-1", "maitres-stage"]
+            }
+          }
+        },
+        {
+          "name": "Identifiant 0 : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/0/maitres-stage",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "0", "maitres-stage"]
+            }
+          }
+        },
+        {
+          "name": "Entreprise inexistante (999) : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/999/maitres-stage",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "999", "maitres-stage"]
+            }
+          }
+        },
+        {
+          "name": "Teranga Digital : 2 maîtres de stage, triés par nom (Seck puis Thiam)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('2 maîtres de stage', () => pm.expect(reponse.data).to.have.lengthOf(2));",
+                  "pm.test('Ndeye Seck (9) puis Lamine Thiam (8)', () => {",
+                  "  pm.expect(reponse.data[0].utilisateur_id).to.equal(9);",
+                  "  pm.expect(reponse.data[0].nom).to.equal('Seck');",
+                  "  pm.expect(reponse.data[0].fonction).to.equal('Responsable technique');",
+                  "  pm.expect(reponse.data[1].utilisateur_id).to.equal(8);",
+                  "  pm.expect(reponse.data[1].prenom).to.equal('Lamine');",
+                  "});",
+                  "pm.test(\"Ni email ni téléphone : l'étudiant n'en a pas besoin\", () => {",
+                  "  pm.expect(reponse.data[0]).to.not.have.property('email');",
+                  "  pm.expect(reponse.data[0]).to.not.have.property('telephone');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/1/maitres-stage",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "1", "maitres-stage"]
+            }
+          }
+        },
+        {
+          "name": "Sahel Finance : 1 maître de stage (Babacar Niang)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Babacar Niang (10)', () => {",
+                  "  pm.expect(reponse.data).to.have.lengthOf(1);",
+                  "  pm.expect(reponse.data[0].utilisateur_id).to.equal(10);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/2/maitres-stage",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "2", "maitres-stage"]
+            }
+          }
+        },
+        {
+          "name": "Baobab BTP : aucun maître de stage inscrit, 200 et liste vide",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Liste vide', () => pm.expect(reponse.data).to.have.lengthOf(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/3/maitres-stage",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "3", "maitres-stage"]
+            }
+          }
+        },
+        {
+          "name": "Admin Informatique : peut aussi consulter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('2 maîtres de stage', () => pm.expect(reponse.data).to.have.lengthOf(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/1/maitres-stage",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "1", "maitres-stage"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Proposer une entreprise (POST /entreprises)",
+      "item": [
+        {
+          "name": "Sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Code NON_AUTHENTIFIE', () => pm.expect(pm.response.json().error.code).to.equal('NON_AUTHENTIFIE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"Entreprise Test\",\n  \"secteur_activite\": \"Commerce\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin : 403 (seul l'étudiant propose)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"Entreprise Test\",\n  \"secteur_activite\": \"Commerce\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Maître de stage : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_maitre_stage}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"Entreprise Test\",\n  \"secteur_activite\": \"Commerce\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Encadrant : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_encadrant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"Entreprise Test\",\n  \"secteur_activite\": \"Commerce\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Raison sociale manquante",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : raison sociale est obligatoire\", () => pm.expect(pm.response.json().error.message).to.include(\"raison sociale est obligatoire\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_aminata}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"secteur_activite\": \"Commerce\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Raison sociale faite uniquement d'espaces",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : raison sociale est obligatoire\", () => pm.expect(pm.response.json().error.message).to.include(\"raison sociale est obligatoire\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_aminata}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"    \",\n  \"secteur_activite\": \"Commerce\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Raison sociale qui n'est pas un texte (nombre)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : raison sociale est obligatoire\", () => pm.expect(pm.response.json().error.message).to.include(\"raison sociale est obligatoire\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_aminata}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": 12,\n  \"secteur_activite\": \"Commerce\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Raison sociale de 256 caractères (maximum 255)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : trop longue\", () => pm.expect(pm.response.json().error.message).to.include(\"trop longue\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_aminata}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n  \"secteur_activite\": \"Commerce\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Secteur d'activité manquant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : secteur d'activité est obligatoire\", () => pm.expect(pm.response.json().error.message).to.include(\"secteur d'activité est obligatoire\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_aminata}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"Entreprise Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Secteur d'activité vide",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : secteur d'activité est obligatoire\", () => pm.expect(pm.response.json().error.message).to.include(\"secteur d'activité est obligatoire\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_aminata}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"Entreprise Test\",\n  \"secteur_activite\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Secteur d'activité de 101 caractères (maximum 100)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : trop long\", () => pm.expect(pm.response.json().error.message).to.include(\"trop long\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_aminata}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"Entreprise Test\",\n  \"secteur_activite\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Adresse qui n'est pas un texte (nombre)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : adresse\", () => pm.expect(pm.response.json().error.message).to.include(\"adresse\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_aminata}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"Entreprise Test\",\n  \"secteur_activite\": \"Commerce\",\n  \"adresse\": 123\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Email sans @",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : email\", () => pm.expect(pm.response.json().error.message).to.include(\"email\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_aminata}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"Entreprise Test\",\n  \"secteur_activite\": \"Commerce\",\n  \"email\": \"pas-un-email\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Téléphone de 31 caractères (maximum 30)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : téléphone\", () => pm.expect(pm.response.json().error.message).to.include(\"téléphone\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_aminata}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"Entreprise Test\",\n  \"secteur_activite\": \"Commerce\",\n  \"telephone\": \"1111111111111111111111111111111\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "JSON mal formé (virgule en trop)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_aminata}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"Entreprise Test\",\n  \"secteur_activite\": \"Commerce\",\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Aminata propose « Atlantique Logistique » : 201, textes nettoyés, champs vides à null",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('entreprise_atlantique_id', reponse.data.entreprise.id);",
+                  "}",
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Statut a_valider', () => pm.expect(reponse.data.entreprise.statut).to.equal('a_valider'));",
+                  "pm.test('Proposée par Aminata (14)', () => pm.expect(reponse.data.entreprise.proposee_par).to.equal(14));",
+                  "pm.test('Espaces retirés autour des textes', () => {",
+                  "  pm.expect(reponse.data.entreprise.raison_sociale).to.equal('Atlantique Logistique');",
+                  "  pm.expect(reponse.data.entreprise.secteur_activite).to.equal('Transport et logistique');",
+                  "});",
+                  "pm.test('Champs facultatifs vides ou absents : null', () => {",
+                  "  pm.expect(reponse.data.entreprise.ville).to.equal(null);",
+                  "  pm.expect(reponse.data.entreprise.telephone).to.equal(null);",
+                  "});",
+                  "pm.test('Aucun doublon', () => pm.expect(reponse.data.entreprisesSimilaires).to.have.lengthOf(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_aminata}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"  Atlantique Logistique  \",\n  \"secteur_activite\": \" Transport et logistique \",\n  \"adresse\": \"Port de Dakar\",\n  \"ville\": \"\",\n  \"email\": \"contact@atlantique.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cheikh propose « TERANGA DIGITAL » : doublon d'une entreprise existante, créée quand même (201) avec une alerte",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('entreprise_teranga_doublon_id', reponse.data.entreprise.id);",
+                  "}",
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Créée quand même, en attente de validation', () => pm.expect(reponse.data.entreprise.statut).to.equal('a_valider'));",
+                  "pm.test('Ce n\\'est pas la fiche existante', () => pm.expect(reponse.data.entreprise.id).to.not.equal(1));",
+                  "pm.test('Alerte : la fiche Teranga Digital (id 1) est signalée, sans casse', () => {",
+                  "  pm.expect(reponse.data.entreprisesSimilaires).to.have.lengthOf(1);",
+                  "  pm.expect(reponse.data.entreprisesSimilaires[0].id).to.equal(1);",
+                  "  pm.expect(reponse.data.entreprisesSimilaires[0].raison_sociale).to.equal('Teranga Digital');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"TERANGA DIGITAL\",\n  \"secteur_activite\": \"Informatique\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ibrahima (Gestion) propose « Gestion Conseil »",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('entreprise_gestion_id', reponse.data.entreprise.id);",
+                  "}",
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Statut a_valider, proposée par Ibrahima (7)', () => {",
+                  "  pm.expect(reponse.data.entreprise.statut).to.equal('a_valider');",
+                  "  pm.expect(reponse.data.entreprise.proposee_par).to.equal(7);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_ibrahima}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"raison_sociale\": \"Gestion Conseil\",\n  \"secteur_activite\": \"Conseil\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": "Après ce dossier, dans pgAdmin :\nSELECT utilisateur_id, message, lien FROM notifications ORDER BY id DESC LIMIT 6;\nAttendu :\n- admin Informatique (11) : « Aminata Sow a proposé une nouvelle entreprise : Atlantique Logistique (à valider). » et « Cheikh Faye a proposé … TERANGA DIGITAL … », lien admin.html#entreprises ;\n- admin Gestion (20) : « Ibrahima Ba a proposé … Gestion Conseil … » ;\n- l'admin de toute l'école (1) n'en reçoit aucune (il consulte GET /a-valider).\nAucune proposition refusée (400) ne doit avoir créé de notification."
+    },
+    {
+      "name": "5. Entreprises à valider, après les propositions (partage par département)",
+      "item": [
+        {
+          "name": "Admin Informatique : Baobab BTP, Atlantique Logistique, TERANGA DIGITAL (pas Gestion Conseil)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('3 entreprise(s) à valider', () => pm.expect(noms).to.have.lengthOf(3));",
+                  "pm.test('Les plus anciennes d\\'abord', () => pm.expect(noms).to.eql([\"Baobab BTP\", \"Atlantique Logistique\", \"TERANGA DIGITAL\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/a-valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "a-valider"]
+            }
+          }
+        },
+        {
+          "name": "Admin Gestion : seulement Gestion Conseil",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('1 entreprise(s) à valider', () => pm.expect(noms).to.have.lengthOf(1));",
+                  "pm.test('Les bonnes entreprises', () => pm.expect([...noms].sort()).to.eql([\"Gestion Conseil\"].sort()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_gestion}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/a-valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "a-valider"]
+            }
+          }
+        },
+        {
+          "name": "Admin de toute l'école : les 4",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('4 entreprise(s) à valider', () => pm.expect(noms).to.have.lengthOf(4));",
+                  "pm.test('Les bonnes entreprises', () => pm.expect([...noms].sort()).to.eql([\"Baobab BTP\", \"Atlantique Logistique\", \"TERANGA DIGITAL\", \"Gestion Conseil\"].sort()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/a-valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "a-valider"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Valider et rejeter (PUT /entreprises/:id/valider et /rejeter)",
+      "item": [
+        {
+          "name": "Valider sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Code NON_AUTHENTIFIE', () => pm.expect(pm.response.json().error.code).to.equal('NON_AUTHENTIFIE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/3/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "3", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Valider par l'étudiante qui l'a proposée (Aminata) : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_aminata}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/3/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "3", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Valider par un maître de stage : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_maitre_stage}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/3/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "3", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Valider par un encadrant : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_encadrant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/3/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "3", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Rejeter par un étudiant : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_aminata}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/3/rejeter",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "3", "rejeter"]
+            }
+          }
+        },
+        {
+          "name": "Valider : identifiant « abc » : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/abc/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "abc", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Valider : identifiant -1 : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/-1/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "-1", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Valider : identifiant 0 : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/0/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "0", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Rejeter : identifiant « abc » : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/abc/rejeter",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "abc", "rejeter"]
+            }
+          }
+        },
+        {
+          "name": "Valider une entreprise inexistante (999) : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/999/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "999", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Admin Gestion valide Baobab BTP (proposée par l'Informatique) : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_gestion}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/3/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "3", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Admin Gestion rejette Baobab BTP : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_gestion}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/3/rejeter",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "3", "rejeter"]
+            }
+          }
+        },
+        {
+          "name": "Admin Informatique valide Gestion Conseil (proposée par la Gestion) : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/{{entreprise_gestion_id}}/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "{{entreprise_gestion_id}}", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Admin Informatique rejette Gestion Conseil : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/{{entreprise_gestion_id}}/rejeter",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "{{entreprise_gestion_id}}", "rejeter"]
+            }
+          }
+        },
+        {
+          "name": "Admin Informatique valide Teranga Digital (id 1, sans étudiant proposeur) : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/1/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "1", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Admin ALL valide Teranga Digital (déjà validée) : 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/1/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "1", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Admin ALL rejette Teranga Digital (déjà validée) : 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/1/rejeter",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "1", "rejeter"]
+            }
+          }
+        },
+        {
+          "name": "Admin Informatique valide Baobab BTP : 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Statut validee', () => pm.expect(reponse.data.statut).to.equal('validee'));",
+                  "pm.test('Entreprise Baobab BTP', () => pm.expect(reponse.data.raison_sociale).to.equal('Baobab BTP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/3/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "3", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Valider Baobab BTP une deuxième fois (double clic) : 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/3/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "3", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Rejeter Baobab BTP, maintenant validée : 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/3/rejeter",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "3", "rejeter"]
+            }
+          }
+        },
+        {
+          "name": "Admin Informatique rejette Atlantique Logistique : 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Statut rejetee', () => pm.expect(reponse.data.statut).to.equal('rejetee'));",
+                  "pm.test('Entreprise Atlantique Logistique', () => pm.expect(reponse.data.raison_sociale).to.equal('Atlantique Logistique'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/{{entreprise_atlantique_id}}/rejeter",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "{{entreprise_atlantique_id}}", "rejeter"]
+            }
+          }
+        },
+        {
+          "name": "Rejeter Atlantique Logistique une deuxième fois : 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/{{entreprise_atlantique_id}}/rejeter",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "{{entreprise_atlantique_id}}", "rejeter"]
+            }
+          }
+        },
+        {
+          "name": "Valider Atlantique Logistique, rejetée : 409 (un rejet est définitif)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/{{entreprise_atlantique_id}}/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "{{entreprise_atlantique_id}}", "valider"]
+            }
+          }
+        },
+        {
+          "name": "Admin ALL valide la fiche TERANGA DIGITAL du doublon : 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Statut validee', () => pm.expect(reponse.data.statut).to.equal('validee'));",
+                  "pm.test('Entreprise TERANGA DIGITAL', () => pm.expect(reponse.data.raison_sociale).to.equal('TERANGA DIGITAL'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/{{entreprise_teranga_doublon_id}}/valider",
+              "host": ["{{url}}"],
+              "path": [
+                "entreprises",
+                "{{entreprise_teranga_doublon_id}}",
+                "valider"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin Gestion valide Gestion Conseil : 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Statut validee', () => pm.expect(reponse.data.statut).to.equal('validee'));",
+                  "pm.test('Entreprise Gestion Conseil', () => pm.expect(reponse.data.raison_sociale).to.equal('Gestion Conseil'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_gestion}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/{{entreprise_gestion_id}}/valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "{{entreprise_gestion_id}}", "valider"]
+            }
+          }
+        }
+      ],
+      "description": "Après ce dossier, dans pgAdmin :\nSELECT utilisateur_id, message, lien FROM notifications ORDER BY id DESC LIMIT 5;\nAttendu (lien etudiant.html#stage) :\n- Aminata (14) : « L'entreprise Baobab BTP a été validée. » et « L'entreprise Atlantique Logistique a été rejetée. » ;\n- Cheikh (3) : « L'entreprise TERANGA DIGITAL a été validée. » ;\n- Ibrahima (7) : « L'entreprise Gestion Conseil a été validée. »\nLes 409 et 404 ne créent aucune notification. Les entreprises n'écrivent rien dans historique :\nSELECT COUNT(*) FROM historique;  -- même nombre qu'après un db:reset"
+    },
+    {
+      "name": "7. État final",
+      "item": [
+        {
+          "name": "Étudiant : 5 entreprises validées (Atlantique Logistique, rejetée, est absente)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('5 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(5));",
+                  "pm.test('Les bonnes entreprises', () => pm.expect([...noms].sort()).to.eql([\"Baobab BTP\", \"Gestion Conseil\", \"Sahel Finance\", \"TERANGA DIGITAL\", \"Teranga Digital\"].sort()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises",
+              "host": ["{{url}}"],
+              "path": ["entreprises"]
+            }
+          }
+        },
+        {
+          "name": "Recherche « atlantique » : rejetée, donc introuvable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('0 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises?recherche=atlantique",
+              "host": ["{{url}}"],
+              "path": ["entreprises"],
+              "query": [
+                {
+                  "key": "recherche",
+                  "value": "atlantique"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Recherche « baobab » : maintenant validée",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('1 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(1));",
+                  "pm.test('Les bonnes entreprises', () => pm.expect([...noms].sort()).to.eql([\"Baobab BTP\"].sort()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises?recherche=baobab",
+              "host": ["{{url}}"],
+              "path": ["entreprises"],
+              "query": [
+                {
+                  "key": "recherche",
+                  "value": "baobab"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Recherche « teranga » : les deux fiches",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('2 entreprise(s)', () => pm.expect(noms).to.have.lengthOf(2));",
+                  "pm.test('Les bonnes entreprises', () => pm.expect([...noms].sort()).to.eql([\"TERANGA DIGITAL\", \"Teranga Digital\"].sort()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises?recherche=teranga",
+              "host": ["{{url}}"],
+              "path": ["entreprises"],
+              "query": [
+                {
+                  "key": "recherche",
+                  "value": "teranga"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin de toute l'école : plus rien à valider",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('0 entreprise(s) à valider', () => pm.expect(noms).to.have.lengthOf(0));",
+                  "pm.test('Les bonnes entreprises', () => pm.expect([...noms].sort()).to.eql([].sort()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/a-valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "a-valider"]
+            }
+          }
+        },
+        {
+          "name": "Admin Informatique : plus rien à valider",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('0 entreprise(s) à valider', () => pm.expect(noms).to.have.lengthOf(0));",
+                  "pm.test('Les bonnes entreprises', () => pm.expect([...noms].sort()).to.eql([].sort()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/a-valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "a-valider"]
+            }
+          }
+        },
+        {
+          "name": "Admin Gestion : plus rien à valider",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const noms = reponse.data.map((e) => e.raison_sociale);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('0 entreprise(s) à valider', () => pm.expect(noms).to.have.lengthOf(0));",
+                  "pm.test('Les bonnes entreprises', () => pm.expect([...noms].sort()).to.eql([].sort()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_gestion}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/entreprises/a-valider",
+              "host": ["{{url}}"],
+              "path": ["entreprises", "a-valider"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
