@@ -1,45 +1,45 @@
 // Les URL des entreprises et leurs middlewares. Branché dans server.js sous /api/entreprises.
 // Chaque route : authentifier d'abord, puis exigerRole si besoin, puis le contrôleur.
 
-const express = require("express");
-const { authentifier, exigerRole } = require("../middleware/authentifier");
-const entreprisesController = require("../controllers/entreprises");
+const express = require('express');
+const { authentifier, exigerRole } = require('../middleware/authentifier');
+const entreprisesController = require('../controllers/entreprises');
 
 const router = express.Router();
 
 // GET /a-valider doit être écrit AVANT les routes en /:id,
 // sinon Express prendrait « a-valider » pour un identifiant
 router.get(
-  "/a-valider",
+  '/a-valider',
   authentifier,
-  exigerRole("admin"),
+  exigerRole('admin'),
   entreprisesController.listerAValider,
 );
 
-router.get("/", authentifier, entreprisesController.lister);
+router.get('/', authentifier, entreprisesController.lister);
 router.post(
-  "/",
+  '/',
   authentifier,
-  exigerRole("etudiant"),
+  exigerRole('etudiant'),
   entreprisesController.proposer,
 );
 
 router.put(
-  "/:id/valider",
+  '/:id/valider',
   authentifier,
-  exigerRole("admin"),
+  exigerRole('admin'),
   entreprisesController.valider,
 );
 router.put(
-  "/:id/rejeter",
+  '/:id/rejeter',
   authentifier,
-  exigerRole("admin"),
+  exigerRole('admin'),
   entreprisesController.rejeter,
 );
 router.get(
-  "/:id/maitres-stage",
+  '/:id/maitres-stage',
   authentifier,
-  exigerRole("etudiant", "admin"),
+  exigerRole('etudiant', 'admin'),
   entreprisesController.listerMaitresStage,
 );
 

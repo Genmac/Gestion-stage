@@ -1,16 +1,16 @@
 // src/server.js
 
-const path = require("path");
-require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
-const express = require("express");
-const cors = require("cors");
-const db = require("./config/db");
-const gererErreurs = require("./middleware/erreurs");
+const express = require('express');
+const cors = require('cors');
+const db = require('./config/db');
+const gererErreurs = require('./middleware/erreurs');
 
 // Sans clé secrète, les jetons seraient signés avec une clé vide : le serveur refuse de démarrer
 if (!process.env.JWT_SECRET) {
-  console.error("JWT_SECRET manquant dans .env : le serveur ne démarre pas.");
+  console.error('JWT_SECRET manquant dans .env : le serveur ne démarre pas.');
   process.exit(1);
 }
 
@@ -18,44 +18,47 @@ const app = express();
 
 // CORS : quelles adresses ont le droit d'appeler l'API depuis un navigateur.
 // '*' = toutes.
-let originesAutorisees = "*";
-if (process.env.CORS_ORIGINS && process.env.CORS_ORIGINS !== "*") {
-  originesAutorisees = process.env.CORS_ORIGINS.split(",");
+let originesAutorisees = '*';
+if (process.env.CORS_ORIGINS && process.env.CORS_ORIGINS !== '*') {
+  originesAutorisees = process.env.CORS_ORIGINS.split(',');
 }
 app.use(cors({ origin: originesAutorisees }));
 
 // Lit le corps des requêtes JSON et le range dans req.body
 app.use(express.json());
 
+
 // ===================== ROUTES =====================
 
 // Santé : (premier test Postman)
-app.get("/api/sante", async (req, res, next) => {
+app.get('/api/sante', async (req, res, next) => {
   try {
-    await db.query("SELECT 1");
-    res.json({ success: true, data: { serveur: "ok", base: "ok" } });
+    await db.query('SELECT 1');
+    res.json({ success: true, data: { serveur: 'ok', base: 'ok' } });
   } catch (err) {
     next(err);
   }
 });
 
 // Les routes
-app.use("/api/auth", require("./routes/auth"));
-app.use("/api/entreprises", require("./routes/entreprises"));
-app.use("/api/stages", require("./routes/stages"));
+app.use('/api/auth', require('./routes/auth'));
+app.use('/api/entreprises', require('./routes/entreprises'));
+app.use('/api/stages', require('./routes/stages'));
+
 
 // ===================== FIN DE CHAÎNE =====================
 
 // Aucune route n'a répondu : l'adresse n'existe pas
-app.use("/api", (req, res) => {
+app.use('/api', (req, res) => {
   res.status(404).json({
     success: false,
-    error: { code: "INTROUVABLE", message: "Cette adresse n'existe pas." },
+    error: { code: 'INTROUVABLE', message: 'Cette adresse n\'existe pas.' },
   });
 });
 
 // Gestion des erreurs non gerées par les routes
 app.use(gererErreurs);
+
 
 // ===================== DÉMARRAGE =====================
 
