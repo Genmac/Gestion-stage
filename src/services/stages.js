@@ -3,7 +3,7 @@
 // rattacher le maître de stage, annuler), chacune dans une transaction.
 // Le service ne vérifie aucun droit : le contrôleur l'a déjà fait (voir services/acces.js).
 
-const db = require("../config/db");
+const db = require('../config/db');
 
 // ---------- Les listes de stages ----------
 // Les cinq requêtes ont les mêmes colonnes ; seule la ligne WHERE change.
@@ -110,19 +110,19 @@ async function listerTousLesStages() {
 // Choisit la bonne requête selon l'utilisateur.
 // Même règle que services/acces.js. Un rôle inconnu ne voit rien : en cas d'oubli, on refuse plutôt que d'ouvrir.
 async function listerStages(utilisateur) {
-  if (utilisateur.role === "etudiant") {
+  if (utilisateur.role === 'etudiant') {
     return listerStagesEtudiant(utilisateur.id);
   }
-  if (utilisateur.role === "maitre_stage") {
+  if (utilisateur.role === 'maitre_stage') {
     return listerStagesMaitreStage(utilisateur.id);
   }
-  if (utilisateur.role === "encadrant") {
+  if (utilisateur.role === 'encadrant') {
     return listerStagesEncadrant(utilisateur.id);
   }
-  if (utilisateur.role === "admin" && utilisateur.departement === "ALL") {
+  if (utilisateur.role === 'admin' && utilisateur.departement === 'ALL') {
     return listerTousLesStages();
   }
-  if (utilisateur.role === "admin") {
+  if (utilisateur.role === 'admin') {
     return listerStagesDepartement(utilisateur.departement_id);
   }
   return [];
@@ -355,14 +355,14 @@ async function affecterEncadrantAuStage(
 ) {
   const client = await db.getTransactionClient();
   try {
-    await client.query("BEGIN");
+    await client.query('BEGIN');
     const resultat = await client.query(
       `UPDATE stages SET encadrant_id = $2
        WHERE id = $1 AND statut = $3`,
       [stageId, encadrant.id, statutActuel],
     );
     if (resultat.rowCount === 0) {
-      await client.query("ROLLBACK");
+      await client.query('ROLLBACK');
       return false;
     }
     await client.query(
@@ -375,10 +375,10 @@ async function affecterEncadrantAuStage(
         auteurId,
       ],
     );
-    await client.query("COMMIT");
+    await client.query('COMMIT');
     return true;
   } catch (err) {
-    await client.query("ROLLBACK");
+    await client.query('ROLLBACK');
     throw err;
   } finally {
     client.release(); // rend la connexion ; sans ça, le serveur finit par se bloquer
@@ -395,14 +395,14 @@ async function rattacherMaitreStageAuStage(
 ) {
   const client = await db.getTransactionClient();
   try {
-    await client.query("BEGIN");
+    await client.query('BEGIN');
     const resultat = await client.query(
       `UPDATE stages SET maitre_stage_id = $2
        WHERE id = $1 AND statut = $3`,
       [stageId, maitreStage.id, statutActuel],
     );
     if (resultat.rowCount === 0) {
-      await client.query("ROLLBACK");
+      await client.query('ROLLBACK');
       return false;
     }
     await client.query(
@@ -415,10 +415,10 @@ async function rattacherMaitreStageAuStage(
         auteurId,
       ],
     );
-    await client.query("COMMIT");
+    await client.query('COMMIT');
     return true;
   } catch (err) {
-    await client.query("ROLLBACK");
+    await client.query('ROLLBACK');
     throw err;
   } finally {
     client.release();
@@ -430,14 +430,14 @@ async function rattacherMaitreStageAuStage(
 async function annulerStage(stageId, statutActuel, motif, auteurId) {
   const client = await db.getTransactionClient();
   try {
-    await client.query("BEGIN");
+    await client.query('BEGIN');
     const resultat = await client.query(
       `UPDATE stages SET statut = 'annule', motif_annulation = $2
        WHERE id = $1 AND statut = $3`,
       [stageId, motif, statutActuel],
     );
     if (resultat.rowCount === 0) {
-      await client.query("ROLLBACK");
+      await client.query('ROLLBACK');
       return false;
     }
     await client.query(
@@ -445,10 +445,65 @@ async function annulerStage(stageId, statutActuel, motif, auteurId) {
        VALUES ($1, 'stage', $1, $2, 'annule', $3, $4)`,
       [stageId, statutActuel, motif, auteurId],
     );
-    await client.query("COMMIT");
+    await client.query('COMMIT');
     return true;
   } catch (err) {
-    await client.query("ROLLBACK");
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// ---------- La déclaration ----------
+
+// Le stage non annulé de cet étudiant pour cette année, ou null s'il n'en a pas.
+// « Non annulé » : un étudiant dont le stage a été annulé peut en déclarer un autre (comme l'index uq_stage_par_annee).
+async function trouverStageNonAnnule(etudiantId, anneeUniversitaire) {
+  const resultat = await db.query(
+    `SELECT id, statut
+     FROM stages
+     WHERE etudiant_id = $1 AND annee_universitaire = $2 AND statut <> 'annule'`,
+    [etudiantId, anneeUniversitaire]
+  );
+  if (resultat.rows.length === 0) {
+    return null;
+  }
+  return resultat.rows[0];
+}
+
+// Crée le dossier : le stage, la preuve d'acceptation (table documents) et la première ligne d'historique.
+// Les trois ensemble, ou rien : un stage sans sa preuve ne doit jamais exister.
+// donnees : { entrepriseId, poste, dateAcceptation, maitreStageId, msNom, msEmail, msTelephone, anneeUniversitaire }
+// fichier : req.file (rempli par multer). Renvoie l'id du stage créé.
+async function declarerStage(etudiantId, donnees, fichier) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+    const resultat = await client.query(
+      `INSERT INTO stages (etudiant_id, annee_universitaire, entreprise_id, poste, date_acceptation,
+                           maitre_stage_id, ms_nom, ms_email, ms_telephone)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id`,
+      [etudiantId, donnees.anneeUniversitaire, donnees.entrepriseId, donnees.poste, donnees.dateAcceptation,
+        donnees.maitreStageId, donnees.msNom, donnees.msEmail, donnees.msTelephone]
+    );
+    const stageId = resultat.rows[0].id;
+
+    await client.query(
+      `INSERT INTO documents (stage_id, type, nom_original, chemin, mime_type, taille, depose_par)
+       VALUES ($1, 'preuve_acceptation', $2, $3, $4, $5, $6)`,
+      [stageId, fichier.originalname, fichier.path, fichier.mimetype, fichier.size, etudiantId]
+    );
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'stage', $1, NULL, 'declare', 'Stage déclaré', $2)`,
+      [stageId, etudiantId]
+    );
+    await client.query('COMMIT');
+    return stageId;
+  } catch (err) {
+    await client.query('ROLLBACK');
     throw err;
   } finally {
     client.release();
@@ -456,6 +511,8 @@ async function annulerStage(stageId, statutActuel, motif, auteurId) {
 }
 
 module.exports = {
+  trouverStageNonAnnule,
+  declarerStage,
   listerStages,
   lireDetailStage,
   listerHistoriqueStage,

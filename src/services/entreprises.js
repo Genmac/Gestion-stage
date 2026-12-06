@@ -2,7 +2,7 @@
 // validation ou rejet par l'admin, et maîtres de stage d'une entreprise.
 // Le service ne vérifie rien : le contrôleur a déjà vérifié, ici on parle seulement à la base.
 
-const db = require("../config/db");
+const db = require('../config/db');
 
 // ---------- Lecture ----------
 
@@ -25,7 +25,7 @@ async function rechercherEntreprisesValidees(texte) {
      FROM entreprises
      WHERE statut = 'validee' AND raison_sociale ILIKE $1
      ORDER BY raison_sociale`,
-    ["%" + texte + "%"],
+    ['%' + texte + '%'],
   );
   return resultat.rows;
 }

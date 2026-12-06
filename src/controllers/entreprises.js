@@ -2,11 +2,11 @@
 // et lister les maîtres de stage d'une entreprise.
 // Chaque fonction : lit la requête, vérifie, appelle le service, répond.
 
-const entreprisesService = require("../services/entreprises");
+const entreprisesService = require('../services/entreprises');
 const {
   notifier,
   notifierAdminsDuDepartement,
-} = require("../services/notifications");
+} = require('../services/notifications');
 
 // Tailles maximales des colonnes de la table entreprises (voir db/schema.sql)
 const LONGUEUR_MAX_RAISON_SOCIALE = 255;
@@ -20,8 +20,8 @@ function repondreIdentifiantInvalide(res) {
   return res.status(400).json({
     success: false,
     error: {
-      code: "VALIDATION_ERROR",
-      message: "Identifiant d'entreprise invalide.",
+      code: 'VALIDATION_ERROR',
+      message: 'Identifiant d\'entreprise invalide.',
     },
   });
 }
@@ -30,8 +30,8 @@ function repondreEntrepriseIntrouvable(res) {
   return res.status(404).json({
     success: false,
     error: {
-      code: "INTROUVABLE",
-      message: "Cette entreprise est introuvable.",
+      code: 'INTROUVABLE',
+      message: 'Cette entreprise est introuvable.',
     },
   });
 }
@@ -41,22 +41,22 @@ function repondreEntrepriseIntrouvable(res) {
 // Renvoie un message d'erreur en français, ou null si les champs obligatoires sont bons
 function verifierChampsObligatoires(corps) {
   if (
-    typeof corps.raison_sociale !== "string" ||
-    corps.raison_sociale.trim() === ""
+    typeof corps.raison_sociale !== 'string' ||
+    corps.raison_sociale.trim() === ''
   ) {
-    return "La raison sociale est obligatoire.";
+    return 'La raison sociale est obligatoire.';
   }
   if (corps.raison_sociale.trim().length > LONGUEUR_MAX_RAISON_SOCIALE) {
-    return "La raison sociale est trop longue (255 caractères au maximum).";
+    return 'La raison sociale est trop longue (255 caractères au maximum).';
   }
   if (
-    typeof corps.secteur_activite !== "string" ||
-    corps.secteur_activite.trim() === ""
+    typeof corps.secteur_activite !== 'string' ||
+    corps.secteur_activite.trim() === ''
   ) {
-    return "Le secteur d'activité est obligatoire.";
+    return 'Le secteur d\'activité est obligatoire.';
   }
   if (corps.secteur_activite.trim().length > LONGUEUR_MAX_SECTEUR) {
-    return "Le secteur d'activité est trop long (100 caractères au maximum).";
+    return 'Le secteur d\'activité est trop long (100 caractères au maximum).';
   }
   return null;
 }
@@ -66,7 +66,7 @@ function champFacultatifInvalide(valeur, longueurMaximale) {
   if (valeur === undefined || valeur === null) {
     return false;
   }
-  if (typeof valeur !== "string") {
+  if (typeof valeur !== 'string') {
     return true;
   }
   return valeur.trim().length > longueurMaximale;
@@ -75,30 +75,30 @@ function champFacultatifInvalide(valeur, longueurMaximale) {
 // Renvoie un message d'erreur en français, ou null si les champs facultatifs sont bons
 function verifierChampsFacultatifs(corps) {
   if (champFacultatifInvalide(corps.adresse, LONGUEUR_MAX_ADRESSE)) {
-    return "L'adresse doit être un texte de 255 caractères au maximum.";
+    return 'L\'adresse doit être un texte de 255 caractères au maximum.';
   }
   if (champFacultatifInvalide(corps.ville, LONGUEUR_MAX_VILLE)) {
-    return "La ville doit être un texte de 255 caractères au maximum.";
+    return 'La ville doit être un texte de 255 caractères au maximum.';
   }
   if (champFacultatifInvalide(corps.email, LONGUEUR_MAX_EMAIL)) {
-    return "L'email doit être un texte de 255 caractères au maximum.";
+    return 'L\'email doit être un texte de 255 caractères au maximum.';
   }
   if (
-    typeof corps.email === "string" &&
-    corps.email.trim() !== "" &&
-    !corps.email.includes("@")
+    typeof corps.email === 'string' &&
+    corps.email.trim() !== '' &&
+    !corps.email.includes('@')
   ) {
-    return "L'email de l'entreprise n'est pas valide.";
+    return 'L\'email de l\'entreprise n\'est pas valide.';
   }
   if (champFacultatifInvalide(corps.telephone, LONGUEUR_MAX_TELEPHONE)) {
-    return "Le téléphone doit être un texte de 30 caractères au maximum.";
+    return 'Le téléphone doit être un texte de 30 caractères au maximum.';
   }
   return null;
 }
 
 // Un texte facultatif vide ou absent devient null (la colonne reste vide en base)
 function nettoyerTexteFacultatif(valeur) {
-  if (typeof valeur === "string" && valeur.trim() !== "") {
+  if (typeof valeur === 'string' && valeur.trim() !== '') {
     return valeur.trim();
   }
   return null;
@@ -112,18 +112,18 @@ async function lister(req, res, next) {
   try {
     const recherche = req.query.recherche;
     // ?recherche=a&recherche=b donnerait un tableau : on le refuse
-    if (recherche !== undefined && typeof recherche !== "string") {
+    if (recherche !== undefined && typeof recherche !== 'string') {
       return res.status(400).json({
         success: false,
         error: {
-          code: "VALIDATION_ERROR",
-          message: "Le texte de recherche est invalide.",
+          code: 'VALIDATION_ERROR',
+          message: 'Le texte de recherche est invalide.',
         },
       });
     }
 
     let entreprises;
-    if (recherche === undefined || recherche.trim() === "") {
+    if (recherche === undefined || recherche.trim() === '') {
       entreprises = await entreprisesService.listerEntreprisesValidees();
     } else {
       entreprises = await entreprisesService.rechercherEntreprisesValidees(
@@ -141,7 +141,7 @@ async function lister(req, res, next) {
 async function listerAValider(req, res, next) {
   try {
     let entreprises;
-    if (req.utilisateur.departement === "ALL") {
+    if (req.utilisateur.departement === 'ALL') {
       entreprises = await entreprisesService.listerEntreprisesAValider();
     } else {
       entreprises =
@@ -166,7 +166,7 @@ async function proposer(req, res, next) {
     if (messageErreur) {
       return res.status(400).json({
         success: false,
-        error: { code: "VALIDATION_ERROR", message: messageErreur },
+        error: { code: 'VALIDATION_ERROR', message: messageErreur },
       });
     }
 
@@ -191,7 +191,7 @@ async function proposer(req, res, next) {
     await notifierAdminsDuDepartement(
       etudiant.departement_id,
       `${etudiant.prenom} ${etudiant.nom} a proposé une nouvelle entreprise : ${entreprise.raison_sociale} (à valider).`,
-      "admin.html#entreprises",
+      'admin.html#entreprises',
     );
 
     return res.status(201).json({
@@ -210,7 +210,7 @@ async function proposer(req, res, next) {
 // Admin « ALL » : n'importe laquelle. Admin de département : seulement celles proposées par ses étudiants.
 // Renvoie null si elle n'existe pas ou si l'admin n'a pas le droit (le contrôleur répond 404).
 async function trouverEntrepriseTraitable(utilisateur, entrepriseId) {
-  if (utilisateur.departement === "ALL") {
+  if (utilisateur.departement === 'ALL') {
     return entreprisesService.trouverEntrepriseParId(entrepriseId);
   }
   return entreprisesService.trouverEntrepriseProposeeDansDepartement(
@@ -234,12 +234,12 @@ async function valider(req, res, next) {
     if (!entreprise) {
       return repondreEntrepriseIntrouvable(res);
     }
-    if (entreprise.statut !== "a_valider") {
+    if (entreprise.statut !== 'a_valider') {
       return res.status(409).json({
         success: false,
         error: {
-          code: "CONFLIT",
-          message: "Cette entreprise n'est pas en attente de validation.",
+          code: 'CONFLIT',
+          message: 'Cette entreprise n\'est pas en attente de validation.',
         },
       });
     }
@@ -251,8 +251,8 @@ async function valider(req, res, next) {
       return res.status(409).json({
         success: false,
         error: {
-          code: "CONFLIT",
-          message: "Cette entreprise n'est pas en attente de validation.",
+          code: 'CONFLIT',
+          message: 'Cette entreprise n\'est pas en attente de validation.',
         },
       });
     }
@@ -262,7 +262,7 @@ async function valider(req, res, next) {
       await notifier(
         entreprise.proposee_par,
         `L'entreprise ${entreprise.raison_sociale} a été validée.`,
-        "etudiant.html#stage",
+        'etudiant.html#stage',
       );
     }
 
@@ -287,12 +287,12 @@ async function rejeter(req, res, next) {
     if (!entreprise) {
       return repondreEntrepriseIntrouvable(res);
     }
-    if (entreprise.statut !== "a_valider") {
+    if (entreprise.statut !== 'a_valider') {
       return res.status(409).json({
         success: false,
         error: {
-          code: "CONFLIT",
-          message: "Cette entreprise n'est pas en attente de validation.",
+          code: 'CONFLIT',
+          message: 'Cette entreprise n\'est pas en attente de validation.',
         },
       });
     }
@@ -303,8 +303,8 @@ async function rejeter(req, res, next) {
       return res.status(409).json({
         success: false,
         error: {
-          code: "CONFLIT",
-          message: "Cette entreprise n'est pas en attente de validation.",
+          code: 'CONFLIT',
+          message: 'Cette entreprise n\'est pas en attente de validation.',
         },
       });
     }
@@ -313,7 +313,7 @@ async function rejeter(req, res, next) {
       await notifier(
         entreprise.proposee_par,
         `L'entreprise ${entreprise.raison_sociale} a été rejetée.`,
-        "etudiant.html#stage",
+        'etudiant.html#stage',
       );
     }
 
