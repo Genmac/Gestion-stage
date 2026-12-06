@@ -1,0 +1,242 @@
+// tests/conventions/aide.js
+// Les petites fonctions communes aux tests des conventions :
+// remise à zéro de la base, démarrage du serveur, connexion des comptes du seed,
+// envoi d'une requête et vérification de la réponse.
+
+const path = require('path');
+const { execSync } = require('child_process');
+const assert = require('node:assert/strict');
+
+const RACINE = path.resolve(__dirname, '../..');
+const MOT_DE_PASSE = 'password123';
+
+// Un nom court par compte du seed (tous ont le mot de passe password123)
+const COMPTES = {
+  adminTous: 'admin@ecole.test',
+  adminInformatique: 'admin.informatique@ecole.test',
+  adminGestion: 'admin.gestion@ecole.test',
+  mamadou: 'mamadou.diagne@ecole.test',       // encadrant Informatique (id 2)
+  aissatou: 'aissatou.kane@ecole.test',       // encadrante Informatique (id 13)
+  seydou: 'seydou.cisse@ecole.test',          // encadrant Gestion (id 12)
+  cheikh: 'cheikh.faye@ecole.test',           // étudiant (id 3)
+  awa: 'awa.diop@ecole.test',                 // étudiante (id 4)
+  fatou: 'fatou.ndiaye@ecole.test',           // étudiante (id 6)
+  ibrahima: 'ibrahima.ba@ecole.test',         // étudiant Gestion (id 7)
+  aminata: 'aminata.sow@ecole.test',          // étudiante (id 14)
+  ousmane: 'ousmane.diallo@ecole.test',       // étudiant (id 15)
+  mariama: 'mariama.fall@ecole.test',         // étudiante (id 16)
+  abdoulaye: 'abdoulaye.gueye@ecole.test',    // étudiant (id 17)
+  khady: 'khady.mbaye@ecole.test',            // étudiante (id 18)
+  pape: 'pape.diouf@ecole.test',              // étudiant (id 19)
+  lamine: 'lamine.thiam@teranga-digital.test',   // maître de stage (id 8)
+  ndeye: 'ndeye.seck@teranga-digital.test',      // maître de stage (id 9)
+  babacar: 'babacar.niang@sahel-finance.test',   // maître de stage (id 10)
+};
+
+// Le code d'erreur attendu pour chaque statut d'erreur (règle de l'équipe)
+const CODES_ERREUR = {
+  400: 'VALIDATION_ERROR',
+  401: 'NON_AUTHENTIFIE',
+  403: 'ACCES_REFUSE',
+  404: 'INTROUVABLE',
+  409: 'CONFLIT',
+  500: 'ERREUR_SERVEUR',
+};
+
+let serveur = null;
+let adresse = '';
+const jetons = {};
+
+// ----- Base de données -----
+
+// Efface tout et réinsère les données de démonstration, dans un processus à part
+// (db/schema.js et db/seed.js ferment la connexion en terminant : on ne les appelle pas directement).
+function reinitialiserBase() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Refusé : ces tests effacent la base.');
+  }
+  execSync('node db/schema.js && node db/seed.js', { cwd: RACINE, stdio: 'pipe' });
+}
+
+// Lance une requête SQL pour vérifier ce qui est réellement écrit en base.
+async function interrogerBase(texteSql, parametres) {
+  const db = require('../../src/config/db');
+  const resultat = await db.query(texteSql, parametres);
+  return resultat.rows;
+}
+
+// La dernière ligne d'historique d'une convention.
+async function derniereLigneHistorique(conventionId) {
+  const lignes = await interrogerBase(
+    `SELECT ancien_statut, nouveau_statut, commentaire, fait_par
+     FROM historique
+     WHERE objet = 'convention' AND objet_id = $1
+     ORDER BY id DESC LIMIT 1`,
+    [conventionId]
+  );
+  return lignes[0];
+}
+
+// Le texte de la dernière notification reçue par un utilisateur (ou null s'il n'en a aucune).
+async function dernierMessage(utilisateurId) {
+  const lignes = await interrogerBase(
+    'SELECT message FROM notifications WHERE utilisateur_id = $1 ORDER BY id DESC LIMIT 1',
+    [utilisateurId]
+  );
+  if (lignes.length === 0) {
+    return null;
+  }
+  return lignes[0].message;
+}
+
+// ----- Serveur -----
+
+// Démarre le serveur sur un port libre (0 = le système choisit).
+async function demarrerServeur() {
+  const app = require('../../src/server');
+  await new Promise((resolve) => {
+    serveur = app.listen(0, resolve);
+  });
+  adresse = 'http://127.0.0.1:' + serveur.address().port;
+}
+
+async function arreterServeur() {
+  await new Promise((resolve) => {
+    serveur.close(resolve);
+    serveur.closeAllConnections();
+  });
+  const db = require('../../src/config/db');
+  await db.pool.end();
+}
+
+// ----- Requêtes -----
+
+function fabriquerEntetes(qui, avecCorps) {
+  const entetes = {};
+  if (qui !== null && qui !== undefined) {
+    if (!jetons[qui]) {
+      throw new Error('Compte inconnu dans les tests : ' + qui);
+    }
+    entetes.Authorization = 'Bearer ' + jetons[qui];
+  }
+  if (avecCorps) {
+    entetes['Content-Type'] = 'application/json';
+  }
+  return entetes;
+}
+
+// Envoie une requête. qui : le nom d'un compte de COMPTES, ou null pour « sans jeton ».
+// Renvoie { statut, json }.
+async function appeler(methode, chemin, qui, corps) {
+  const entetes = fabriquerEntetes(qui, corps !== undefined);
+
+  let contenu;
+  if (corps !== undefined) {
+    contenu = JSON.stringify(corps);
+  }
+
+  const reponse = await fetch(adresse + chemin, { method: methode, headers: entetes, body: contenu });
+  let json = null;
+  try {
+    json = await reponse.json();
+  } catch (err) {
+    json = null;
+  }
+  return { statut: reponse.status, json: json };
+}
+
+// Comme appeler, mais pour une réponse qui peut être un fichier (le PDF) :
+// renvoie { statut, typeContenu, disposition, octets, json }.
+// json n'est rempli que si la réponse est du JSON (les erreurs).
+async function appelerFichier(chemin, qui) {
+  const entetes = fabriquerEntetes(qui, false);
+  const reponse = await fetch(adresse + chemin, { method: 'GET', headers: entetes });
+
+  const octets = Buffer.from(await reponse.arrayBuffer());
+  const typeContenu = reponse.headers.get('content-type') || '';
+  let json = null;
+  if (typeContenu.includes('application/json')) {
+    json = JSON.parse(octets.toString('utf8'));
+  }
+  return {
+    statut: reponse.status,
+    typeContenu: typeContenu,
+    disposition: reponse.headers.get('content-disposition') || '',
+    octets: octets,
+    json: json,
+  };
+}
+
+// Envoie un fichier comme le ferait un formulaire HTML (multipart), avec POST.
+// fichier : { octets, nom, typeMime }, ou null pour n'envoyer aucun fichier.
+// nomChamp : le nom du champ du formulaire (« fichier » est le seul accepté par l'API).
+// Renvoie { statut, json }.
+async function envoyerFichier(chemin, qui, fichier, nomChamp) {
+  const entetes = fabriquerEntetes(qui, false);   // pas de Content-Type : fetch le fabrique avec la bonne limite
+
+  const formulaire = new FormData();
+  if (fichier === null) {
+    formulaire.append('commentaire', 'aucun fichier dans cette requête');
+  } else {
+    formulaire.append(nomChamp, new Blob([fichier.octets], { type: fichier.typeMime }), fichier.nom);
+  }
+
+  const reponse = await fetch(adresse + chemin, { method: 'POST', headers: entetes, body: formulaire });
+  let json = null;
+  try {
+    json = await reponse.json();
+  } catch (err) {
+    json = null;
+  }
+  return { statut: reponse.status, json: json };
+}
+
+// Connecte chaque compte une seule fois : le jeton ne contient que l'id,
+// il reste valable après chaque remise à zéro de la base.
+async function connecterTous() {
+  const noms = Object.keys(COMPTES);
+  for (const nom of noms) {
+    const reponse = await appeler('POST', '/api/auth/connexion', null, {
+      email: COMPTES[nom],
+      mot_de_passe: MOT_DE_PASSE,
+    });
+    if (reponse.statut !== 200) {
+      throw new Error('Connexion impossible pour ' + nom + ' (statut ' + reponse.statut + ')');
+    }
+    jetons[nom] = reponse.json.data.jeton;
+  }
+}
+
+// ----- Vérifications -----
+
+function verifierSucces(reponse, statut) {
+  assert.equal(reponse.statut, statut, 'Réponse reçue : ' + reponse.statut + ' ' + JSON.stringify(reponse.json));
+  assert.equal(reponse.json.success, true);
+}
+
+function verifierRefus(reponse, statut) {
+  assert.equal(reponse.statut, statut, 'Réponse reçue : ' + reponse.statut + ' ' + JSON.stringify(reponse.json));
+  assert.equal(reponse.json.success, false);
+  assert.equal(reponse.json.error.code, CODES_ERREUR[statut]);
+}
+
+// Les id d'une liste, triés (pour ne pas dépendre de l'ordre d'affichage).
+function listerIds(reponse) {
+  return reponse.json.data.map((convention) => convention.id).sort((a, b) => a - b);
+}
+
+module.exports = {
+  reinitialiserBase,
+  interrogerBase,
+  derniereLigneHistorique,
+  dernierMessage,
+  demarrerServeur,
+  arreterServeur,
+  connecterTous,
+  appeler,
+  appelerFichier,
+  envoyerFichier,
+  verifierSucces,
+  verifierRefus,
+  listerIds,
+};
