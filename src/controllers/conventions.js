@@ -1,0 +1,995 @@
+// src/controllers/conventions.js
+// Le circuit de la convention. Chaque fonction : lit la requête, vérifie,
+// appelle le service, répond. Aucun SQL ici.
+
+const fs = require('fs');
+const path = require('path');
+const conventionsService = require('../services/conventions');
+const { trouverStageAccessible } = require('../services/acces');
+const { notifier, notifierAdminsDuDepartement } = require('../services/notifications');
+const { supprimerFichierDepose } = require('../middleware/upload');
+
+// ===================== PETITES FONCTIONS COMMUNES =====================
+
+function repondreIdentifiantInvalide(res) {
+  return res.status(400).json({
+    success: false,
+    error: { code: 'VALIDATION_ERROR', message: 'Identifiant de convention invalide.' },
+  });
+}
+
+// Même réponse si la convention n'existe pas ou si l'utilisateur n'a pas le droit de la voir :
+// on ne révèle pas l'existence d'une convention à quelqu'un qui ne peut pas la voir.
+function repondreConventionIntrouvable(res) {
+  return res.status(404).json({
+    success: false,
+    error: { code: 'INTROUVABLE', message: 'Cette convention est introuvable.' },
+  });
+}
+
+function repondreErreurValidation(res, message) {
+  return res.status(400).json({
+    success: false,
+    error: { code: 'VALIDATION_ERROR', message: message },
+  });
+}
+
+function repondreConflit(res, message) {
+  return res.status(409).json({
+    success: false,
+    error: { code: 'CONFLIT', message: message },
+  });
+}
+
+function repondreAccesRefuse(res, message) {
+  return res.status(403).json({
+    success: false,
+    error: { code: 'ACCES_REFUSE', message: message },
+  });
+}
+
+// Lit l'identifiant de l'URL. Renvoie l'entier, ou null s'il est invalide.
+function lireIdentifiantConvention(req) {
+  const conventionId = Number(req.params.id);
+  if (!Number.isInteger(conventionId) || conventionId <= 0) {
+    return null;
+  }
+  return conventionId;
+}
+
+// Charge la convention et vérifie que l'utilisateur a le droit de voir son stage.
+// Renvoie { convention, stage }, ou null si elle n'existe pas OU si l'utilisateur
+// n'a pas le droit de la voir (le contrôleur répond 404 dans les deux cas).
+async function chargerConventionEtStage(utilisateur, conventionId) {
+  const convention = await conventionsService.lireConventionBrute(conventionId);
+  if (convention === null) {
+    return null;
+  }
+  const stage = await trouverStageAccessible(utilisateur, convention.stage_id);
+  if (stage === null) {
+    return null;
+  }
+  return { convention: convention, stage: stage };
+}
+
+// « Prénom Nom », pour les messages des notifications.
+function nomComplet(prenom, nom) {
+  return prenom + ' ' + nom;
+}
+
+// Met en forme la ligne SQL (à plat) en un objet plus lisible pour le client.
+function presenterConvention(ligne) {
+  let gratification = null;
+  if (ligne.gratification !== null) {
+    // PostgreSQL renvoie les NUMERIC sous forme de texte (« 75000.00 ») : on en fait un nombre
+    gratification = Number(ligne.gratification);
+  }
+
+  let maitreStage = null;
+  if (ligne.maitre_stage_id !== null) {
+    maitreStage = {
+      id: ligne.maitre_stage_id,
+      nom: ligne.maitre_stage_nom,
+      prenom: ligne.maitre_stage_prenom,
+      fonction: ligne.maitre_stage_fonction,
+    };
+  }
+
+  let encadrant = null;
+  if (ligne.encadrant_id !== null) {
+    encadrant = {
+      id: ligne.encadrant_id,
+      nom: ligne.encadrant_nom,
+      prenom: ligne.encadrant_prenom,
+    };
+  }
+
+  return {
+    id: ligne.id,
+    stage_id: ligne.stage_id,
+    sujet: ligne.sujet,
+    missions: ligne.missions,
+    date_debut: ligne.date_debut,
+    date_fin: ligne.date_fin,
+    gratification: gratification,
+    statut: ligne.statut,
+    motif: ligne.motif,
+    numero: ligne.numero,
+    pdf_disponible: ligne.pdf_disponible,
+    created_at: ligne.created_at,
+    stage: {
+      statut: ligne.stage_statut,
+      poste: ligne.poste,
+      annee_universitaire: ligne.annee_universitaire,
+    },
+    etudiant: {
+      id: ligne.etudiant_id,
+      nom: ligne.etudiant_nom,
+      prenom: ligne.etudiant_prenom,
+      matricule: ligne.etudiant_matricule,
+      filiere: ligne.etudiant_filiere,
+      niveau: ligne.etudiant_niveau,
+    },
+    entreprise: {
+      id: ligne.entreprise_id,
+      raison_sociale: ligne.entreprise_raison_sociale,
+      ville: ligne.entreprise_ville,
+    },
+    maitre_stage: maitreStage,
+    encadrant: encadrant,
+  };
+}
+
+// ===================== VÉRIFICATION DES CHAMPS =====================
+// Les champs sont tous facultatifs (un brouillon peut être incomplet) :
+// « undefined » veut dire « non envoyé », donc rien à vérifier.
+// Chaque fonction renvoie un message d'erreur en français, ou null si tout va bien.
+
+const FORMAT_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const GRATIFICATION_MAXIMALE = 9999999999;   // limite de la colonne NUMERIC(12, 2)
+const LONGUEUR_MAXIMALE_MOTIF = 1000;
+
+// « 2026-02-30 » a le bon format mais n'existe pas : on le détecte en recalculant la date.
+function dateValide(texte) {
+  if (typeof texte !== 'string' || !FORMAT_DATE.test(texte)) {
+    return false;
+  }
+  const date = new Date(texte + 'T00:00:00Z');
+  if (Number.isNaN(date.getTime())) {
+    return false;
+  }
+  return date.toISOString().slice(0, 10) === texte;
+}
+
+function verifierTextes(corps) {
+  if (corps.sujet !== undefined) {
+    if (typeof corps.sujet !== 'string' || corps.sujet.trim() === '') {
+      return 'Le sujet ne peut pas être vide.';
+    }
+    if (corps.sujet.trim().length > 255) {
+      return 'Le sujet ne doit pas dépasser 255 caractères.';
+    }
+  }
+  if (corps.missions !== undefined) {
+    if (typeof corps.missions !== 'string' || corps.missions.trim() === '') {
+      return 'Les missions ne peuvent pas être vides.';
+    }
+  }
+  return null;
+}
+
+// dateDebutActuelle et dateFinActuelle : les dates déjà enregistrées (ou null).
+// Elles servent quand un seul des deux champs est envoyé : on compare avec l'autre, déjà en base.
+function verifierDates(corps, dateDebutActuelle, dateFinActuelle) {
+  if (corps.date_debut !== undefined && !dateValide(corps.date_debut)) {
+    return 'La date de début est invalide (format attendu : AAAA-MM-JJ).';
+  }
+  if (corps.date_fin !== undefined && !dateValide(corps.date_fin)) {
+    return 'La date de fin est invalide (format attendu : AAAA-MM-JJ).';
+  }
+
+  let dateDebut = dateDebutActuelle;
+  if (corps.date_debut !== undefined) {
+    dateDebut = corps.date_debut;
+  }
+  let dateFin = dateFinActuelle;
+  if (corps.date_fin !== undefined) {
+    dateFin = corps.date_fin;
+  }
+
+  // Les dates « AAAA-MM-JJ » se comparent correctement comme du texte
+  if (dateDebut && dateFin && dateFin <= dateDebut) {
+    return 'La date de fin doit être postérieure à la date de début.';
+  }
+  return null;
+}
+
+function verifierGratification(corps) {
+  if (corps.gratification === undefined) {
+    return null;
+  }
+  const valeur = corps.gratification;
+  if (typeof valeur !== 'number' || !Number.isFinite(valeur) || valeur < 0 || valeur > GRATIFICATION_MAXIMALE) {
+    return 'La gratification doit être un nombre positif ou nul (en FCFA par mois).';
+  }
+  return null;
+}
+
+function verifierChampsConvention(corps, dateDebutActuelle, dateFinActuelle) {
+  const erreurTextes = verifierTextes(corps);
+  if (erreurTextes !== null) {
+    return erreurTextes;
+  }
+  const erreurDates = verifierDates(corps, dateDebutActuelle, dateFinActuelle);
+  if (erreurDates !== null) {
+    return erreurDates;
+  }
+  return verifierGratification(corps);
+}
+
+// Aucun des cinq champs n'est envoyé : il n'y a rien à modifier.
+function aucunChampFourni(corps) {
+  return corps.sujet === undefined
+    && corps.missions === undefined
+    && corps.date_debut === undefined
+    && corps.date_fin === undefined
+    && corps.gratification === undefined;
+}
+
+// Prépare les valeurs pour le service : les champs non envoyés valent null
+// (la base les laisse vides à la création, et garde l'ancienne valeur à la modification).
+function preparerChamps(corps) {
+  const champs = {
+    sujet: null,
+    missions: null,
+    date_debut: null,
+    date_fin: null,
+    gratification: null,
+  };
+  if (corps.sujet !== undefined) {
+    champs.sujet = corps.sujet.trim();
+  }
+  if (corps.missions !== undefined) {
+    champs.missions = corps.missions.trim();
+  }
+  if (corps.date_debut !== undefined) {
+    champs.date_debut = corps.date_debut;
+  }
+  if (corps.date_fin !== undefined) {
+    champs.date_fin = corps.date_fin;
+  }
+  if (corps.gratification !== undefined) {
+    champs.gratification = corps.gratification;
+  }
+  return champs;
+}
+
+// Pour soumettre, TOUS les champs doivent être remplis : on dit lequel manque.
+// Renvoie le message, ou null si la convention est complète.
+function trouverChampManquant(convention) {
+  if (convention.sujet === null || convention.sujet.trim() === '') {
+    return 'Le sujet est obligatoire pour soumettre la convention.';
+  }
+  if (convention.missions === null || convention.missions.trim() === '') {
+    return 'Les missions sont obligatoires pour soumettre la convention.';
+  }
+  if (convention.date_debut === null) {
+    return 'La date de début est obligatoire pour soumettre la convention.';
+  }
+  if (convention.date_fin === null) {
+    return 'La date de fin est obligatoire pour soumettre la convention.';
+  }
+  if (convention.gratification === null) {
+    return 'La gratification est obligatoire pour soumettre la convention (0 s\'il n\'y en a pas).';
+  }
+  return null;
+}
+
+// Le motif d'une correction (ou d'un refus) est obligatoire.
+// Renvoie le message d'erreur, ou null si le motif est correct.
+function verifierMotif(corps) {
+  if (typeof corps.motif !== 'string' || corps.motif.trim() === '') {
+    return 'Le motif est obligatoire.';
+  }
+  if (corps.motif.trim().length > LONGUEUR_MAXIMALE_MOTIF) {
+    return 'Le motif ne doit pas dépasser 1000 caractères.';
+  }
+  return null;
+}
+
+// ===================== LECTURES =====================
+
+// GET /api/conventions/a-traiter
+// Les conventions qui attendent une action de la personne connectée.
+// Le rôle « etudiant » n'arrive jamais ici : exigerRole le refuse dans la route (403).
+async function listerATraiter(req, res, next) {
+  try {
+    const utilisateur = req.utilisateur;
+    let conventions = [];
+
+    if (utilisateur.role === 'maitre_stage') {
+      conventions = await conventionsService.listerATraiterMaitreStage(utilisateur.id);
+    } else if (utilisateur.role === 'encadrant') {
+      conventions = await conventionsService.listerATraiterEncadrant(utilisateur.id);
+    } else if (utilisateur.role === 'admin' && utilisateur.departement === 'ALL') {
+      conventions = await conventionsService.listerATraiterAdminTous();
+    } else if (utilisateur.role === 'admin') {
+      conventions = await conventionsService.listerATraiterAdminDepartement(utilisateur.departement_id);
+    }
+
+    return res.json({ success: true, data: conventions });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/conventions/:id
+async function lire(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const stageId = await conventionsService.trouverStageIdDeLaConvention(conventionId);
+    if (stageId === null) {
+      return repondreConventionIntrouvable(res);
+    }
+
+    const stage = await trouverStageAccessible(req.utilisateur, stageId);
+    if (stage === null) {
+      return repondreConventionIntrouvable(res);
+    }
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Le fichier existe-t-il vraiment sur le disque ? (les conventions du seed pointent vers
+// des fichiers qui n'existent pas ; un fichier peut aussi avoir été supprimé à la main)
+async function fichierExiste(chemin) {
+  try {
+    await fs.promises.access(chemin);
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+// GET /api/conventions/:id/pdf
+// Le PDF ne sort que par cette route, après la règle d'accès : le dossier uploads/ n'est jamais
+// servi directement. Disponible à partir de « generee » ; après une demande de correction
+// il est périmé, donc il n'est plus servi.
+async function telechargerPdf(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+
+    const infos = await conventionsService.lireInfosPdf(conventionId);
+    const statutsAvecPdf = ['generee', 'signee', 'validee'];
+    if (!statutsAvecPdf.includes(infos.statut) || infos.chemin_pdf === null) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'INTROUVABLE', message: 'Le PDF n\'est pas encore disponible.' },
+      });
+    }
+
+    const cheminComplet = path.resolve(infos.chemin_pdf);
+    if (!(await fichierExiste(cheminComplet))) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'INTROUVABLE', message: 'Le fichier PDF est introuvable.' },
+      });
+    }
+
+    // Le fichier téléchargé porte le numéro de la convention : CONV-2026-0006.pdf
+    return res.download(cheminComplet, infos.numero + '.pdf', function (err) {
+      if (err && !res.headersSent) {
+        next(err);
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ===================== PARTIE DE L'ÉTUDIANT =====================
+
+// POST /api/conventions   corps : { stage_id, sujet?, missions?, date_debut?, date_fin?, gratification? }
+async function creer(req, res, next) {
+  try {
+    const corps = req.body;
+
+    if (typeof corps.stage_id !== 'number' || !Number.isInteger(corps.stage_id) || corps.stage_id <= 0) {
+      return repondreErreurValidation(res, 'Identifiant de stage invalide.');
+    }
+    const messageErreur = verifierChampsConvention(corps, null, null);
+    if (messageErreur !== null) {
+      return repondreErreurValidation(res, messageErreur);
+    }
+
+    // 404 si le stage n'existe pas OU si l'utilisateur n'a pas le droit de le voir
+    const stage = await trouverStageAccessible(req.utilisateur, corps.stage_id);
+    if (stage === null) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'INTROUVABLE', message: 'Ce stage est introuvable.' },
+      });
+    }
+    if (stage.etudiant_id !== req.utilisateur.id) {
+      return repondreAccesRefuse(res, 'Vous ne pouvez créer une convention que pour votre propre stage.');
+    }
+    if (stage.statut !== 'declare') {
+      return repondreConflit(res, 'Une convention ne peut être créée que pour un stage déclaré.');
+    }
+    if (await conventionsService.conventionExistePourStage(stage.id)) {
+      return repondreConflit(res, 'Une convention existe déjà pour ce stage.');
+    }
+
+    const conventionId = await conventionsService.creerBrouillon(stage.id, preparerChamps(corps));
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    return res.status(201).json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    // 23505 : violation d'unicité. Deux créations en même temps ont passé la vérification
+    // ci-dessus ; la base (stage_id UNIQUE) a arrêté la seconde.
+    if (err.code === '23505') {
+      return repondreConflit(res, 'Une convention existe déjà pour ce stage.');
+    }
+    next(err);
+  }
+}
+
+// PUT /api/conventions/:id   corps : un ou plusieurs de { sujet, missions, date_debut, date_fin, gratification }
+async function modifier(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (stage.etudiant_id !== req.utilisateur.id) {
+      return repondreAccesRefuse(res, 'Seul l\'étudiant du stage peut modifier sa convention.');
+    }
+    // Après la génération, le contenu est figé : seul l'admin peut la renvoyer en « à corriger »
+    if (convention.statut !== 'brouillon' && convention.statut !== 'a_corriger') {
+      return repondreConflit(res, 'La convention ne peut plus être modifiée.');
+    }
+
+    const corps = req.body;
+    if (aucunChampFourni(corps)) {
+      return repondreErreurValidation(res, 'Envoyez au moins un champ à modifier.');
+    }
+    const messageErreur = verifierChampsConvention(corps, convention.date_debut, convention.date_fin);
+    if (messageErreur !== null) {
+      return repondreErreurValidation(res, messageErreur);
+    }
+
+    const modifiee = await conventionsService.modifierBrouillon(conventionId, preparerChamps(corps));
+    if (!modifiee) {
+      return repondreConflit(res, 'La convention ne peut plus être modifiée.');
+    }
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/conventions/:id/soumettre
+async function soumettre(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (stage.etudiant_id !== req.utilisateur.id) {
+      return repondreAccesRefuse(res, 'Seul l\'étudiant du stage peut soumettre sa convention.');
+    }
+    if (convention.statut !== 'brouillon' && convention.statut !== 'a_corriger') {
+      return repondreConflit(res, 'Cette convention ne peut pas être soumise dans son état actuel.');
+    }
+
+    const champManquant = trouverChampManquant(convention);
+    if (champManquant !== null) {
+      return repondreErreurValidation(res, champManquant);
+    }
+
+    // Sans compte rattaché, personne ne pourrait confirmer la convention
+    if (stage.maitre_stage_id === null) {
+      return repondreConflit(res, 'Votre maître de stage n\'a pas encore de compte : l\'administration doit le créer avant que vous puissiez soumettre.');
+    }
+
+    const soumise = await conventionsService.soumettreConvention(
+      conventionId, stage.id, convention.statut, req.utilisateur.id
+    );
+    if (!soumise) {
+      return repondreConflit(res, 'Cette convention ne peut pas être soumise dans son état actuel.');
+    }
+
+    // Après le COMMIT : une notification ratée n'annule jamais la soumission
+    const nomEtudiant = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    await notifier(
+      stage.maitre_stage_id,
+      nomEtudiant + ' a soumis sa convention : elle est à confirmer.',
+      'maitre-stage.html#conventions'
+    );
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ===================== LE CIRCUIT DES VALIDATEURS =====================
+
+// POST /api/conventions/:id/confirmer   (maître de stage du stage)
+// Pas de test « est-ce bien SON stage ? » : trouverStageAccessible renvoie déjà null
+// pour un maître de stage qui n'est pas celui du stage, donc la réponse est un 404.
+async function confirmer(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (convention.statut !== 'soumise') {
+      return repondreConflit(res, 'Cette convention n\'est pas en attente de confirmation.');
+    }
+
+    const confirmee = await conventionsService.confirmerConvention(conventionId, stage.id, req.utilisateur.id);
+    if (!confirmee) {
+      return repondreConflit(res, 'Cette convention n\'est pas en attente de confirmation.');
+    }
+
+    // Après le COMMIT : on relit la convention pour avoir le nom de l'étudiant
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    const nomMaitreStage = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    const nomEtudiant = nomComplet(ligne.etudiant_prenom, ligne.etudiant_nom);
+
+    if (stage.encadrant_id !== null) {
+      await notifier(
+        stage.encadrant_id,
+        nomMaitreStage + ' a confirmé la convention de ' + nomEtudiant + ' : elle est à valider.',
+        'encadrant.html#conventions'
+      );
+    } else {
+      // Sans encadrant, personne ne peut valider : on prévient l'administration du département
+      await notifierAdminsDuDepartement(
+        stage.etudiant_departement_id,
+        nomMaitreStage + ' a confirmé la convention de ' + nomEtudiant + ' : aucun encadrant n\'est encore affecté.',
+        'admin.html#conventions'
+      );
+    }
+
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/conventions/:id/valider   (encadrant du stage)
+// Même remarque que pour confirmer : un encadrant qui n'encadre pas ce stage reçoit un 404.
+async function valider(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (convention.statut !== 'confirmee') {
+      return repondreConflit(res, 'Cette convention n\'est pas en attente de validation.');
+    }
+
+    const validee = await conventionsService.validerConvention(conventionId, stage.id, req.utilisateur.id);
+    if (!validee) {
+      return repondreConflit(res, 'Cette convention n\'est pas en attente de validation.');
+    }
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    const nomEncadrant = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    const nomEtudiant = nomComplet(ligne.etudiant_prenom, ligne.etudiant_nom);
+    await notifierAdminsDuDepartement(
+      stage.etudiant_departement_id,
+      nomEncadrant + ' a validé la convention de ' + nomEtudiant + ' : elle est à générer.',
+      'admin.html#conventions'
+    );
+
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Qui a le droit de demander une correction, selon le statut ACTUEL ?
+// Renvoie le rôle autorisé, ou null si personne ne peut corriger dans ce statut.
+function trouverRoleQuiPeutCorriger(statut) {
+  if (statut === 'soumise') {
+    return 'maitre_stage';
+  }
+  if (statut === 'confirmee') {
+    return 'encadrant';
+  }
+  if (statut === 'validee_encadrant' || statut === 'generee') {
+    return 'admin';
+  }
+  return null;
+}
+
+// POST /api/conventions/:id/corriger   corps : { motif }
+async function corriger(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const messageMotif = verifierMotif(req.body);
+    if (messageMotif !== null) {
+      return repondreErreurValidation(res, messageMotif);
+    }
+    const motif = req.body.motif.trim();
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    // Statut où personne ne peut corriger (brouillon, a_corriger, signee, validee, refusee) : 409
+    const roleAutorise = trouverRoleQuiPeutCorriger(convention.statut);
+    if (roleAutorise === null) {
+      return repondreConflit(res, 'Cette convention ne peut pas être renvoyée en correction dans son état actuel.');
+    }
+    // Bon stage, mais ce n'est pas à cette personne d'agir dans ce statut : 403
+    if (req.utilisateur.role !== roleAutorise) {
+      return repondreAccesRefuse(res, 'Ce n\'est pas à vous d\'agir sur cette convention dans son état actuel.');
+    }
+
+    const corrigee = await conventionsService.corrigerConvention(
+      conventionId, stage.id, convention.statut, motif, req.utilisateur.id
+    );
+    if (!corrigee) {
+      return repondreConflit(res, 'Cette convention ne peut pas être renvoyée en correction dans son état actuel.');
+    }
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    const nomAuteur = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    await notifier(
+      stage.etudiant_id,
+      nomAuteur + ' demande une correction de votre convention : ' + motif,
+      'etudiant.html#convention'
+    );
+
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ===================== LA PARTIE DE L'ADMIN =====================
+
+// POST /api/conventions/:id/refuser   corps : { motif }   (admin)
+// La preuve d'acceptation n'est pas valable : la convention est refusée ET le stage annulé.
+// L'étudiant pourra déclarer un nouveau stage (un stage annulé ne compte plus dans la limite annuelle).
+async function refuser(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const messageMotif = verifierMotif(req.body);
+    if (messageMotif !== null) {
+      return repondreErreurValidation(res, messageMotif);
+    }
+    const motif = req.body.motif.trim();
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (convention.statut !== 'validee_encadrant') {
+      return repondreConflit(res, 'Cette convention ne peut pas être refusée dans son état actuel.');
+    }
+    if (stage.statut !== 'declare') {
+      return repondreConflit(res, 'Le stage n\'est plus à l\'état « déclaré » : la convention ne peut pas être refusée.');
+    }
+
+    const refusee = await conventionsService.refuserConvention(conventionId, stage.id, motif, req.utilisateur.id);
+    if (!refusee) {
+      return repondreConflit(res, 'Cette convention ne peut pas être refusée dans son état actuel.');
+    }
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    const nomAdmin = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    await notifier(
+      stage.etudiant_id,
+      nomAdmin + ' a refusé votre convention : ' + motif + ' Votre stage est annulé : vous pouvez en déclarer un nouveau.',
+      'etudiant.html#convention'
+    );
+
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/conventions/:id/generer   (admin)
+// L'admin a vérifié la preuve d'acceptation : la convention reçoit son numéro officiel
+// et son PDF (créé dans la même transaction, voir genererConvention dans le service).
+async function generer(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (convention.statut !== 'validee_encadrant') {
+      return repondreConflit(res, 'Cette convention n\'est pas prête à être générée.');
+    }
+
+    const numero = await conventionsService.genererConvention(conventionId, stage.id, req.utilisateur.id);
+    if (numero === null) {
+      return repondreConflit(res, 'Cette convention n\'est pas prête à être générée.');
+    }
+
+    await notifier(
+      stage.etudiant_id,
+      'Votre convention ' + numero + ' est générée : téléchargez-la, faites-la signer, puis déposez le scan.',
+      'etudiant.html#convention'
+    );
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ===================== LE SCAN SIGNÉ =====================
+
+// Les informations du fichier déposé, telles qu'elles seront enregistrées dans « documents ».
+// Le nom et le type sont coupés à la taille de leur colonne (255 et 100 caractères).
+function lireFichierDepose(req) {
+  return {
+    nomOriginal: req.file.originalname.slice(0, 255),
+    chemin: req.file.path,
+    typeMime: req.file.mimetype.slice(0, 100),
+    taille: req.file.size,
+  };
+}
+
+// POST /api/conventions/:id/scan   (étudiant du stage ; fichier dans le champ « fichier »)
+// Le fichier est déjà écrit sur le disque quand on arrive ici : à chaque refus,
+// on le supprime avant de répondre.
+async function deposerScan(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      await supprimerFichierDepose(req);
+      return repondreIdentifiantInvalide(res);
+    }
+    if (!req.file) {
+      return repondreErreurValidation(res, 'Le fichier est obligatoire : envoyez le scan signé dans le champ « fichier ».');
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      await supprimerFichierDepose(req);
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (stage.etudiant_id !== req.utilisateur.id) {
+      await supprimerFichierDepose(req);
+      return repondreAccesRefuse(res, 'Seul l\'étudiant du stage peut déposer le scan de sa convention.');
+    }
+    if (convention.statut !== 'generee') {
+      await supprimerFichierDepose(req);
+      return repondreConflit(res, 'Le scan signé ne peut être déposé que lorsque la convention est générée.');
+    }
+
+    const depose = await conventionsService.deposerScanSigne(
+      conventionId, stage.id, lireFichierDepose(req), req.utilisateur.id
+    );
+    if (!depose) {
+      await supprimerFichierDepose(req);
+      return repondreConflit(res, 'Le scan signé ne peut être déposé que lorsque la convention est générée.');
+    }
+
+    // Le fichier appartient maintenant à la base : si une erreur survenait plus loin,
+    // gererErreurUpload ne doit surtout plus le supprimer.
+    req.file = null;
+
+    const nomEtudiant = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    await notifierAdminsDuDepartement(
+      stage.etudiant_departement_id,
+      nomEtudiant + ' a déposé le scan signé de sa convention : il est à valider.',
+      'admin.html#conventions'
+    );
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Prévient les trois personnes concernées que le stage a démarré.
+// Le maître de stage et l'encadrant peuvent être absents : on ne les prévient que s'ils existent.
+async function prevenirDuDemarrageDuStage(stage, ligne) {
+  const nomEtudiant = nomComplet(ligne.etudiant_prenom, ligne.etudiant_nom);
+  const entreprise = ligne.entreprise_raison_sociale;
+
+  await notifier(
+    stage.etudiant_id,
+    'Votre convention est validée : votre stage chez ' + entreprise + ' a démarré.',
+    'etudiant.html#mon-stage'
+  );
+  if (stage.maitre_stage_id !== null) {
+    await notifier(
+      stage.maitre_stage_id,
+      'Le stage de ' + nomEtudiant + ' chez ' + entreprise + ' a démarré.',
+      'maitre-stage.html#stages'
+    );
+  }
+  if (stage.encadrant_id !== null) {
+    await notifier(
+      stage.encadrant_id,
+      'Le stage de ' + nomEtudiant + ' chez ' + entreprise + ' a démarré.',
+      'encadrant.html#stages'
+    );
+  }
+}
+
+// POST /api/conventions/:id/valider-scan   (admin)
+// L'admin a vérifié le scan : la convention est validée et LE STAGE DÉMARRE.
+async function validerScan(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (convention.statut !== 'signee') {
+      return repondreConflit(res, 'Le scan de cette convention n\'est pas en attente de validation.');
+    }
+    if (stage.statut !== 'declare') {
+      return repondreConflit(res, 'Le stage n\'est plus à l\'état « déclaré » : le scan ne peut pas être validé.');
+    }
+
+    const validee = await conventionsService.validerScan(conventionId, stage.id, req.utilisateur.id);
+    if (!validee) {
+      return repondreConflit(res, 'Le scan de cette convention n\'est pas en attente de validation.');
+    }
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    await prevenirDuDemarrageDuStage(stage, ligne);
+
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/conventions/:id/refuser-scan   corps : { motif }   (admin)
+// Le scan est illisible ou incomplet : la convention redevient « generee », l'étudiant redépose.
+async function refuserScan(req, res, next) {
+  try {
+    const conventionId = lireIdentifiantConvention(req);
+    if (conventionId === null) {
+      return repondreIdentifiantInvalide(res);
+    }
+
+    const messageMotif = verifierMotif(req.body);
+    if (messageMotif !== null) {
+      return repondreErreurValidation(res, messageMotif);
+    }
+    const motif = req.body.motif.trim();
+
+    const chargement = await chargerConventionEtStage(req.utilisateur, conventionId);
+    if (chargement === null) {
+      return repondreConventionIntrouvable(res);
+    }
+    const convention = chargement.convention;
+    const stage = chargement.stage;
+
+    if (convention.statut !== 'signee') {
+      return repondreConflit(res, 'Le scan de cette convention n\'est pas en attente de validation.');
+    }
+
+    const refuse = await conventionsService.refuserScan(conventionId, stage.id, motif, req.utilisateur.id);
+    if (!refuse) {
+      return repondreConflit(res, 'Le scan de cette convention n\'est pas en attente de validation.');
+    }
+
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    const nomAdmin = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    await notifier(
+      stage.etudiant_id,
+      nomAdmin + ' a refusé le scan de votre convention : ' + motif + ' Déposez un nouveau scan.',
+      'etudiant.html#convention'
+    );
+
+    return res.json({ success: true, data: presenterConvention(ligne) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = {
+  listerATraiter,
+  lire,
+  telechargerPdf,
+  creer,
+  modifier,
+  soumettre,
+  confirmer,
+  valider,
+  corriger,
+  refuser,
+  generer,
+  deposerScan,
+  validerScan,
+  refuserScan,
+};
