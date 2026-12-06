@@ -490,10 +490,11 @@ async function declarerStage(etudiantId, donnees, fichier) {
     );
     const stageId = resultat.rows[0].id;
 
+    // slice : le nom choisi par l'utilisateur peut dépasser la taille des colonnes (VARCHAR(255) et (100))
     await client.query(
       `INSERT INTO documents (stage_id, type, nom_original, chemin, mime_type, taille, depose_par)
        VALUES ($1, 'preuve_acceptation', $2, $3, $4, $5, $6)`,
-      [stageId, fichier.originalname, fichier.path, fichier.mimetype, fichier.size, etudiantId]
+      [stageId, fichier.originalname.slice(0, 255), fichier.path, fichier.mimetype.slice(0, 100), fichier.size, etudiantId]
     );
     await client.query(
       `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)

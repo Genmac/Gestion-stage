@@ -584,6 +584,9 @@ async function declarer(req, res, next) {
       }
       throw err;
     }
+    // Le fichier appartient maintenant à la base : si une erreur survenait plus loin,
+    // gererErreurUpload ne doit surtout plus le supprimer (même règle que deposerScan, dans conventions).
+    req.file = null;
 
     await notifierDeclaration(etudiant, donnees, entreprise);
     const dossier = await stagesService.lireDetailStage(stageId);

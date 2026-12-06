@@ -13,6 +13,12 @@
 //                              correspond à l'extension (un .exe renommé en .pdf est refusé) ;
 //   3. gererErreurUpload     : transforme les erreurs en réponse JSON et supprime le fichier rejeté.
 //
+// Dans le contrôleur, deux règles :
+//   - réponse d'erreur écrite à la main (400, 404, 409…) : appeler supprimerFichierDepose(req) avant le return ;
+//   - dès que la transaction qui enregistre le fichier a réussi (COMMIT) : écrire « req.file = null; ».
+//     Sinon, une erreur plus loin (notification, relecture) ferait supprimer par gererErreurUpload
+//     un fichier que la table documents référence déjà.
+//
 // Le dossier uploads/ n'est JAMAIS servi en statique : un fichier ne sort que par une route
 // qui vérifie la règle d'accès au stage (services/acces.js).
 
