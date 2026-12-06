@@ -99,6 +99,21 @@ function contenuCorrespondAExtension(debut, extension) {
   return false;
 }
 
+// Le type MIME qui correspond à une extension autorisée.
+// Sert à remplacer celui annoncé par le navigateur, qui peut être faux ou absent.
+function typeMimeSelonExtension(extension) {
+  if (extension === '.pdf') {
+    return 'application/pdf';
+  }
+  if (extension === '.jpg' || extension === '.jpeg') {
+    return 'image/jpeg';
+  }
+  if (extension === '.png') {
+    return 'image/png';
+  }
+  return 'image/webp';
+}
+
 // Middleware : à placer juste après upload.single('fichier').
 // Sans fichier, on laisse passer : c'est le contrôleur qui décide si le fichier est obligatoire.
 async function validerContenuFichier(req, res, next) {
@@ -115,6 +130,9 @@ async function validerContenuFichier(req, res, next) {
         error: { code: 'VALIDATION_ERROR', message: 'Le contenu du fichier ne correspond pas à son type. Formats acceptés : PDF, JPEG, PNG, WEBP.' },
       });
     }
+    // Le contenu est vérifié : on remplace le type annoncé par le navigateur (que n'importe qui peut
+    // falsifier) par le vrai type. C'est lui qui sera enregistré dans documents.mime_type.
+    req.file.mimetype = typeMimeSelonExtension(extension);
     next();
   } catch (err) {
     next(err);
