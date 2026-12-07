@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!--
+  public/login.html : la page de connexion (maquette stitch/connexion.html).
+  Le JavaScript est dans js/login/page.js.
+-->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion · Gestion des stages</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block">
+</head>
+<body class="bg-background text-text-primary font-body antialiased">
+  <div class="min-h-screen flex flex-col justify-between px-4 py-8">
+    <div class="flex-1 flex items-center justify-center">
+      <main class="w-full max-w-md bg-surface rounded-lg border border-border-subtle shadow-sm p-8 flex flex-col gap-6">
+        <div class="flex flex-col items-center text-center gap-3">
+          <div class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-primary-tint border border-primary-soft">
+            <span class="material-symbols-outlined text-primary-dark text-headline-md" aria-hidden="true">school</span>
+            <span class="font-headline text-headline-sm text-primary-dark">Polytech Diamniadio</span>
+          </div>
+          <div class="flex flex-col gap-1">
+            <h1 class="font-headline text-headline-lg text-text-primary">Connexion</h1>
+            <p class="font-body text-body-sm text-text-secondary">Plateforme de gestion des stages</p>
+          </div>
+        </div>
+
+        <!-- Zone d'erreur : vide et cachée ; le message du serveur y est écrit par afficherErreur -->
+        <div id="zone-erreur-connexion" role="alert" class="hidden px-4 py-3 rounded border font-label text-label-md"></div>
+
+        <form id="formulaire-connexion" class="flex flex-col gap-5">
+          <div class="flex flex-col gap-1.5">
+            <label for="champ-email" class="font-label text-label-md text-text-primary">Adresse e-mail</label>
+            <input id="champ-email" type="email" autocomplete="username" required placeholder="prenom.nom@uam.edu.sn" class="w-full px-3.5 py-2.5 rounded border border-border-strong bg-surface font-body text-body-md text-text-primary placeholder:text-text-secondary focus:border-primary focus:ring-1 focus:ring-primary">
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="champ-mot-de-passe" class="font-label text-label-md text-text-primary">Mot de passe</label>
+              <button type="button" id="bouton-mot-de-passe-oublie" class="font-label text-label-sm text-primary-dark hover:underline">Mot de passe oublié ?</button>
+            </div>
+            <div class="relative">
+              <input id="champ-mot-de-passe" type="password" autocomplete="current-password" required class="w-full pl-3.5 pr-10 py-2.5 rounded border border-border-strong bg-surface font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary">
+              <button type="button" id="bouton-afficher-mot-de-passe" aria-label="Afficher ou masquer le mot de passe" class="absolute right-2.5 top-2.5 text-text-secondary hover:text-text-primary">
+                <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">visibility</span>
+              </button>
+            </div>
+          </div>
+          <button type="submit" id="bouton-connexion" class="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded bg-primary text-on-primary font-label text-label-lg shadow-sm hover:bg-primary-dark transition-colors duration-state-change disabled:opacity-60">Se connecter</button>
+        </form>
+      </main>
+    </div>
+    <footer class="text-center py-4">
+      <p class="font-body text-body-sm text-text-secondary">Polytech Diamniadio - UAM</p>
+    </footer>
+  </div>
+
+  <!-- Fenêtre « Mot de passe oublié » : gardée, mais l'envoi d'e-mail n'existe pas encore (décidé le 7 décembre).
+       Le bouton « Envoyer le lien » est grisé ; il sera branché avec l'envoi d'e-mails. -->
+  <div id="fenetre-mot-de-passe-oublie" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-mot-de-passe-oublie" class="bg-surface rounded-lg border border-border-subtle shadow-xl w-full max-w-md overflow-hidden">
+      <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between">
+        <h2 id="titre-mot-de-passe-oublie" class="font-headline text-headline-md text-text-primary">Mot de passe oublié</h2>
+        <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <div class="p-6 flex flex-col gap-4">
+        <p class="font-body text-body-md text-text-secondary">Saisissez votre adresse e-mail institutionnelle pour recevoir un lien de réinitialisation.</p>
+        <div class="flex flex-col gap-1.5">
+          <label for="champ-email-oublie" class="font-label text-label-md text-text-primary">Adresse e-mail</label>
+          <input id="champ-email-oublie" type="email" placeholder="prenom.nom@uam.edu.sn" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary">
+        </div>
+        <p class="font-body text-body-sm text-text-secondary">L'envoi par e-mail n'est pas encore disponible. En attendant, adressez-vous à l'administration de votre département : elle vous donnera un mot de passe provisoire.</p>
+      </div>
+      <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
+        <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
+        <button type="button" disabled class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg opacity-50 cursor-not-allowed">Envoyer le lien</button>
+      </footer>
+    </div>
+  </div>
+
+  <script type="module" src="js/login/page.js"></script>
+</body>
+</html>

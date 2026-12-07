@@ -1,0 +1,21 @@
+/* public/css/source.css
+   Le fichier que NOUS écrivons. Tailwind le lit et fabrique public/css/style.css (npm run css),
+   le seul fichier CSS que les pages chargent. Ne pas modifier style.css à la main : il est recréé. */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Les icônes Material Symbols (police chargée depuis Google Fonts) : même règle que dans les maquettes,
+   pour qu'une icône garde la taille d'une lettre et reste alignée avec le texte. */
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}

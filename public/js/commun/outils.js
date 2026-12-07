@@ -1,0 +1,134 @@
+// public/js/commun/outils.js
+// Petites fonctions d'affichage partagées par toutes les pages : créer un élément, formater une date,
+// afficher un message, ouvrir et fermer une fenêtre.
+// Règle de sécurité : une donnée (venant du serveur ou de l'utilisateur) s'affiche TOUJOURS avec textContent,
+// jamais avec innerHTML, sinon un texte comme <img src=x onerror=…> serait exécuté comme du code.
+
+// ---------- Éléments ----------
+
+// creerElement('li', 'py-2 text-text-primary', jalon.libelle) : le texte passe par textContent
+export function creerElement(balise, classes, texte) {
+  const element = document.createElement(balise);
+  if (classes) {
+    element.className = classes;
+  }
+  if (texte !== undefined && texte !== null) {
+    element.textContent = String(texte);
+  }
+  return element;
+}
+
+// Retire tout le contenu d'un élément (avant de redessiner une liste, par exemple)
+export function viderElement(element) {
+  element.replaceChildren();
+}
+
+// ---------- Dates ----------
+
+// '2026-12-07' → '07/12/2026'. Les colonnes DATE arrivent déjà en texte AAAA-MM-JJ :
+// on découpe le texte, sans passer par new Date() qui pourrait décaler d'un jour selon le fuseau.
+export function formaterDate(texteDate) {
+  if (!texteDate) {
+    return '';
+  }
+  const morceaux = texteDate.slice(0, 10).split('-');
+  return morceaux[2] + '/' + morceaux[1] + '/' + morceaux[0];
+}
+
+// '2026-12-07T09:30:00.000Z' → '07/12/2026 à 09:30' (soutenances, notifications).
+// Les colonnes TIMESTAMP arrivent en heure universelle (le Z final) : on les affiche à l'heure de Dakar,
+// quel que soit le fuseau de l'ordinateur de l'utilisateur.
+export function formaterDateHeure(texteDateHeure) {
+  if (!texteDateHeure) {
+    return '';
+  }
+  const moment = new Date(texteDateHeure);
+  const date = moment.toLocaleDateString('fr-FR', { timeZone: 'Africa/Dakar' });
+  const heure = moment.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Dakar', hour: '2-digit', minute: '2-digit' });
+  return date + ' à ' + heure;
+}
+
+// ---------- Messages ----------
+// La zone est le <div role="alert"> des maquettes, caché au départ (classe hidden).
+// On change seulement ses couleurs : ses autres classes (marges, arrondi) restent.
+// Les classes sont écrites en entier pour que Tailwind les trouve (voir tailwind.config.js).
+
+export function afficherErreur(zone, message) {
+  zone.classList.remove('border-status-validated', 'bg-status-validated-bg', 'text-status-validated-text');
+  zone.classList.add('border-status-refused', 'bg-status-refused-bg', 'text-status-refused-text');
+  zone.textContent = message;
+  zone.classList.remove('hidden');
+}
+
+export function afficherSucces(zone, message) {
+  zone.classList.remove('border-status-refused', 'bg-status-refused-bg', 'text-status-refused-text');
+  zone.classList.add('border-status-validated', 'bg-status-validated-bg', 'text-status-validated-text');
+  zone.textContent = message;
+  zone.classList.remove('hidden');
+}
+
+export function cacherMessage(zone) {
+  zone.textContent = '';
+  zone.classList.add('hidden');
+}
+
+// ---------- Fenêtres ----------
+// Dans la page, une fenêtre est un bloc <div id="fenetre-<nom>" class="hidden fixed inset-0 …">
+// copié d'une maquette. Sa croix et son bouton « Annuler » portent l'attribut data-fermer-fenetre.
+
+export function ouvrirFenetre(id) {
+  const fenetre = document.getElementById(id);
+  if (fenetre === null) {
+    console.error('Fenêtre introuvable : ' + id);
+    return;
+  }
+  fenetre.classList.remove('hidden');
+  // Le curseur va dans le premier champ : on peut taper tout de suite
+  const premierChamp = fenetre.querySelector('input, select, textarea');
+  if (premierChamp !== null) {
+    premierChamp.focus();
+  }
+}
+
+// Cache la fenêtre, vide ses formulaires et cache ses messages : à la prochaine ouverture, elle est propre
+export function fermerFenetre(id) {
+  const fenetre = document.getElementById(id);
+  if (fenetre === null) {
+    console.error('Fenêtre introuvable : ' + id);
+    return;
+  }
+  fenetre.classList.add('hidden');
+  for (const formulaire of fenetre.querySelectorAll('form')) {
+    formulaire.reset();
+  }
+  for (const zone of fenetre.querySelectorAll('[role="alert"]')) {
+    cacherMessage(zone);
+  }
+}
+
+// La croix, « Annuler » et la touche Échap ferment la fenêtre, sur toutes les pages, sans code dans les modules.
+// On écoute la page entière une seule fois : un clic sur un élément [data-fermer-fenetre] ferme
+// la fenêtre qui le contient. (Un module n'est exécuté qu'une fois, même s'il est importé par plusieurs fichiers.)
+function ecouterFermetureDesFenetres() {
+  document.addEventListener('click', function (evenement) {
+    const bouton = evenement.target.closest('[data-fermer-fenetre]');
+    if (bouton === null) {
+      return;
+    }
+    const fenetre = bouton.closest('[id^="fenetre-"]');
+    if (fenetre !== null) {
+      fermerFenetre(fenetre.id);
+    }
+  });
+
+  document.addEventListener('keydown', function (evenement) {
+    if (evenement.key !== 'Escape') {
+      return;
+    }
+    for (const fenetre of document.querySelectorAll('[id^="fenetre-"]:not(.hidden)')) {
+      fermerFenetre(fenetre.id);
+    }
+  });
+}
+
+ecouterFermetureDesFenetres();
