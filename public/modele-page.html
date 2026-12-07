@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<!--
+  public/modele-page.html
+  Le squelette à COPIER pour créer une page de rôle (etudiant.html, encadrant.html, maitre-stage.html, admin.html).
+  Ce fichier n'est pas une vraie page : on le copie, puis on change ce qui est marqué « À CHANGER ».
+
+  À garder tel quel : le <head>, l'en-tête (tout ce qui a un id « entete-… » est rempli par js/commun/entete.js).
+  À adapter : le titre, les onglets (un bouton data-onglet="x" ET une section id="onglet-x" par onglet,
+  noms fixés dans les consignes), les fenêtres (à la fin, avant le <script>), le chemin du script.
+  Pas de onclick ni de <script> dans le HTML : tout le JavaScript est dans js/<role>/.
+-->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Modèle de page · Gestion des stages</title> <!-- À CHANGER -->
+  <!-- Tailwind fabriqué en local par « npm run css » (pas de CDN) -->
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Police Inter et icônes Material Symbols (Google Fonts) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block">
+</head>
+<body class="bg-background text-text-primary font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- ================= EN-TÊTE (rempli par entete.js : ne rien écrire dedans) ================= -->
+    <header class="sticky top-0 z-30 bg-surface border-b border-border-subtle">
+      <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-primary-tint border border-primary-soft">
+            <span class="material-symbols-outlined text-primary-dark text-headline-sm" aria-hidden="true">school</span>
+            <span class="font-headline text-label-lg text-primary-dark">Polytech Diamniadio</span>
+          </div>
+          <span class="text-border-strong hidden sm:inline">/</span>
+          <span class="font-label text-label-md text-text-secondary hidden sm:inline">Gestion des stages</span>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <!-- Cloche des notifications -->
+          <div class="relative">
+            <button type="button" id="entete-cloche" aria-label="Notifications" class="relative w-10 h-10 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted hover:text-text-primary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">notifications</span>
+              <span id="entete-compteur" class="hidden absolute top-1.5 right-1.5 min-w-4 h-4 px-1 rounded-full bg-status-refused-text text-white font-label text-label-sm flex items-center justify-center tabular-nums" style="font-size:10px;"></span>
+            </button>
+            <div id="entete-panneau-notifications" class="hidden absolute right-0 mt-2 w-80 bg-surface rounded-lg border border-border-subtle shadow-xl z-40 overflow-hidden">
+              <div class="px-4 py-3 border-b border-border-subtle flex items-center justify-between gap-2">
+                <span class="font-label text-label-lg text-text-primary">Notifications</span>
+                <button type="button" id="entete-tout-lire" class="font-label text-label-sm text-primary-dark hover:underline">Tout marquer comme lu</button>
+              </div>
+              <div id="entete-liste-notifications" class="divide-y divide-border-subtle max-h-96 overflow-y-auto"></div>
+            </div>
+          </div>
+
+          <!-- Menu de l'utilisateur -->
+          <div class="relative">
+            <button type="button" id="entete-menu-bouton" class="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-surface-muted transition-colors duration-state-change">
+              <div id="entete-initiales" class="w-9 h-9 rounded-full bg-accent text-on-accent flex items-center justify-center font-label text-label-md"></div>
+              <div class="text-left hidden md:block">
+                <div id="entete-nom" class="font-label text-label-md text-text-primary"></div>
+                <div id="entete-sous-titre" class="font-body text-body-sm text-text-secondary"></div>
+              </div>
+              <span class="material-symbols-outlined text-text-secondary text-headline-sm" aria-hidden="true">expand_more</span>
+            </button>
+            <div id="entete-menu" class="hidden absolute right-0 mt-2 w-56 bg-surface rounded-lg border border-border-subtle shadow-xl z-40 py-1">
+              <a href="changer-mot-de-passe.html" class="flex items-center gap-2 px-4 py-2 font-body text-body-md text-text-primary hover:bg-surface-muted">
+                <span class="material-symbols-outlined text-headline-sm text-text-secondary" aria-hidden="true">lock</span>
+                <span>Changer mon mot de passe</span>
+              </a>
+              <button type="button" id="entete-deconnexion" class="w-full flex items-center gap-2 px-4 py-2 font-body text-body-md text-status-refused-text hover:bg-status-refused-bg">
+                <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">logout</span>
+                <span>Déconnexion</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ================= CONTENU ================= -->
+    <main class="max-w-7xl w-full mx-auto px-6 py-8 flex flex-col gap-6">
+      <h1 class="font-headline text-headline-lg text-text-primary">Titre de la page</h1> <!-- À CHANGER -->
+
+      <!-- Barre d'onglets : un bouton par onglet, data-onglet = le nom fixé dans les consignes. À CHANGER -->
+      <div role="tablist" class="flex items-center gap-6 border-b border-border-subtle overflow-x-auto">
+        <button type="button" role="tab" data-onglet="premier" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Premier onglet</button>
+        <button type="button" role="tab" data-onglet="second" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Second onglet</button>
+      </div>
+
+      <!-- Une section par onglet, id = "onglet-" + le nom. Cachées au départ : onglets.js montre la bonne. -->
+      <section id="onglet-premier" role="tabpanel" class="hidden flex flex-col gap-6">
+        <p class="font-body text-body-md text-text-secondary">Contenu du premier onglet.</p>
+        <div>
+          <button type="button" id="bouton-ouvrir-exemple" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-soft">Ouvrir la fenêtre d'exemple</button>
+        </div>
+      </section>
+      <section id="onglet-second" role="tabpanel" class="hidden flex flex-col gap-6">
+        <p class="font-body text-body-md text-text-secondary">Contenu du second onglet.</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= FENÊTRES =================
+       Une fenêtre = le bloc « fixed inset-0 » copié d'une maquette, SANS le faux tableau de bord de fond.
+       id="fenetre-<nom>" et la classe hidden ; la croix et « Annuler » portent data-fermer-fenetre.
+       On l'ouvre avec ouvrirFenetre('fenetre-<nom>') (outils.js). -->
+  <div id="fenetre-exemple" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="fenetre-exemple-titre" class="bg-surface rounded-lg w-full max-w-md shadow-xl">
+      <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between">
+        <h2 id="fenetre-exemple-titre" class="font-headline text-headline-md text-text-primary">Fenêtre d'exemple</h2>
+        <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <form id="formulaire-exemple" class="px-6 py-5 flex flex-col gap-4">
+        <div role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-md text-text-primary">Un champ</span>
+          <input type="text" name="champ" placeholder="Écrire ici" class="px-3 py-2 rounded border border-border-strong font-body text-body-md">
+        </label>
+        <div class="flex justify-end gap-3">
+          <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
+          <button type="submit" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-soft">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Le point d'entrée de la page. À CHANGER : js/etudiant/page.js, js/admin/page.js… -->
+  <script type="module" src="js/modele/page.js"></script>
+</body>
+</html>

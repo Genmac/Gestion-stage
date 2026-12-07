@@ -12,7 +12,9 @@
     "db:schema": "node db/schema.js",
     "db:seed": "node db/seed.js",
     "db:reset": "node db/schema.js && node db/seed.js",
-    "test": "node --test"
+    "test": "node --test",
+    "css": "tailwindcss -i public/css/source.css -o public/css/style.css --minify",
+    "css:watch": "tailwindcss -i public/css/source.css -o public/css/style.css --watch"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -24,5 +26,8 @@
     "multer": "^2.5.0",
     "pdf-lib": "^1.17.1",
     "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.19"
   }
 }

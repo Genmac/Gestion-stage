@@ -48,6 +48,18 @@ app.use('/api/conventions', require('./routes/conventions'));
 app.use('/api/notifications', require('./routes/notifications'));
 
 
+// ===================== PAGES DU NAVIGATEUR =====================
+
+// Les pages, le CSS et le JavaScript du front sont servis tels quels depuis public/.
+// SEUL public/ est servi : uploads/ (les fichiers déposés) ne l'est jamais, on y accède par l'API avec contrôle d'accès.
+app.use(express.static(path.join(__dirname, '../public')));
+
+// L'adresse du site sans page (http://localhost:3000/) mène à la connexion
+app.get('/', (req, res) => {
+  res.redirect('/login.html');
+});
+
+
 // ===================== FIN DE CHAÎNE =====================
 
 // Aucune route n'a répondu : l'adresse n'existe pas
