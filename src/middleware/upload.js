@@ -13,6 +13,12 @@
 //                              correspond à l'extension (un .exe renommé en .pdf est refusé) ;
 //   3. gererErreurUpload     : transforme les erreurs en réponse JSON et supprime le fichier rejeté.
 //
+// Dans le contrôleur, deux règles :
+//   - réponse d'erreur écrite à la main (400, 404, 409…) : appeler supprimerFichierDepose(req) avant le return ;
+//   - dès que la transaction qui enregistre le fichier a réussi (COMMIT) : écrire « req.file = null; ».
+//     Sinon, une erreur plus loin (notification, relecture) ferait supprimer par gererErreurUpload
+//     un fichier que la table documents référence déjà.
+//
 // Le dossier uploads/ n'est JAMAIS servi en statique : un fichier ne sort que par une route
 // qui vérifie la règle d'accès au stage (services/acces.js).
 
@@ -93,6 +99,21 @@ function contenuCorrespondAExtension(debut, extension) {
   return false;
 }
 
+// Le type MIME qui correspond à une extension autorisée.
+// Sert à remplacer celui annoncé par le navigateur, qui peut être faux ou absent.
+function typeMimeSelonExtension(extension) {
+  if (extension === '.pdf') {
+    return 'application/pdf';
+  }
+  if (extension === '.jpg' || extension === '.jpeg') {
+    return 'image/jpeg';
+  }
+  if (extension === '.png') {
+    return 'image/png';
+  }
+  return 'image/webp';
+}
+
 // Middleware : à placer juste après upload.single('fichier').
 // Sans fichier, on laisse passer : c'est le contrôleur qui décide si le fichier est obligatoire.
 async function validerContenuFichier(req, res, next) {
@@ -109,6 +130,9 @@ async function validerContenuFichier(req, res, next) {
         error: { code: 'VALIDATION_ERROR', message: 'Le contenu du fichier ne correspond pas à son type. Formats acceptés : PDF, JPEG, PNG, WEBP.' },
       });
     }
+    // Le contenu est vérifié : on remplace le type annoncé par le navigateur (que n'importe qui peut
+    // falsifier) par le vrai type. C'est lui qui sera enregistré dans documents.mime_type.
+    req.file.mimetype = typeMimeSelonExtension(extension);
     next();
   } catch (err) {
     next(err);

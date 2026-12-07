@@ -1,0 +1,688 @@
+{
+  "info": {
+    "name": "Gestion des stages - Notifications",
+    "description": "Tests de /api/notifications (la cloche) : lire les siennes, en marquer une ou toutes comme lues.\n\nAVANT DE LANCER :\n1. npm run dev (si la collection auth a été lancée jusqu'au dossier 7, limite d'essais : REDÉMARRER le serveur)\n2. La base doit contenir les comptes du seed avec password123 (Cheikh, id 3, et l'admin Informatique, id 11).\n\nCette collection est REJOUABLE : pas besoin de npm run db:reset entre deux passages, et l'ordre avec les autres collections n'a pas d'importance.\nPour cela, les tests ne comptent pas les notifications du seed : ils vérifient des règles toujours vraies (le compteur égale le nombre de non lues de la liste, les non lues viennent en premier, « tout marquer » ne touche qu'à mes notifications).\nSeul fait du seed utilisé : la notification n° 1 appartient à l'admin Informatique (id 11), donc jamais à Cheikh.\n\nLe blocage pendant la première connexion (compte 22, Binta) est testé dans auth.json, dossier 6.\n\nLancer TOUTE la collection avec le Runner (Run collection), dans l'ordre : les jetons et les identifiants passent d'une requête à l'autre par des variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "url",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "jeton_cheikh",
+      "value": ""
+    },
+    {
+      "key": "jeton_admin",
+      "value": ""
+    },
+    {
+      "key": "id_notification_cheikh",
+      "value": ""
+    },
+    {
+      "key": "non_lues_cheikh",
+      "value": ""
+    },
+    {
+      "key": "non_lues_admin",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Connexions",
+      "item": [
+        {
+          "name": "Connexion de Cheikh (étudiant, id 3)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_cheikh', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rôle etudiant', () => pm.expect(reponse.data.utilisateur.role).to.equal('etudiant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "auth",
+                "connexion"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"cheikh.faye@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Connexion de l'admin Informatique (id 11)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_admin', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rôle admin', () => pm.expect(reponse.data.utilisateur.role).to.equal('admin'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "auth",
+                "connexion"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin.informatique@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Lire mes notifications",
+      "item": [
+        {
+          "name": "Sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Code NON_AUTHENTIFIE', () => pm.expect(pm.response.json().error.code).to.equal('NON_AUTHENTIFIE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/notifications",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Les notifications de Cheikh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const notifications = reponse.data.notifications;",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data contient non_lues (un nombre) et notifications (une liste)', () => {",
+                  "  pm.expect(reponse.data.non_lues).to.be.a('number');",
+                  "  pm.expect(notifications).to.be.an('array');",
+                  "});",
+                  "pm.test('Cheikh a au moins une notification (seed)', () => pm.expect(notifications.length).to.be.above(0));",
+                  "pm.test('Chaque notification a les champs attendus', () => {",
+                  "  for (const notification of notifications) {",
+                  "    pm.expect(notification).to.have.all.keys('id', 'message', 'lien', 'lu', 'created_at');",
+                  "  }",
+                  "});",
+                  "pm.test('Le compteur égale le nombre de non lues de la liste (moins de 50 notifications)', () => {",
+                  "  const nonLuesDansLaListe = notifications.filter((notification) => notification.lu === false).length;",
+                  "  pm.expect(reponse.data.non_lues).to.equal(nonLuesDansLaListe);",
+                  "});",
+                  "pm.test('Les non lues viennent avant les lues', () => {",
+                  "  let dejaVuUneLue = false;",
+                  "  for (const notification of notifications) {",
+                  "    if (notification.lu === true) dejaVuUneLue = true;",
+                  "    if (dejaVuUneLue) pm.expect(notification.lu, `notification ${notification.id}`).to.equal(true);",
+                  "  }",
+                  "});",
+                  "pm.test('La notification n° 1 (celle de l\\'admin) n\\'apparaît pas', () => {",
+                  "  const identifiants = notifications.map((notification) => notification.id);",
+                  "  pm.expect(identifiants).to.not.include(1);",
+                  "});",
+                  "// On garde une notification de Cheikh pour le dossier 3",
+                  "if (notifications.length > 0) {",
+                  "  pm.collectionVariables.set('id_notification_cheikh', notifications[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/notifications",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Marquer une notification comme lue",
+      "item": [
+        {
+          "name": "Identifiant qui n'est pas un nombre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/notifications/abc/lue",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications",
+                "abc",
+                "lue"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Identifiant 0",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/notifications/0/lue",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications",
+                "0",
+                "lue"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Notification qui n'existe pas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/notifications/999999/lue",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications",
+                "999999",
+                "lue"
+              ]
+            }
+          }
+        },
+        {
+          "name": "La notification d'un autre (n° 1, admin Informatique)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404 : on ne révèle pas qu\\'elle existe', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/notifications/1/lue",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications",
+                "1",
+                "lue"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sa propre notification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const attendu = Number(pm.collectionVariables.get('id_notification_cheikh'));",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data vaut { id, lu: true }', () => pm.expect(reponse.data).to.deep.equal({ id: attendu, lu: true }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/notifications/{{id_notification_cheikh}}/lue",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications",
+                "{{id_notification_cheikh}}",
+                "lue"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Relire : elle est bien lue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const attendu = Number(pm.collectionVariables.get('id_notification_cheikh'));",
+                  "const notification = reponse.data.notifications.find((element) => element.id === attendu);",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('La notification marquée a lu = true', () => pm.expect(notification.lu).to.equal(true));",
+                  "// On garde le compteur de Cheikh pour vérifier, au dossier 4, que l'admin n'y touche pas",
+                  "pm.collectionVariables.set('non_lues_cheikh', reponse.data.non_lues);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/notifications",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Tout marquer comme lu (admin Informatique)",
+      "item": [
+        {
+          "name": "Compter les non lues de l'admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('non_lues_admin', reponse.data.non_lues);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/notifications",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tout marquer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "const attendu = Number(pm.collectionVariables.get('non_lues_admin'));",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('marquees égale le nombre de non lues compté juste avant', () => pm.expect(reponse.data.marquees).to.equal(attendu));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/notifications/lues",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications",
+                "lues"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Relire : plus aucune non lue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('non_lues vaut 0', () => pm.expect(reponse.data.non_lues).to.equal(0));",
+                  "pm.test('Toutes ont lu = true', () => {",
+                  "  for (const notification of reponse.data.notifications) {",
+                  "    pm.expect(notification.lu, `notification ${notification.id}`).to.equal(true);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/notifications",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tout marquer une seconde fois : rien ne change",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('marquees vaut 0 (seules les non lues sont comptées)', () => pm.expect(pm.response.json().data.marquees).to.equal(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/notifications/lues",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications",
+                "lues"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Les notifications de Cheikh n'ont pas bougé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const attendu = Number(pm.collectionVariables.get('non_lues_cheikh'));",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Le compteur de Cheikh est le même qu\\'à la fin du dossier 3', () => pm.expect(pm.response.json().data.non_lues).to.equal(attendu));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/notifications",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

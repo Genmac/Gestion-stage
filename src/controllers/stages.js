@@ -575,7 +575,7 @@ async function declarer(req, res, next) {
 
     let stageId;
     try {
-      stageId = await stagesService.declarerStage(etudiant.id, donnees, req.file);
+      stageId = await stagesService.declarerStage(etudiant.id, etudiant.departement_id, donnees, req.file);
     } catch (err) {
       // 23505 = l'index unique uq_stage_par_annee : deux déclarations envoyées en même temps (double clic),
       // la seconde passe la vérification ci-dessus mais la base la refuse
@@ -584,6 +584,9 @@ async function declarer(req, res, next) {
       }
       throw err;
     }
+    // Le fichier appartient maintenant à la base : si une erreur survenait plus loin,
+    // gererErreurUpload ne doit surtout plus le supprimer (même règle que deposerScan, dans conventions).
+    req.file = null;
 
     await notifierDeclaration(etudiant, donnees, entreprise);
     const dossier = await stagesService.lireDetailStage(stageId);

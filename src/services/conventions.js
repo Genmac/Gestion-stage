@@ -141,7 +141,7 @@ async function listerATraiterEncadrant(encadrantId) {
 }
 
 // Admin d'un département : à générer (validee_encadrant) ou à vérifier (signee),
-// pour les étudiants de SON département seulement.
+// pour les stages de SON département seulement (stages.departement_id, figé à la déclaration).
 async function listerATraiterAdminDepartement(departementId) {
   const resultat = await db.query(
     `SELECT c.id, c.statut, c.created_at,
@@ -151,7 +151,7 @@ async function listerATraiterAdminDepartement(departementId) {
      JOIN stages s ON s.id = c.stage_id
      JOIN utilisateurs ue ON ue.id = s.etudiant_id
      JOIN entreprises en ON en.id = s.entreprise_id
-     WHERE c.statut IN ('validee_encadrant', 'signee') AND ue.departement_id = $1
+     WHERE c.statut IN ('validee_encadrant', 'signee') AND s.departement_id = $1
      ORDER BY c.created_at, c.id`,
     [departementId]
   );
