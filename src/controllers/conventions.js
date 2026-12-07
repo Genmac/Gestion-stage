@@ -883,14 +883,14 @@ async function prevenirDuDemarrageDuStage(stage, ligne) {
     await notifier(
       stage.maitre_stage_id,
       'Le stage de ' + nomEtudiant + ' chez ' + entreprise + ' a démarré.',
-      'maitre-stage.html#stages'
+      'maitre-stage.html#stagiaires'
     );
   }
   if (stage.encadrant_id !== null) {
     await notifier(
       stage.encadrant_id,
       'Le stage de ' + nomEtudiant + ' chez ' + entreprise + ' a démarré.',
-      'encadrant.html#stages'
+      'encadrant.html#etudiants'
     );
   }
 }
