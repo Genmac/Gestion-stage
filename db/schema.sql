@@ -106,6 +106,10 @@ CREATE TABLE stages (
     id SERIAL PRIMARY KEY,
     etudiant_id INT NOT NULL REFERENCES etudiants(utilisateur_id) ON DELETE CASCADE,
     annee_universitaire VARCHAR(9) NOT NULL,            -- '2025-2026', pour les indicateurs
+    -- Le département du STAGE : recopié depuis l'étudiant à la déclaration, puis figé.
+    -- Si l'étudiant change de département, ses anciens stages restent chez l'ancien admin
+    -- et dans les indicateurs de l'ancien département. C'est lui qui décide l'accès des admins.
+    departement_id INT NOT NULL REFERENCES departements(id) ON DELETE RESTRICT,
     -- Déclaration (étape 1)
     entreprise_id INT NOT NULL REFERENCES entreprises(id) ON DELETE RESTRICT,
     poste VARCHAR(150) NOT NULL,
@@ -127,6 +131,7 @@ CREATE TABLE stages (
 CREATE UNIQUE INDEX uq_stage_par_annee ON stages(etudiant_id, annee_universitaire) WHERE statut <> 'annule';
 
 CREATE INDEX idx_stages_etudiant_id ON stages(etudiant_id);
+CREATE INDEX idx_stages_departement_id ON stages(departement_id);
 CREATE INDEX idx_stages_maitre_stage_id ON stages(maitre_stage_id);
 CREATE INDEX idx_stages_encadrant_id ON stages(encadrant_id);
 CREATE INDEX idx_stages_entreprise_id ON stages(entreprise_id);

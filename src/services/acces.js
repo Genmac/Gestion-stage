@@ -7,7 +7,7 @@
 //   étudiant         → son stage                      (stages.etudiant_id)
 //   maître de stage  → les stages qu'il suit          (stages.maitre_stage_id)
 //   encadrant        → les stages qu'il encadre       (stages.encadrant_id)
-//   admin            → les stages des étudiants de SON département
+//   admin            → les stages de SON département (stages.departement_id, figé à la déclaration)
 //   admin « ALL »    → tous les stages
 //
 // Les listes de stages n'utilisent pas cette fonction : chacune a sa requête SQL
@@ -18,13 +18,14 @@ const db = require('../config/db');
 // Renvoie le stage si l'utilisateur a le droit de le voir, sinon null.
 // null veut dire « n'existe pas » OU « pas le droit » : le contrôleur répond 404 dans les deux cas.
 async function trouverStageAccessible(utilisateur, stageId) {
-  // On lit aussi le département de l'étudiant : c'est lui qui décide pour les admins
+  // Le département qui décide pour les admins est celui du STAGE, pas celui de l'étudiant aujourd'hui :
+  // si l'étudiant a changé de département, ses anciens stages restent chez l'ancien admin.
+  // Le champ garde le nom etudiant_departement_id, car le code des stages et des conventions l'utilise déjà.
   const resultat = await db.query(
-    `SELECT s.id, s.etudiant_id, u.departement_id AS etudiant_departement_id,
+    `SELECT s.id, s.etudiant_id, s.departement_id AS etudiant_departement_id,
             s.entreprise_id, s.maitre_stage_id, s.encadrant_id,
             s.statut, s.annee_universitaire
      FROM stages s
-     JOIN utilisateurs u ON u.id = s.etudiant_id
      WHERE s.id = $1`,
     [stageId]
   );

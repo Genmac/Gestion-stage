@@ -118,34 +118,35 @@ INSERT INTO maitres_stage (utilisateur_id, entreprise_id, fonction) VALUES
 
 -- ===================== STAGES =====================
 
-INSERT INTO stages (etudiant_id, annee_universitaire, entreprise_id, poste, date_acceptation,
+-- departement_id : celui de l'étudiant au moment de la déclaration (2 = Informatique, 3 = Gestion)
+INSERT INTO stages (etudiant_id, annee_universitaire, departement_id, entreprise_id, poste, date_acceptation,
                     maitre_stage_id, ms_nom, ms_email, ms_telephone, encadrant_id, statut, motif_annulation) VALUES
 -- 1 : Ousmane, convention en brouillon, pas encore d'encadrant
-(15, '2026-2027', 1, 'Développeur web', CURRENT_DATE - 10, 9, NULL, NULL, NULL, NULL, 'declare', NULL),
+(15, '2026-2027', 2, 1, 'Développeur web', CURRENT_DATE - 10, 9, NULL, NULL, NULL, NULL, 'declare', NULL),
 -- 2 : Mariama, convention soumise
-(16, '2026-2027', 2, 'Analyste de données', CURRENT_DATE - 30, 10, NULL, NULL, NULL, 2, 'declare', NULL),
+(16, '2026-2027', 2, 2, 'Analyste de données', CURRENT_DATE - 30, 10, NULL, NULL, NULL, 2, 'declare', NULL),
 -- 3 : Abdoulaye, convention à corriger
-(17, '2026-2027', 1, 'Développeur mobile', CURRENT_DATE - 35, 8, NULL, NULL, NULL, 13, 'declare', NULL),
+(17, '2026-2027', 2, 1, 'Développeur mobile', CURRENT_DATE - 35, 8, NULL, NULL, NULL, 13, 'declare', NULL),
 -- 4 : Khady, convention confirmée
-(18, '2026-2027', 1, 'Administratrice réseau', CURRENT_DATE - 40, 9, NULL, NULL, NULL, 2, 'declare', NULL),
+(18, '2026-2027', 2, 1, 'Administratrice réseau', CURRENT_DATE - 40, 9, NULL, NULL, NULL, 2, 'declare', NULL),
 -- 5 : Ibrahima (Gestion), convention validée par l'encadrant
-(7,  '2026-2027', 2, 'Assistant contrôle de gestion', CURRENT_DATE - 45, 10, NULL, NULL, NULL, 12, 'declare', NULL),
+(7,  '2026-2027', 3, 2, 'Assistant contrôle de gestion', CURRENT_DATE - 45, 10, NULL, NULL, NULL, 12, 'declare', NULL),
 -- 6 : Fatou, convention générée
-(6,  '2026-2027', 1, 'Développeuse back-end', CURRENT_DATE - 50, 8, NULL, NULL, NULL, 13, 'declare', NULL),
+(6,  '2026-2027', 2, 1, 'Développeuse back-end', CURRENT_DATE - 50, 8, NULL, NULL, NULL, 13, 'declare', NULL),
 -- 7 : Pape, convention signée
-(19, '2026-2027', 2, 'Développeur d''applications internes', CURRENT_DATE - 55, 10, NULL, NULL, NULL, 13, 'declare', NULL),
+(19, '2026-2027', 2, 2, 'Développeur d''applications internes', CURRENT_DATE - 55, 10, NULL, NULL, NULL, 13, 'declare', NULL),
 -- 8 : Aminata, stage annulé (preuve non valable)
-(14, '2026-2027', 2, 'Technicienne support', CURRENT_DATE - 70, 10, NULL, NULL, NULL, 13, 'annule',
+(14, '2026-2027', 2, 2, 'Technicienne support', CURRENT_DATE - 70, 10, NULL, NULL, NULL, 13, 'annule',
      'Preuve d''acceptation non valable : simple capture d''écran d''une conversation, sans en-tête ni signature de l''entreprise.'),
 -- 9 : Cheikh, stage en cours
-(3,  '2026-2027', 1, 'Développeur full-stack', CURRENT_DATE - 90, 8, NULL, NULL, NULL, 2, 'en_cours', NULL),
+(3,  '2026-2027', 2, 1, 'Développeur full-stack', CURRENT_DATE - 90, 8, NULL, NULL, NULL, 2, 'en_cours', NULL),
 -- 10 : Awa, stage en cours, soutenance planifiée
-(4,  '2025-2026', 1, 'Développeuse front-end', CURRENT_DATE - 150, 9, NULL, NULL, NULL, 2, 'en_cours', NULL),
+(4,  '2025-2026', 2, 1, 'Développeuse front-end', CURRENT_DATE - 150, 9, NULL, NULL, NULL, 2, 'en_cours', NULL),
 -- 11 : Moussa, stage clôturé (dates fixes, année passée)
-(5,  '2025-2026', 2, 'Développeur d''outils de reporting', '2026-01-10', 10, NULL, NULL, NULL, 2, 'cloture', NULL),
+(5,  '2025-2026', 2, 2, 'Développeur d''outils de reporting', '2026-01-10', 10, NULL, NULL, NULL, 2, 'cloture', NULL),
 -- 12 : Aminata, nouveau stage après l'annulation du n° 8 (autorisé car le n° 8 est annulé)
 --      Le maître de stage n'a pas de compte : ses coordonnées sont gardées en attendant que l'admin le crée
-(14, '2026-2027', 3, 'Assistante bureau d''études (outils numériques)', CURRENT_DATE - 3, NULL,
+(14, '2026-2027', 2, 3, 'Assistante bureau d''études (outils numériques)', CURRENT_DATE - 3, NULL,
      'Alioune Dieng', 'alioune.dieng@baobab-btp.test', '77 456 12 34', NULL, 'declare', NULL);
 
 

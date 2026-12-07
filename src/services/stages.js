@@ -69,7 +69,8 @@ async function listerStagesEncadrant(encadrantId) {
   return resultat.rows;
 }
 
-// Admin d'un département : « u » est l'ÉTUDIANT, c'est son département qui décide
+// Admin d'un département : c'est le département du STAGE qui décide (figé à la déclaration),
+// pas celui de l'étudiant aujourd'hui (« u » sert seulement à afficher son nom)
 async function listerStagesDepartement(departementId) {
   const resultat = await db.query(
     `SELECT s.id, s.statut, s.annee_universitaire, s.poste,
@@ -82,7 +83,7 @@ async function listerStagesDepartement(departementId) {
      JOIN entreprises e ON e.id = s.entreprise_id
      LEFT JOIN utilisateurs enc ON enc.id = s.encadrant_id
      LEFT JOIN conventions c ON c.stage_id = s.id
-     WHERE u.departement_id = $1
+     WHERE s.departement_id = $1
      ORDER BY s.created_at DESC, s.id DESC`,
     [departementId],
   );
@@ -474,18 +475,19 @@ async function trouverStageNonAnnule(etudiantId, anneeUniversitaire) {
 
 // Crée le dossier : le stage, la preuve d'acceptation (table documents) et la première ligne d'historique.
 // Les trois ensemble, ou rien : un stage sans sa preuve ne doit jamais exister.
+// departementId : celui de l'étudiant aujourd'hui. Il est recopié dans le stage, puis ne change plus.
 // donnees : { entrepriseId, poste, dateAcceptation, maitreStageId, msNom, msEmail, msTelephone, anneeUniversitaire }
 // fichier : req.file (rempli par multer). Renvoie l'id du stage créé.
-async function declarerStage(etudiantId, donnees, fichier) {
+async function declarerStage(etudiantId, departementId, donnees, fichier) {
   const client = await db.getTransactionClient();
   try {
     await client.query('BEGIN');
     const resultat = await client.query(
-      `INSERT INTO stages (etudiant_id, annee_universitaire, entreprise_id, poste, date_acceptation,
+      `INSERT INTO stages (etudiant_id, departement_id, annee_universitaire, entreprise_id, poste, date_acceptation,
                            maitre_stage_id, ms_nom, ms_email, ms_telephone)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING id`,
-      [etudiantId, donnees.anneeUniversitaire, donnees.entrepriseId, donnees.poste, donnees.dateAcceptation,
+      [etudiantId, departementId, donnees.anneeUniversitaire, donnees.entrepriseId, donnees.poste, donnees.dateAcceptation,
         donnees.maitreStageId, donnees.msNom, donnees.msEmail, donnees.msTelephone]
     );
     const stageId = resultat.rows[0].id;
