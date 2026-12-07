@@ -1,0 +1,2657 @@
+{
+  "info": {
+    "name": "Gestion des stages - Utilisateurs",
+    "description": "Tests de /api/utilisateurs (gestion des comptes par les admins) : lister, voir, créer avec le profil, modifier, changer le rôle, activer / désactiver, réinitialiser le mot de passe.\n\nAVANT DE LANCER :\n1. npm run dev (si la collection auth a été lancée jusqu'au dossier 7, limite d'essais : REDÉMARRER le serveur)\n2. La base doit contenir les comptes du seed avec password123 : admin ALL (1), Cheikh (3, stage en cours), Ibrahima (7, Gestion), maître de stage (8), admin Informatique (11), admin Gestion (20), compte désactivé (21). Entreprise 1 validée, entreprise 3 à valider.\n\nCette collection est REJOUABLE (pas besoin de npm run db:reset) et ne gêne pas les autres collections :\n- les comptes créés ont un email et un matricule uniques à chaque passage (variable « suffixe », fixée à la première requête) ;\n- les comptes du seed ne sont que LUS (ou refusés) : la désactivation et la réinitialisation se font sur un compte créé ici (Lamine).\nChaque passage ajoute donc 4 comptes à la base ; un npm run db:reset les efface.\n\nRègles testées (conception 4.7) : l'admin ALL gère tout ; un admin de département gère les étudiants et encadrants de son département et tous les maîtres de stage ; il peut CRÉER un admin de son département mais pas le gérer ensuite ; un compte hors portée répond 404.\n\nLancer TOUTE la collection avec le Runner (Run collection), dans l'ordre : les jetons et les identifiants passent d'une requête à l'autre par des variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "url",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "suffixe",
+      "value": ""
+    },
+    {
+      "key": "jeton_all",
+      "value": ""
+    },
+    {
+      "key": "jeton_info",
+      "value": ""
+    },
+    {
+      "key": "jeton_gestion",
+      "value": ""
+    },
+    {
+      "key": "jeton_cheikh",
+      "value": ""
+    },
+    {
+      "key": "jeton_lamine",
+      "value": ""
+    },
+    {
+      "key": "id_lamine",
+      "value": ""
+    },
+    {
+      "key": "mdp_lamine",
+      "value": ""
+    },
+    {
+      "key": "id_rama",
+      "value": ""
+    },
+    {
+      "key": "id_admin2",
+      "value": ""
+    },
+    {
+      "key": "id_encadrant_gestion",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Connexions",
+      "item": [
+        {
+          "name": "Connexion de l'admin ALL (id 1)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Suffixe unique pour ce passage : les emails et matricules créés ne seront jamais déjà pris",
+                  "pm.collectionVariables.set('suffixe', String(Date.now()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_all', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rôle admin', () => pm.expect(reponse.data.utilisateur.role).to.equal('admin'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "auth",
+                "connexion"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Connexion de l'admin Informatique (id 11)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_info', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rôle admin', () => pm.expect(reponse.data.utilisateur.role).to.equal('admin'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "auth",
+                "connexion"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin.informatique@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Connexion de l'admin Gestion (id 20)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_gestion', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rôle admin', () => pm.expect(reponse.data.utilisateur.role).to.equal('admin'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "auth",
+                "connexion"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin.gestion@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Connexion de Cheikh (étudiant, id 3)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_cheikh', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rôle etudiant', () => pm.expect(reponse.data.utilisateur.role).to.equal('etudiant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "auth",
+                "connexion"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"cheikh.faye@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Réservé aux admins",
+      "item": [
+        {
+          "name": "Sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Code NON_AUTHENTIFIE', () => pm.expect(pm.response.json().error.code).to.equal('NON_AUTHENTIFIE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Un étudiant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Lister",
+      "item": [
+        {
+          "name": "L'admin ALL voit tous les comptes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Au moins les 22 comptes du seed', () => pm.expect(reponse.data.length >= 22).to.equal(true));",
+                  "pm.test('Les 4 rôles sont présents', () => pm.expect(new Set(reponse.data.map(c => c.role)).size).to.equal(4));",
+                  "pm.test('Pas d\\'empreinte de mot de passe', () => pm.expect(reponse.data.every(c => !('mot_de_passe' in c))).to.equal(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ]
+            }
+          }
+        },
+        {
+          "name": "L'admin Informatique : sa portée",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Aucun admin dans sa liste', () => pm.expect(reponse.data.some(c => c.role === 'admin')).to.equal(false));",
+                  "pm.test('Étudiants et encadrants : tous en Informatique', () => pm.expect(reponse.data.filter(c => c.role !== 'maitre_stage').every(c => c.departement === 'Informatique')).to.equal(true));",
+                  "pm.test('Il voit les maîtres de stage', () => pm.expect(reponse.data.some(c => c.role === 'maitre_stage')).to.equal(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filtres rôle + recherche (« FAYE »)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Seulement Cheikh, avec son matricule', () => { pm.expect(reponse.data.length).to.equal(1); pm.expect(reponse.data[0].id).to.equal(3); pm.expect(reponse.data[0].matricule).to.be.a('string'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs?role=etudiant&recherche=FAYE",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "etudiant"
+                },
+                {
+                  "key": "recherche",
+                  "value": "FAYE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filtre statut désactivé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Contient le compte 21', () => pm.expect(reponse.data.some(c => c.id === 21)).to.equal(true));",
+                  "pm.test('Tous désactivés', () => pm.expect(reponse.data.every(c => c.statut === 'desactive')).to.equal(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs?statut=desactive",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ],
+              "query": [
+                {
+                  "key": "statut",
+                  "value": "desactive"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rôle inconnu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs?role=chef",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "chef"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Détail et portée",
+      "item": [
+        {
+          "name": "L'admin Informatique voit Cheikh (Informatique)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Profil étudiant inclus', () => pm.expect(reponse.data.matricule).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs/3",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "3"
+              ]
+            }
+          }
+        },
+        {
+          "name": "L'admin Informatique ne voit pas Ibrahima (Gestion)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs/7",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "7"
+              ]
+            }
+          }
+        },
+        {
+          "name": "L'admin Informatique ne voit pas un admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs/20",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "20"
+              ]
+            }
+          }
+        },
+        {
+          "name": "L'admin Gestion voit un maître de stage (pas de département)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Son entreprise est incluse', () => pm.expect(reponse.data.entreprise).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_gestion}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs/8",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "8"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Identifiant invalide",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs/abc",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "abc"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Identifiant inexistant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs/999999",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "999999"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Créer",
+      "item": [
+        {
+          "name": "Étudiant sans matricule",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test('Le message parle du matricule', () => pm.expect(reponse.error.message).to.include('matricule'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/utilisateurs",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Test\",\n  \"prenom\": \"Sans\",\n  \"email\": \"sans.matricule.{{suffixe}}@ecole.test\",\n  \"role\": \"etudiant\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "L'admin Informatique crée Lamine (email en majuscules, département 3 envoyé)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('id_lamine', reponse.data.utilisateur.id);",
+                  "  pm.collectionVariables.set('mdp_lamine', reponse.data.mot_de_passe_provisoire);",
+                  "}",
+                  "pm.test('Email enregistré en minuscules', () => pm.expect(reponse.data.utilisateur.email).to.equal('lamine.' + pm.collectionVariables.get('suffixe') + '@ecole.test'));",
+                  "pm.test('Département imposé : Informatique (le 3 envoyé est ignoré)', () => pm.expect(reponse.data.utilisateur.departement).to.equal('Informatique'));",
+                  "pm.test('Mot de passe provisoire de 10 caractères', () => pm.expect(reponse.data.mot_de_passe_provisoire.length).to.equal(10));",
+                  "pm.test('Première connexion à faire', () => pm.expect(reponse.data.utilisateur.premiere_connexion).to.equal(true));",
+                  "pm.test('Profil étudiant créé', () => pm.expect(reponse.data.utilisateur.niveau).to.equal('L3'));",
+                  "pm.test('Pas d\\'empreinte renvoyée', () => pm.expect('mot_de_passe' in reponse.data.utilisateur).to.equal(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/utilisateurs",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"  LAMINE.{{suffixe}}@ECOLE.test \",\n  \"role\": \"etudiant\",\n  \"matricule\": \"MAT-{{suffixe}}\",\n  \"filiere\": \"Génie logiciel\",\n  \"niveau\": \"L3\",\n  \"departement_id\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Email déjà pris (autre casse)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));",
+                  "pm.test('Le message parle de l\\'email', () => pm.expect(reponse.error.message).to.include('email'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/utilisateurs",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"A\",\n  \"prenom\": \"B\",\n  \"email\": \"Lamine.{{suffixe}}@ecole.test\",\n  \"role\": \"encadrant\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Matricule déjà pris",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));",
+                  "pm.test('Le message parle du matricule', () => pm.expect(reponse.error.message).to.include('matricule'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/utilisateurs",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"A\",\n  \"prenom\": \"B\",\n  \"email\": \"autre.{{suffixe}}@ecole.test\",\n  \"role\": \"etudiant\",\n  \"matricule\": \"MAT-{{suffixe}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Maître de stage dans une entreprise pas validée (3)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/utilisateurs",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Sy\",\n  \"prenom\": \"Rama\",\n  \"email\": \"rama.{{suffixe}}@ecole.test\",\n  \"role\": \"maitre_stage\",\n  \"entreprise_id\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Maître de stage Rama (entreprise 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "if (reponse.success) { pm.collectionVariables.set('id_rama', reponse.data.utilisateur.id); }",
+                  "pm.test('Sans département', () => pm.expect(reponse.data.utilisateur.departement_id).to.equal(null));",
+                  "pm.test('Rattaché à Teranga Digital', () => pm.expect(reponse.data.utilisateur.entreprise).to.equal('Teranga Digital'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/utilisateurs",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Sy\",\n  \"prenom\": \"Rama\",\n  \"email\": \"rama.{{suffixe}}@ecole.test\",\n  \"role\": \"maitre_stage\",\n  \"entreprise_id\": 1,\n  \"fonction\": \"DSI\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "L'admin Informatique crée un admin Informatique",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "if (reponse.success) { pm.collectionVariables.set('id_admin2', reponse.data.utilisateur.id); }",
+                  "pm.test('Admin de son département', () => { pm.expect(reponse.data.utilisateur.role).to.equal('admin'); pm.expect(reponse.data.utilisateur.departement).to.equal('Informatique'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/utilisateurs",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Fall\",\n  \"prenom\": \"Second admin\",\n  \"email\": \"admin2.{{suffixe}}@ecole.test\",\n  \"role\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "… mais ne le gère pas ensuite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_admin2}}",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_admin2}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin ALL : département oublié",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/utilisateurs",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Ba\",\n  \"prenom\": \"Encadrant\",\n  \"email\": \"enc.{{suffixe}}@ecole.test\",\n  \"role\": \"encadrant\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin ALL : un encadrant rattaché à ALL (1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/utilisateurs",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Ba\",\n  \"prenom\": \"Encadrant\",\n  \"email\": \"enc.{{suffixe}}@ecole.test\",\n  \"role\": \"encadrant\",\n  \"departement_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin ALL : un encadrant en Gestion (3)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "if (reponse.success) { pm.collectionVariables.set('id_encadrant_gestion', reponse.data.utilisateur.id); }",
+                  "pm.test('Département Gestion, spécialité Finance', () => { pm.expect(reponse.data.utilisateur.departement).to.equal('Gestion'); pm.expect(reponse.data.utilisateur.specialite).to.equal('Finance'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/utilisateurs",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Ba\",\n  \"prenom\": \"Encadrant\",\n  \"email\": \"enc.{{suffixe}}@ecole.test\",\n  \"role\": \"encadrant\",\n  \"departement_id\": 3,\n  \"specialite\": \"Finance\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Modifier",
+      "item": [
+        {
+          "name": "Lamine : téléphone et niveau ; filière absente donc vidée",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Niveau M1, téléphone, filière vide', () => { pm.expect(reponse.data.niveau).to.equal('M1'); pm.expect(reponse.data.telephone).to.equal('77 000 00 00'); pm.expect(reponse.data.filiere).to.equal(null); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_lamine}}",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_lamine}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"lamine.{{suffixe}}@ecole.test\",\n  \"matricule\": \"MAT-{{suffixe}}\",\n  \"telephone\": \"77 000 00 00\",\n  \"niveau\": \"M1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Vers l'email de Cheikh (déjà pris)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_lamine}}",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_lamine}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"cheikh.faye@ecole.test\",\n  \"matricule\": \"MAT-{{suffixe}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "L'admin Informatique change le département (refusé)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_lamine}}",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_lamine}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"lamine.{{suffixe}}@ecole.test\",\n  \"matricule\": \"MAT-{{suffixe}}\",\n  \"departement_id\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin ALL : Cheikh a un stage en cours, département figé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/3",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "3"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Faye\",\n  \"prenom\": \"Cheikh\",\n  \"email\": \"cheikh.faye@ecole.test\",\n  \"matricule\": \"INCHANGE\",\n  \"departement_id\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin ALL : Lamine passe en Gestion",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Département Gestion', () => pm.expect(reponse.data.departement).to.equal('Gestion'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_lamine}}",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_lamine}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"lamine.{{suffixe}}@ecole.test\",\n  \"matricule\": \"MAT-{{suffixe}}\",\n  \"departement_id\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "… l'admin Informatique ne le voit plus",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_lamine}}",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_lamine}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Changer le rôle",
+      "item": [
+        {
+          "name": "Cheikh est lié à un stage",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/3/role",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "3",
+                "role"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"encadrant\",\n  \"departement_id\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "L'admin Informatique donne le rôle admin (refusé)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_rama}}/role",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_rama}}",
+                "role"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Même rôle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_rama}}/role",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_rama}}",
+                "role"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"maitre_stage\",\n  \"entreprise_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Rama : maître de stage → encadrante Informatique",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Encadrante en Informatique', () => { pm.expect(reponse.data.role).to.equal('encadrant'); pm.expect(reponse.data.departement).to.equal('Informatique'); });",
+                  "pm.test('Ancien profil retiré, nouveau créé', () => { pm.expect(reponse.data.entreprise_id).to.equal(null); pm.expect(reponse.data.specialite).to.equal('Réseaux'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_rama}}/role",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_rama}}",
+                "role"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"encadrant\",\n  \"specialite\": \"Réseaux\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin ALL : encadrant Gestion → étudiant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Étudiant avec matricule, sans spécialité', () => { pm.expect(reponse.data.role).to.equal('etudiant'); pm.expect(reponse.data.matricule).to.equal('MAT2-' + pm.collectionVariables.get('suffixe')); pm.expect(reponse.data.specialite).to.equal(null); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_encadrant_gestion}}/role",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_encadrant_gestion}}",
+                "role"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"etudiant\",\n  \"matricule\": \"MAT2-{{suffixe}}\",\n  \"departement_id\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Son propre rôle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/1/role",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "1",
+                "role"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"encadrant\",\n  \"departement_id\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Activer, désactiver (un jeton déjà donné est bloqué)",
+      "item": [
+        {
+          "name": "Se désactiver soi-même",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/1/desactiver",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "1",
+                "desactiver"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Lamine se connecte (mot de passe provisoire)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "if (reponse.success) { pm.collectionVariables.set('jeton_lamine', reponse.data.jeton); }",
+                  "pm.test('Première connexion', () => pm.expect(reponse.data.utilisateur.premiere_connexion).to.equal(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "auth",
+                "connexion"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lamine.{{suffixe}}@ecole.test\",\n  \"mot_de_passe\": \"{{mdp_lamine}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Lamine change son mot de passe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_lamine}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/auth/mot-de-passe",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "auth",
+                "mot-de-passe"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ancien_mot_de_passe\": \"{{mdp_lamine}}\",\n  \"nouveau_mot_de_passe\": \"nouveau-mdp-123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Avec son jeton, Lamine lit ses notifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_lamine}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/notifications",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin ALL désactive Lamine",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Statut desactive', () => pm.expect(reponse.data.statut).to.equal('desactive'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_lamine}}/desactiver",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_lamine}}",
+                "desactiver"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Désactiver deux fois (double clic)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_lamine}}/desactiver",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_lamine}}",
+                "desactiver"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Le jeton obtenu AVANT la désactivation est refusé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Code NON_AUTHENTIFIE', () => pm.expect(pm.response.json().error.code).to.equal('NON_AUTHENTIFIE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_lamine}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/notifications",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin ALL réactive Lamine",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_lamine}}/activer",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_lamine}}",
+                "activer"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Activer deux fois",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_lamine}}/activer",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_lamine}}",
+                "activer"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Réinitialiser le mot de passe",
+      "item": [
+        {
+          "name": "Son propre mot de passe (refusé : « Changer mon mot de passe »)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/1/mot-de-passe",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "1",
+                "mot-de-passe"
+              ]
+            }
+          }
+        },
+        {
+          "name": "L'admin Gestion ne réinitialise pas Cheikh (Informatique)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_gestion}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/3/mot-de-passe",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "3",
+                "mot-de-passe"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin ALL réinitialise Lamine",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "if (reponse.success) { pm.collectionVariables.set('mdp_lamine', reponse.data.mot_de_passe_provisoire); }",
+                  "pm.test('Nouveau mot de passe de 10 caractères', () => pm.expect(reponse.data.mot_de_passe_provisoire.length).to.equal(10));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_all}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "url": {
+              "raw": "{{url}}/utilisateurs/{{id_lamine}}/mot-de-passe",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "utilisateurs",
+                "{{id_lamine}}",
+                "mot-de-passe"
+              ]
+            }
+          }
+        },
+        {
+          "name": "L'ancien mot de passe de Lamine est refusé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "auth",
+                "connexion"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lamine.{{suffixe}}@ecole.test\",\n  \"mot_de_passe\": \"nouveau-mdp-123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Le nouveau est accepté, première connexion à refaire",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "if (reponse.success) { pm.collectionVariables.set('jeton_lamine', reponse.data.jeton); }",
+                  "pm.test('Première connexion', () => pm.expect(reponse.data.utilisateur.premiere_connexion).to.equal(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "auth",
+                "connexion"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lamine.{{suffixe}}@ecole.test\",\n  \"mot_de_passe\": \"{{mdp_lamine}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "… et tout est bloqué jusqu'au changement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_lamine}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{url}}/notifications",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
