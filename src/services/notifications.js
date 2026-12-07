@@ -44,7 +44,62 @@ async function notifierAdminsDuDepartement(departementId, message, lien) {
   }
 }
 
+// ---------- La cloche : lire et marquer comme lues (routes /api/notifications) ----------
+// Ces fonctions-ci lèvent les erreurs normalement : le contrôleur les passe à next(err).
+// Chacune filtre sur utilisateur_id : on ne lit et ne modifie jamais les notifications d'un autre.
+
+// Les notifications d'une personne : non lues d'abord (FALSE se range avant TRUE), puis les plus récentes.
+// LIMIT 50 : la cloche n'affiche pas tout l'historique, seulement le plus utile.
+async function listerMesNotifications(utilisateurId) {
+  const resultat = await db.query(
+    `SELECT id, message, lien, lu, created_at
+     FROM notifications
+     WHERE utilisateur_id = $1
+     ORDER BY lu ASC, created_at DESC, id DESC
+     LIMIT 50`,
+    [utilisateurId]
+  );
+  return resultat.rows;
+}
+
+// Le nombre de notifications non lues (la pastille sur la cloche), même au-delà des 50 affichées
+async function compterNonLues(utilisateurId) {
+  const resultat = await db.query(
+    `SELECT COUNT(*) AS nombre
+     FROM notifications
+     WHERE utilisateur_id = $1 AND lu = FALSE`,
+    [utilisateurId]
+  );
+  // COUNT(*) arrive en texte (c'est un très grand entier pour PostgreSQL) : on le convertit
+  return Number(resultat.rows[0].nombre);
+}
+
+// Marque UNE notification comme lue, seulement si elle appartient à cette personne.
+// Renvoie false si elle n'existe pas ou appartient à quelqu'un d'autre.
+async function marquerCommeLue(notificationId, utilisateurId) {
+  const resultat = await db.query(
+    `UPDATE notifications SET lu = TRUE
+     WHERE id = $1 AND utilisateur_id = $2`,
+    [notificationId, utilisateurId]
+  );
+  return resultat.rowCount === 1;
+}
+
+// Marque toutes les notifications non lues de cette personne. Renvoie combien ont changé.
+async function marquerToutesCommeLues(utilisateurId) {
+  const resultat = await db.query(
+    `UPDATE notifications SET lu = TRUE
+     WHERE utilisateur_id = $1 AND lu = FALSE`,
+    [utilisateurId]
+  );
+  return resultat.rowCount;
+}
+
 module.exports = {
   notifier,
   notifierAdminsDuDepartement,
+  listerMesNotifications,
+  compterNonLues,
+  marquerCommeLue,
+  marquerToutesCommeLues,
 };
