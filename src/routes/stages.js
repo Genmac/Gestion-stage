@@ -4,41 +4,59 @@
 // vérifiée dans le contrôleur, qui protège chaque dossier.
 // Écriture : exigerRole limite aux rôles autorisés, puis le contrôleur vérifie « la bonne personne » et le statut.
 
-const express = require('express');
-const { authentifier, exigerRole } = require('../middleware/authentifier');
-const { upload, validerContenuFichier, gererErreurUpload } = require('../middleware/upload');
-const stagesController = require('../controllers/stages');
+const express = require("express");
+const { authentifier, exigerRole } = require("../middleware/authentifier");
+const {
+  upload,
+  validerContenuFichier,
+  gererErreurUpload,
+} = require("../middleware/upload");
+const stagesController = require("../controllers/stages");
+const visitesController = require("../controllers/visites");
 
 const router = express.Router();
 
 // Déclaration : multipart (champs + la preuve d'acceptation dans « fichier »).
 // gererErreurUpload en DERNIER : il répond aux erreurs du fichier et supprime le fichier si le contrôleur échoue.
-router.post('/', authentifier, exigerRole('etudiant'),
-  upload.single('fichier'), validerContenuFichier,
+router.post(
+  "/",
+  authentifier,
+  exigerRole("etudiant"),
+  upload.single("fichier"),
+  validerContenuFichier,
   stagesController.declarer,
-  gererErreurUpload);
+  gererErreurUpload,
+);
 
-router.get('/', authentifier, stagesController.lister);
-router.get('/:id', authentifier, stagesController.detail);
-router.get('/:id/historique', authentifier, stagesController.historique);
+router.get("/", authentifier, stagesController.lister);
+router.get("/:id", authentifier, stagesController.detail);
+router.get("/:id/historique", authentifier, stagesController.historique);
 
 router.put(
-  '/:id/encadrant',
+  "/:id/encadrant",
   authentifier,
-  exigerRole('admin'),
+  exigerRole("admin"),
   stagesController.affecterEncadrant,
 );
 router.put(
-  '/:id/maitre-stage',
+  "/:id/maitre-stage",
   authentifier,
-  exigerRole('admin'),
+  exigerRole("admin"),
   stagesController.rattacherMaitreStage,
 );
 router.put(
-  '/:id/annuler',
+  "/:id/annuler",
   authentifier,
-  exigerRole('etudiant', 'admin'),
+  exigerRole("etudiant", "admin"),
   stagesController.annuler,
+);
+
+router.get("/:id/visites", authentifier, visitesController.lister);
+router.post(
+  "/:id/visites",
+  authentifier,
+  exigerRole("encadrant"),
+  visitesController.planifier,
 );
 
 module.exports = router;
