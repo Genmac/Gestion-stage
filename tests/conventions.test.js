@@ -25,3 +25,4 @@ require('./conventions/etape6-refus-generation');
 require('./conventions/etape7-pdf');
 require('./conventions/etape8-scan');
 require('./conventions/etape10-criteres');
+require('./conventions/etape11-evaluations');
