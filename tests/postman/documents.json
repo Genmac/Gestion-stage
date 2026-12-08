@@ -1,0 +1,480 @@
+{
+  "info": {
+    "name": "Gestion des stages - Documents (B)",
+    "description": "Tests de B, branche b/documents : télécharger un document (GET /api/documents/:id).\n\nCette collection NE MODIFIE RIEN dans la base : elle peut être relancée sans db:reset (tant que rien d'autre n'a changé les documents du seed).\n\nPostman > Run collection, dans l'ordre.\nLes fichiers du seed (documents 1 à 22) n'existent PAS sur le disque : le téléchargement répond « Ce fichier n'est plus disponible. ». Le téléchargement d'un vrai fichier est testé dans la collection des jalons (branche b/jalons), où l'on dépose d'abord un fichier.\n\nRésultat attendu : tout vert, 0 échec.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "url",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "jeton_admin_gestion",
+      "value": ""
+    },
+    {
+      "key": "jeton_cheikh",
+      "value": ""
+    },
+    {
+      "key": "jeton_mamadou",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Connexions",
+      "item": [
+        {
+          "name": "Coumba Tall, admin Gestion (id 20)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_admin_gestion', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle admin', () => pm.expect(reponse.data.utilisateur.role).to.equal('admin'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin.gestion@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cheikh Faye, étudiant, stage 9 en cours (id 3)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_cheikh', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle etudiant', () => pm.expect(reponse.data.utilisateur.role).to.equal('etudiant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"cheikh.faye@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mamadou Diagne, encadrant des stages 9, 10, 11 (id 2)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_mamadou', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle encadrant', () => pm.expect(reponse.data.utilisateur.role).to.equal('encadrant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"mamadou.diagne@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Télécharger un document (GET /documents/:id)",
+      "item": [
+        {
+          "name": "Sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Code NON_AUTHENTIFIE', () => pm.expect(pm.response.json().error.code).to.equal('NON_AUTHENTIFIE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/documents/9",
+              "host": ["{{url}}"],
+              "path": ["documents", "9"]
+            }
+          }
+        },
+        {
+          "name": "Identifiant « abc » : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : Identifiant de document invalide.\", () => pm.expect(pm.response.json().error.message).to.include(\"Identifiant de document invalide.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/documents/abc",
+              "host": ["{{url}}"],
+              "path": ["documents", "abc"]
+            }
+          }
+        },
+        {
+          "name": "Identifiant -1 : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/documents/-1",
+              "host": ["{{url}}"],
+              "path": ["documents", "-1"]
+            }
+          }
+        },
+        {
+          "name": "Identifiant 0 : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/documents/0",
+              "host": ["{{url}}"],
+              "path": ["documents", "0"]
+            }
+          }
+        },
+        {
+          "name": "Document inexistant (999) : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));",
+                  "pm.test(\"Message : Ce document est introuvable.\", () => pm.expect(pm.response.json().error.message).to.include(\"Ce document est introuvable.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/documents/999",
+              "host": ["{{url}}"],
+              "path": ["documents", "999"]
+            }
+          }
+        },
+        {
+          "name": "Cheikh veut le document 17 d'Awa : 404, comme s'il n'existait pas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));",
+                  "pm.test(\"Message : Ce document est introuvable.\", () => pm.expect(pm.response.json().error.message).to.include(\"Ce document est introuvable.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/documents/17",
+              "host": ["{{url}}"],
+              "path": ["documents", "17"]
+            }
+          }
+        },
+        {
+          "name": "Admin Gestion veut le document 9 (stage d'Informatique) : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));",
+                  "pm.test(\"Message : Ce document est introuvable.\", () => pm.expect(pm.response.json().error.message).to.include(\"Ce document est introuvable.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_gestion}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/documents/9",
+              "host": ["{{url}}"],
+              "path": ["documents", "9"]
+            }
+          }
+        },
+        {
+          "name": "Cheikh, sa preuve d'acceptation (document 9) : le fichier du seed n'existe pas sur le disque : 404 « plus disponible »",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));",
+                  "pm.test(\"Message : n'est plus disponible\", () => pm.expect(pm.response.json().error.message).to.include(\"n'est plus disponible\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/documents/9",
+              "host": ["{{url}}"],
+              "path": ["documents", "9"]
+            }
+          }
+        },
+        {
+          "name": "Mamadou, le document 17 du stage 10 qu'il encadre : même réponse (fichier du seed absent)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));",
+                  "pm.test(\"Message : n'est plus disponible\", () => pm.expect(pm.response.json().error.message).to.include(\"n'est plus disponible\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/documents/17",
+              "host": ["{{url}}"],
+              "path": ["documents", "17"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
