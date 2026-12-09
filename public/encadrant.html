@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<!--
+  public/encadrant.html
+  L'espace de l'encadrant. Copié de modele-page.html, avec les maquettes espace_encadrant, valider_conventionbyencadrant
+  et evaluationbyencadrant (simplifiée : une note sur 20 et une appréciation).
+  Onglets (noms fixés, les notifications s'en servent) : etudiants · conventions · suivi · soutenances.
+  Pas de onclick ni de <script> dans le HTML : tout le JavaScript est dans js/encadrant/.
+-->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Espace encadrant · Gestion des stages</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block">
+</head>
+<body class="bg-background text-text-primary font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- ================= EN-TÊTE (rempli par entete.js : ne rien écrire dedans) ================= -->
+    <header class="sticky top-0 z-30 bg-surface border-b border-border-subtle">
+      <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-primary-tint border border-primary-soft">
+            <span class="material-symbols-outlined text-primary-dark text-headline-sm" aria-hidden="true">school</span>
+            <span class="font-headline text-label-lg text-primary-dark">Polytech Diamniadio</span>
+          </div>
+          <span class="text-border-strong hidden sm:inline">/</span>
+          <span class="font-label text-label-md text-text-secondary hidden sm:inline">Espace encadrant</span>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <div class="relative">
+            <button type="button" id="entete-cloche" aria-label="Notifications" class="relative w-10 h-10 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted hover:text-text-primary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">notifications</span>
+              <span id="entete-compteur" class="hidden absolute top-1.5 right-1.5 min-w-4 h-4 px-1 rounded-full bg-status-refused-text text-white font-label text-label-sm flex items-center justify-center tabular-nums" style="font-size:10px;"></span>
+            </button>
+            <div id="entete-panneau-notifications" class="hidden absolute right-0 mt-2 w-80 bg-surface rounded-lg border border-border-subtle shadow-xl z-40 overflow-hidden">
+              <div class="px-4 py-3 border-b border-border-subtle flex items-center justify-between gap-2">
+                <span class="font-label text-label-lg text-text-primary">Notifications</span>
+                <button type="button" id="entete-tout-lire" class="font-label text-label-sm text-primary-dark hover:underline">Tout marquer comme lu</button>
+              </div>
+              <div id="entete-liste-notifications" class="divide-y divide-border-subtle max-h-96 overflow-y-auto"></div>
+            </div>
+          </div>
+
+          <div class="relative">
+            <button type="button" id="entete-menu-bouton" class="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-surface-muted transition-colors duration-state-change">
+              <div id="entete-initiales" class="w-9 h-9 rounded-full bg-accent text-on-accent flex items-center justify-center font-label text-label-md"></div>
+              <div class="text-left hidden md:block">
+                <div id="entete-nom" class="font-label text-label-md text-text-primary"></div>
+                <div id="entete-sous-titre" class="font-body text-body-sm text-text-secondary"></div>
+              </div>
+              <span class="material-symbols-outlined text-text-secondary text-headline-sm" aria-hidden="true">expand_more</span>
+            </button>
+            <div id="entete-menu" class="hidden absolute right-0 mt-2 w-56 bg-surface rounded-lg border border-border-subtle shadow-xl z-40 py-1">
+              <a href="changer-mot-de-passe.html" class="flex items-center gap-2 px-4 py-2 font-body text-body-md text-text-primary hover:bg-surface-muted">
+                <span class="material-symbols-outlined text-headline-sm text-text-secondary" aria-hidden="true">lock</span>
+                <span>Changer mon mot de passe</span>
+              </a>
+              <button type="button" id="entete-deconnexion" class="w-full flex items-center gap-2 px-4 py-2 font-body text-body-md text-status-refused-text hover:bg-status-refused-bg">
+                <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">logout</span>
+                <span>Déconnexion</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ================= CONTENU ================= -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-6 py-8 flex flex-col gap-8">
+
+      <!-- Les 4 compteurs du haut (remplis par js/encadrant) -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col gap-1">
+          <span class="font-label text-label-md text-text-secondary">Étudiants encadrés</span>
+          <span id="compteur-etudiants" class="font-headline text-display-lg text-text-primary tabular-nums">–</span>
+        </article>
+        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col gap-1">
+          <span class="font-label text-label-md text-text-secondary">Conventions à valider</span>
+          <span id="compteur-conventions" class="font-headline text-display-lg text-primary-dark tabular-nums">–</span>
+        </article>
+        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col gap-1">
+          <span class="font-label text-label-md text-text-secondary">Rapports à relire</span>
+          <span id="compteur-rapports" class="font-headline text-display-lg text-accent-dark tabular-nums">–</span>
+        </article>
+        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col gap-1">
+          <span class="font-label text-label-md text-text-secondary">Visites à planifier</span>
+          <span id="compteur-visites" class="font-headline text-display-lg text-text-primary tabular-nums">–</span>
+        </article>
+      </section>
+
+      <section class="flex flex-col gap-6">
+        <div role="tablist" aria-label="Sections encadrant" class="flex items-center gap-6 border-b border-border-subtle overflow-x-auto">
+          <button type="button" role="tab" data-onglet="etudiants" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Mes étudiants</button>
+          <button type="button" role="tab" data-onglet="conventions" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Conventions</button>
+          <button type="button" role="tab" data-onglet="suivi" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Suivi</button>
+          <button type="button" role="tab" data-onglet="soutenances" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Soutenances</button>
+        </div>
+
+        <!-- ===== ONGLET : etudiants ===== -->
+        <section id="onglet-etudiants" role="tabpanel" class="hidden flex flex-col gap-4">
+          <div id="alerte-etudiants" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+          <div class="bg-surface rounded-lg border border-border-subtle shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-border-subtle flex flex-wrap items-center justify-between gap-3">
+              <input type="text" id="champ-recherche-etudiant" placeholder="Rechercher un étudiant..." class="w-72 px-3.5 py-2 rounded border border-border-strong font-body text-body-md">
+              <select id="filtre-filiere" aria-label="Filtrer par filière" class="px-3.5 py-2 rounded border border-border-strong font-body text-body-md">
+                <option value="">Toutes les filières</option>
+              </select>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-surface-muted border-b border-border-subtle">
+                  <tr>
+                    <th class="px-6 py-3 font-label text-label-md text-text-secondary">Étudiant</th>
+                    <th class="px-6 py-3 font-label text-label-md text-text-secondary">Filière</th>
+                    <th class="px-6 py-3 font-label text-label-md text-text-secondary">Entreprise</th>
+                    <th class="px-6 py-3 font-label text-label-md text-text-secondary">Maître de stage</th>
+                    <th class="px-6 py-3 font-label text-label-md text-text-secondary">Statut</th>
+                    <th class="px-6 py-3 font-label text-label-md text-text-secondary">Prochaine échéance</th>
+                  </tr>
+                </thead>
+                <tbody id="liste-etudiants" class="divide-y divide-border-subtle"></tbody>
+              </table>
+            </div>
+            <p id="message-etudiants" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucun étudiant à afficher.</p>
+          </div>
+        </section>
+
+        <!-- ===== ONGLET : conventions ===== -->
+        <section id="onglet-conventions" role="tabpanel" class="hidden flex flex-col gap-4">
+          <div id="alerte-liste-conventions" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+          <div class="bg-surface rounded-lg border border-border-subtle shadow-sm">
+            <div class="px-6 py-4 border-b border-border-subtle">
+              <h2 class="font-headline text-headline-md text-text-primary">Conventions à valider</h2>
+              <p class="font-body text-body-sm text-text-secondary">Conventions confirmées par le maître de stage, qui attendent votre validation pédagogique.</p>
+            </div>
+            <div id="liste-conventions" class="divide-y divide-border-subtle"></div>
+            <p id="message-conventions" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucune convention à valider.</p>
+          </div>
+        </section>
+
+        <!-- ===== ONGLET : suivi ===== -->
+        <section id="onglet-suivi" role="tabpanel" class="hidden flex flex-col gap-6">
+          <div id="alerte-suivi" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+
+          <div class="bg-surface rounded-lg border border-border-subtle shadow-sm">
+            <div class="px-6 py-4 border-b border-border-subtle">
+              <h2 class="font-headline text-headline-md text-text-primary">Prochaines visites et soutenances</h2>
+            </div>
+            <div id="liste-prochains-evenements" class="divide-y divide-border-subtle"></div>
+            <p id="message-prochains-evenements" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucune visite ni soutenance à venir.</p>
+          </div>
+
+          <div class="bg-surface rounded-lg border border-border-subtle shadow-sm">
+            <div class="px-6 py-4 border-b border-border-subtle flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-headline text-headline-md text-text-primary">Rapports et jalons à relire</h2>
+                <p class="font-body text-body-sm text-text-secondary">Documents déposés par vos étudiants, en attente de votre décision.</p>
+              </div>
+              <button type="button" id="bouton-ajouter-jalon" class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted">Ajouter un jalon</button>
+            </div>
+            <div id="liste-a-relire" class="divide-y divide-border-subtle"></div>
+            <p id="message-a-relire" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucun rapport à relire.</p>
+          </div>
+
+          <div class="bg-surface rounded-lg border border-border-subtle shadow-sm">
+            <div class="px-6 py-4 border-b border-border-subtle flex flex-wrap items-center justify-between gap-3">
+              <h2 class="font-headline text-headline-md text-text-primary">Visites de suivi</h2>
+              <button type="button" id="bouton-planifier-visite" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-soft">Planifier une visite</button>
+            </div>
+            <div id="liste-visites" class="divide-y divide-border-subtle"></div>
+            <p id="message-visites" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucune visite pour le moment.</p>
+          </div>
+        </section>
+
+        <!-- ===== ONGLET : soutenances ===== -->
+        <section id="onglet-soutenances" role="tabpanel" class="hidden flex flex-col gap-6">
+          <div id="alerte-soutenances" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+
+          <div class="bg-surface rounded-lg border border-border-subtle shadow-sm">
+            <div class="px-6 py-4 border-b border-border-subtle">
+              <h2 class="font-headline text-headline-md text-text-primary">Notes de rapport à saisir</h2>
+              <p class="font-body text-body-sm text-text-secondary">Le rapport final est validé : vous pouvez noter le rapport.</p>
+            </div>
+            <div id="liste-notes-a-saisir" class="divide-y divide-border-subtle"></div>
+            <p id="message-notes-a-saisir" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucune note de rapport à saisir.</p>
+          </div>
+
+          <div class="bg-surface rounded-lg border border-border-subtle shadow-sm">
+            <div class="px-6 py-4 border-b border-border-subtle">
+              <h2 class="font-headline text-headline-md text-text-primary">Soutenances de mes étudiants</h2>
+              <p class="font-body text-body-sm text-text-secondary">Date, horaires et salle sont fixés par l'administration. Vous pouvez modifier une note de rapport jusqu'à la clôture du stage.</p>
+            </div>
+            <div id="liste-soutenances" class="divide-y divide-border-subtle"></div>
+            <p id="message-soutenances" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucune soutenance n'est planifiée pour vos étudiants.</p>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= FENÊTRES (cachées au départ, ouvertes avec ouvrirFenetre) ================= -->
+
+  <!-- Valider une convention (maquette valider_conventionbyencadrant) : « Refuser » est retiré, seul l'admin refuse -->
+  <div id="fenetre-valider-convention" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-valider-convention" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-4xl overflow-hidden my-4">
+      <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between">
+        <h2 id="titre-valider-convention" class="font-headline text-headline-md text-text-primary">Valider une convention</h2>
+        <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <div class="p-6 flex flex-col gap-6">
+        <div id="alerte-convention" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+          <div class="lg:col-span-3 bg-background rounded-lg border border-border-subtle p-4 grid grid-cols-2 gap-3 text-body-sm content-start">
+            <div><span class="text-text-secondary">Étudiant :</span> <strong id="convention-etudiant" class="text-text-primary"></strong></div>
+            <div><span class="text-text-secondary">Entreprise :</span> <strong id="convention-entreprise" class="text-text-primary"></strong></div>
+            <div><span class="text-text-secondary">Maître de stage :</span> <strong id="convention-maitre-stage" class="text-text-primary"></strong></div>
+            <div><span class="text-text-secondary">Dates :</span> <strong id="convention-dates" class="text-text-primary tabular-nums"></strong></div>
+            <div class="col-span-2"><span class="text-text-secondary">Gratification :</span> <strong id="convention-gratification" class="text-text-primary tabular-nums"></strong></div>
+            <div class="col-span-2"><span class="text-text-secondary">Sujet :</span> <strong id="convention-sujet" class="text-text-primary"></strong></div>
+            <div class="col-span-2"><span class="text-text-secondary">Missions :</span> <span id="convention-missions" class="whitespace-pre-line"></span></div>
+          </div>
+          <form id="formulaire-convention" class="lg:col-span-2 flex flex-col gap-4">
+            <div class="flex flex-col gap-1.5">
+              <label for="champ-motif-convention" class="font-label text-label-md text-text-primary">Motif (obligatoire pour une demande de correction)</label>
+              <textarea id="champ-motif-convention" rows="4" placeholder="Précisez les corrections attendues..." class="w-full px-3 py-2 rounded border border-border-strong font-body text-body-sm"></textarea>
+            </div>
+            <div class="flex flex-col gap-2.5">
+              <button type="button" id="bouton-valider-convention" class="w-full px-4 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Valider</button>
+              <button type="button" id="bouton-corriger-convention" class="w-full px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">Demander une correction</button>
+            </div>
+          </form>
+        </div>
+        <div class="border-t border-border-subtle pt-4">
+          <h3 class="font-label text-label-md text-text-secondary mb-2">Historique de la convention</h3>
+          <div id="convention-historique" class="flex flex-col gap-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Note de rapport (maquette evaluationbyencadrant, simplifiée : une note sur 20 et une appréciation, rien d'autre) -->
+  <div id="fenetre-note-rapport" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-note-rapport" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-lg overflow-hidden my-4">
+      <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
+        <div>
+          <h2 id="titre-note-rapport" class="font-headline text-headline-md text-text-primary">Note de rapport</h2>
+          <p id="sous-titre-note-rapport" class="font-body text-body-sm text-text-secondary"></p>
+        </div>
+        <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <form id="formulaire-note-rapport">
+        <div class="p-6 flex flex-col gap-4">
+          <div id="alerte-note-rapport" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+          <div class="flex flex-col gap-1.5">
+            <label for="champ-note-rapport" class="font-label text-label-md text-text-primary">Note sur 20</label>
+            <input id="champ-note-rapport" type="number" min="0" max="20" step="0.25" required class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md tabular-nums">
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="champ-appreciation-rapport" class="font-label text-label-md text-text-primary">Appréciation (facultative)</label>
+            <textarea id="champ-appreciation-rapport" rows="4" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
+          </div>
+          <p class="font-body text-body-sm text-text-secondary">Vous pourrez modifier cette note jusqu'à la clôture du stage. L'étudiant la voit dès qu'elle est enregistrée.</p>
+        </div>
+        <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
+          <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
+          <button type="submit" id="bouton-enregistrer-note-rapport" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Enregistrer la note</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- Dossier de stage d'un étudiant (tiroir à droite, maquette espace_encadrant) -->
+  <div id="fenetre-dossier-etudiant" class="hidden fixed inset-0 z-50 flex justify-end bg-text-primary/50">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-dossier" class="bg-surface w-full max-w-lg min-h-screen shadow-2xl border-l border-border-subtle flex flex-col overflow-y-auto">
+      <header class="px-6 py-4 border-b border-border-subtle flex items-start justify-between gap-4">
+        <div>
+          <h2 id="titre-dossier" class="font-headline text-headline-md text-text-primary">Dossier de stage</h2>
+          <p id="sous-titre-dossier" class="font-body text-body-sm text-text-secondary"></p>
+        </div>
+        <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <div class="p-6 flex flex-col gap-6">
+        <div id="alerte-dossier" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+        <div>
+          <h3 class="font-label text-label-md text-text-secondary mb-2">Jalons</h3>
+          <div id="dossier-jalons" class="flex flex-col gap-2"></div>
+        </div>
+        <div>
+          <h3 class="font-label text-label-md text-text-secondary mb-2">Documents</h3>
+          <div id="dossier-documents" class="flex flex-col gap-2"></div>
+        </div>
+        <div>
+          <h3 class="font-label text-label-md text-text-secondary mb-2">Visites</h3>
+          <div id="dossier-visites" class="flex flex-col gap-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Relire un rapport (maquette relire_rapportbyencadrant) : pas d'aperçu du PDF, un bouton Télécharger -->
+  <div id="fenetre-relire-rapport" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-relecture" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-3xl overflow-hidden my-4">
+      <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
+        <div>
+          <h2 id="titre-relecture" class="font-headline text-headline-md text-text-primary">Relire un rapport</h2>
+          <p id="sous-titre-relecture" class="font-body text-body-sm text-text-secondary"></p>
+        </div>
+        <div class="flex items-center gap-3">
+          <select id="choix-version" aria-label="Sélectionner la version" class="px-3 py-1.5 rounded border border-border-strong font-label text-label-sm bg-surface"></select>
+          <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+          </button>
+        </div>
+      </header>
+      <form class="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 flex flex-col gap-4">
+          <div id="alerte-relecture" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+          <div class="bg-surface-muted rounded-lg border border-border-subtle p-6 flex flex-col gap-3">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-status-refused text-headline-sm" aria-hidden="true">description</span>
+              <span id="relecture-nom-fichier" class="font-label text-label-md text-text-primary"></span>
+            </div>
+            <p id="relecture-date-depot" class="font-body text-body-sm text-text-secondary"></p>
+            <div>
+              <button type="button" id="bouton-telecharger-version" class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted">Télécharger</button>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-col justify-between gap-4">
+          <div class="flex flex-col gap-2">
+            <label for="champ-commentaire-relecture" class="font-label text-label-md text-text-primary">Commentaire pédagogique</label>
+            <textarea id="champ-commentaire-relecture" rows="8" placeholder="Vos observations sur le fond, la méthodologie et la rédaction..." class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
+            <p class="font-body text-body-sm text-text-secondary">Facultatif pour valider, obligatoire pour demander une révision.</p>
+          </div>
+          <div class="flex flex-col gap-2.5">
+            <button type="button" id="bouton-valider-jalon" class="w-full px-4 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Valider</button>
+            <button type="button" id="bouton-a-revoir-jalon" class="w-full px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">À revoir</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Ajouter un jalon (type « autre » : le serveur crée lui-même les rapports et l'attestation) -->
+  <div id="fenetre-ajouter-jalon" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-ajouter-jalon" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-lg overflow-hidden my-4">
+      <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between">
+        <h2 id="titre-ajouter-jalon" class="font-headline text-headline-md text-text-primary">Ajouter un jalon</h2>
+        <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <form id="formulaire-ajouter-jalon">
+        <div class="p-6 flex flex-col gap-4">
+          <div id="alerte-ajouter-jalon" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+          <div class="flex flex-col gap-1.5">
+            <label for="choix-stage-jalon" class="font-label text-label-md text-text-primary">Étudiant</label>
+            <select id="choix-stage-jalon" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md bg-surface"></select>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="champ-libelle-jalon" class="font-label text-label-md text-text-primary">Libellé</label>
+            <input id="champ-libelle-jalon" type="text" maxlength="150" placeholder="Ex. Fiche de présence signée" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md">
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="champ-date-jalon" class="font-label text-label-md text-text-primary">Date limite</label>
+            <input id="champ-date-jalon" type="date" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md tabular-nums">
+          </div>
+        </div>
+        <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
+          <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
+          <button type="submit" id="bouton-enregistrer-jalon" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Ajouter</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- Planifier une visite (maquette planifier_visitebyencadrant : date et mode seulement, décidé) -->
+  <div id="fenetre-planifier-visite" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-planifier-visite" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-lg overflow-hidden my-4">
+      <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between">
+        <h2 id="titre-planifier-visite" class="font-headline text-headline-md text-text-primary">Planifier une visite</h2>
+        <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <form id="formulaire-planifier-visite">
+        <div class="p-6 flex flex-col gap-4">
+          <div id="alerte-planifier-visite" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+          <div class="flex flex-col gap-1.5">
+            <label for="choix-stage-visite" class="font-label text-label-md text-text-primary">Étudiant</label>
+            <select id="choix-stage-visite" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md bg-surface"></select>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="flex flex-col gap-1.5">
+              <label for="champ-date-visite" class="font-label text-label-md text-text-primary">Date</label>
+              <input id="champ-date-visite" type="date" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md tabular-nums">
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label for="choix-mode-visite" class="font-label text-label-md text-text-primary">Mode</label>
+              <select id="choix-mode-visite" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md bg-surface">
+                <option value="sur_place">Sur place</option>
+                <option value="a_distance">À distance</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
+          <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
+          <button type="submit" id="bouton-enregistrer-visite" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Planifier</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- Compte rendu de visite : la même fenêtre que « planifier », avec un seul champ -->
+  <div id="fenetre-compte-rendu" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-compte-rendu" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-lg overflow-hidden my-4">
+      <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
+        <div>
+          <h2 id="titre-compte-rendu" class="font-headline text-headline-md text-text-primary">Compte rendu de visite</h2>
+          <p id="sous-titre-compte-rendu" class="font-body text-body-sm text-text-secondary"></p>
+        </div>
+        <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <form id="formulaire-compte-rendu">
+        <div class="p-6 flex flex-col gap-4">
+          <div id="alerte-compte-rendu" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+          <div class="flex flex-col gap-1.5">
+            <label for="champ-compte-rendu" class="font-label text-label-md text-text-primary">Compte rendu</label>
+            <textarea id="champ-compte-rendu" rows="6" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
+          </div>
+          <p class="font-body text-body-sm text-text-secondary">Une visite réalisée ne peut plus être modifiée.</p>
+        </div>
+        <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
+          <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
+          <button type="submit" id="bouton-enregistrer-compte-rendu" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Enregistrer</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- Annuler une visite : confirmation avec un motif facultatif -->
+  <div id="fenetre-annuler-visite" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-annuler-visite" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-lg overflow-hidden my-4">
+      <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
+        <div>
+          <h2 id="titre-annuler-visite" class="font-headline text-headline-md text-text-primary">Annuler la visite ?</h2>
+          <p id="sous-titre-annulation-visite" class="font-body text-body-sm text-text-secondary"></p>
+        </div>
+        <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <form id="formulaire-annuler-visite">
+        <div class="p-6 flex flex-col gap-4">
+          <div id="alerte-annuler-visite" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+          <div class="flex flex-col gap-1.5">
+            <label for="champ-motif-annulation-visite" class="font-label text-label-md text-text-primary">Motif (facultatif)</label>
+            <textarea id="champ-motif-annulation-visite" rows="3" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
+          </div>
+          <p class="font-body text-body-sm text-text-secondary">L'étudiant et le maître de stage sont prévenus.</p>
+        </div>
+        <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
+          <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Retour</button>
+          <button type="submit" id="bouton-confirmer-annulation-visite" class="px-4 py-2 rounded bg-status-refused-text text-white font-label text-label-lg disabled:opacity-60">Annuler la visite</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="js/encadrant/page.js"></script>
+</body>
+</html>
