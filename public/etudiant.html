@@ -1,0 +1,1816 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Espace étudiant · Gestion des stages</title>
+    <!-- Tailwind fabriqué en local par « npm run css » (pas de CDN) -->
+    <link rel="stylesheet" href="css/style.css" />
+    <!-- Police Inter et icônes Material Symbols (Google Fonts) -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block"
+    />
+  </head>
+  <body class="bg-background text-text-primary font-body antialiased">
+    <div class="min-h-screen flex flex-col">
+      <!-- ================= EN-TÊTE (rempli par entete.js : ne rien écrire dedans) ================= -->
+      <header
+        class="sticky top-0 z-30 bg-surface border-b border-border-subtle"
+      >
+        <div
+          class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4"
+        >
+          <div class="flex items-center gap-3">
+            <div
+              class="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-primary-tint border border-primary-soft"
+            >
+              <span
+                class="material-symbols-outlined text-primary-dark text-headline-sm"
+                aria-hidden="true"
+                >school</span
+              >
+              <span class="font-headline text-label-lg text-primary-dark"
+                >Polytech Diamniadio</span
+              >
+            </div>
+            <span class="text-border-strong hidden sm:inline">/</span>
+            <span
+              class="font-label text-label-md text-text-secondary hidden sm:inline"
+              >Gestion des stages</span
+            >
+          </div>
+
+          <div class="flex items-center gap-4">
+            <!-- Cloche des notifications -->
+            <div class="relative">
+              <button
+                type="button"
+                id="entete-cloche"
+                aria-label="Notifications"
+                class="relative w-10 h-10 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted hover:text-text-primary transition-colors duration-state-change"
+              >
+                <span
+                  class="material-symbols-outlined text-headline-md"
+                  aria-hidden="true"
+                  >notifications</span
+                >
+                <span
+                  id="entete-compteur"
+                  class="hidden absolute top-1.5 right-1.5 min-w-4 h-4 px-1 rounded-full bg-status-refused-text text-white font-label text-label-sm flex items-center justify-center tabular-nums"
+                  style="font-size: 10px"
+                ></span>
+              </button>
+              <div
+                id="entete-panneau-notifications"
+                class="hidden absolute right-0 mt-2 w-80 bg-surface rounded-lg border border-border-subtle shadow-xl z-40 overflow-hidden"
+              >
+                <div
+                  class="px-4 py-3 border-b border-border-subtle flex items-center justify-between gap-2"
+                >
+                  <span class="font-label text-label-lg text-text-primary"
+                    >Notifications</span
+                  >
+                  <button
+                    type="button"
+                    id="entete-tout-lire"
+                    class="font-label text-label-sm text-primary-dark hover:underline"
+                  >
+                    Tout marquer comme lu
+                  </button>
+                </div>
+                <div
+                  id="entete-liste-notifications"
+                  class="divide-y divide-border-subtle max-h-96 overflow-y-auto"
+                ></div>
+              </div>
+            </div>
+
+            <!-- Menu de l'utilisateur -->
+            <div class="relative">
+              <button
+                type="button"
+                id="entete-menu-bouton"
+                class="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-surface-muted transition-colors duration-state-change"
+              >
+                <div
+                  id="entete-initiales"
+                  class="w-9 h-9 rounded-full bg-accent text-on-accent flex items-center justify-center font-label text-label-md"
+                ></div>
+                <div class="text-left hidden md:block">
+                  <div
+                    id="entete-nom"
+                    class="font-label text-label-md text-text-primary"
+                  ></div>
+                  <div
+                    id="entete-sous-titre"
+                    class="font-body text-body-sm text-text-secondary"
+                  ></div>
+                </div>
+                <span
+                  class="material-symbols-outlined text-text-secondary text-headline-sm"
+                  aria-hidden="true"
+                  >expand_more</span
+                >
+              </button>
+              <div
+                id="entete-menu"
+                class="hidden absolute right-0 mt-2 w-56 bg-surface rounded-lg border border-border-subtle shadow-xl z-40 py-1"
+              >
+                <a
+                  href="changer-mot-de-passe.html"
+                  class="flex items-center gap-2 px-4 py-2 font-body text-body-md text-text-primary hover:bg-surface-muted"
+                >
+                  <span
+                    class="material-symbols-outlined text-headline-sm text-text-secondary"
+                    aria-hidden="true"
+                    >lock</span
+                  >
+                  <span>Changer mon mot de passe</span>
+                </a>
+                <button
+                  type="button"
+                  id="entete-deconnexion"
+                  class="w-full flex items-center gap-2 px-4 py-2 font-body text-body-md text-status-refused-text hover:bg-status-refused-bg"
+                >
+                  <span
+                    class="material-symbols-outlined text-headline-sm"
+                    aria-hidden="true"
+                    >logout</span
+                  >
+                  <span>Déconnexion</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- ================= CONTENU ================= -->
+      <main
+        class="flex-1 max-w-7xl w-full mx-auto px-6 py-8 flex flex-col gap-8"
+      >
+        <!-- Erreur de chargement ou de téléchargement : vide et cachée, remplie par le JS avec le message du serveur -->
+        <div
+          id="message-page"
+          role="alert"
+          class="hidden px-4 py-3 rounded border font-body text-body-sm"
+        ></div>
+
+        <!-- Haut de page, toujours visible : salutation, progression, actions à faire -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+          <div
+            class="lg:col-span-2 bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col justify-between gap-6"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1
+                  id="salutation"
+                  class="font-headline text-headline-lg text-text-primary"
+                >
+                  Bonjour
+                </h1>
+                <p
+                  id="sous-salutation"
+                  class="font-body text-body-md text-text-secondary"
+                ></p>
+              </div>
+              <span
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-status-in-progress-bg text-status-in-progress-text font-label text-label-sm"
+              >
+                <span
+                  class="material-symbols-outlined text-label-lg"
+                  aria-hidden="true"
+                  >schedule</span
+                >
+                <span id="etape-actuelle"></span>
+              </span>
+            </div>
+            <!-- Les 5 étapes sont fabriquées par haut-de-page.js -->
+            <div
+              id="progression"
+              class="grid grid-cols-5 gap-2 items-start"
+            ></div>
+          </div>
+
+          <article
+            class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col justify-between gap-4"
+          >
+            <header class="flex items-center justify-between gap-2">
+              <h2 class="font-headline text-headline-sm text-text-primary">
+                Actions à faire
+              </h2>
+              <span
+                id="compteur-actions"
+                class="px-2 py-0.5 rounded-full bg-accent-tint text-accent-dark font-label text-label-sm tabular-nums"
+                >0</span
+              >
+            </header>
+            <div id="liste-actions" class="flex flex-col gap-3"></div>
+          </article>
+        </section>
+
+        <!-- Onglets : data-onglet ET id="onglet-…" (noms fixés par les consignes : les notifications s'en servent) -->
+        <section class="flex flex-col gap-6">
+          <div
+            role="tablist"
+            aria-label="Sections étudiant"
+            class="flex items-center gap-6 border-b border-border-subtle overflow-x-auto"
+          >
+            <button
+              type="button"
+              role="tab"
+              data-onglet="vue-ensemble"
+              class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
+            >
+              Vue d'ensemble
+            </button>
+            <button
+              type="button"
+              role="tab"
+              data-onglet="obtenir-stage"
+              class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
+            >
+              Obtenir un stage
+            </button>
+            <button
+              type="button"
+              role="tab"
+              data-onglet="convention"
+              class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
+            >
+              Convention
+            </button>
+            <button
+              type="button"
+              role="tab"
+              data-onglet="mon-stage"
+              class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
+            >
+              Mon stage
+            </button>
+            <button
+              type="button"
+              role="tab"
+              data-onglet="fin-de-stage"
+              class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
+            >
+              Fin de stage
+            </button>
+          </div>
+
+          <!-- ============ VUE D'ENSEMBLE ============ -->
+          <div
+            id="onglet-vue-ensemble"
+            role="tabpanel"
+            class="hidden flex flex-col gap-6"
+          >
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <article
+                class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-3"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="font-headline text-headline-sm text-text-primary">
+                    Mon stage
+                  </h3>
+                  <span id="vue-stage-statut"></span>
+                </div>
+                <p
+                  id="vue-stage-vide"
+                  class="font-body text-body-sm text-text-secondary"
+                >
+                  Vous n'avez pas encore déclaré de stage. Rendez-vous dans «
+                  Obtenir un stage ».
+                </p>
+                <div id="vue-stage-contenu" class="hidden flex flex-col gap-3">
+                  <p
+                    id="vue-stage-entreprise"
+                    class="font-body text-body-md text-text-primary font-medium"
+                  ></p>
+                  <p
+                    id="vue-stage-maitre"
+                    class="font-body text-body-sm text-text-secondary"
+                  ></p>
+                  <p
+                    id="vue-stage-periode"
+                    class="font-body text-body-sm text-text-secondary tabular-nums"
+                  ></p>
+                </div>
+              </article>
+
+              <article
+                class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-3"
+              >
+                <h3 class="font-headline text-headline-sm text-text-primary">
+                  Prochaines échéances
+                </h3>
+                <ul id="vue-echeances" class="flex flex-col gap-2.5"></ul>
+              </article>
+
+              <article
+                class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-3"
+              >
+                <h3 class="font-headline text-headline-sm text-text-primary">
+                  Dernières notifications
+                </h3>
+                <ul
+                  id="vue-notifications"
+                  class="flex flex-col gap-2.5 text-body-sm"
+                ></ul>
+              </article>
+            </div>
+
+            <article
+              id="vue-precedents"
+              class="hidden bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-3"
+            >
+              <h3 class="font-headline text-headline-sm text-text-primary">
+                Stages précédents
+              </h3>
+              <ul id="vue-precedents-liste" class="flex flex-col gap-2.5"></ul>
+            </article>
+          </div>
+
+          <!-- ============ OBTENIR UN STAGE ============ -->
+          <div
+            id="onglet-obtenir-stage"
+            role="tabpanel"
+            class="hidden flex flex-col gap-8"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 class="font-headline text-headline-md text-text-primary">
+                  Obtenir un stage
+                </h2>
+                <p class="font-body text-body-sm text-text-secondary">
+                  Déclarez un stage obtenu par vos propres moyens ou participez
+                  aux campagnes ouvertes par le département.
+                </p>
+              </div>
+              <button
+                type="button"
+                id="bouton-voir-entreprises"
+                class="inline-flex items-center gap-2 px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark transition-colors duration-state-change"
+              >
+                <span
+                  class="material-symbols-outlined text-headline-sm"
+                  aria-hidden="true"
+                  >business</span
+                >
+                <span>Voir les entreprises</span>
+              </button>
+            </div>
+
+            <!-- J'ai trouvé un stage : une seule des deux cartes est visible (choisie par obtenir-stage.js) -->
+            <div class="flex flex-col gap-4">
+              <h3 class="font-headline text-headline-sm text-text-primary">
+                J'ai trouvé un stage
+              </h3>
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <article
+                  id="carte-declarer"
+                  class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col justify-between gap-4"
+                >
+                  <p class="font-body text-body-md text-text-secondary">
+                    Vous avez trouvé un stage par vos propres moyens ?
+                    Déclarez-le ici une fois que l'entreprise vous a accepté et
+                    que vous avez décidé d'y aller.
+                  </p>
+                  <div>
+                    <button
+                      type="button"
+                      id="bouton-declarer"
+                      class="inline-flex items-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-soft transition-colors duration-state-change"
+                    >
+                      <span
+                        class="material-symbols-outlined text-headline-sm"
+                        aria-hidden="true"
+                        >add_task</span
+                      >
+                      <span>Déclarer mon stage</span>
+                    </button>
+                  </div>
+                </article>
+
+                <article
+                  id="carte-stage-declare"
+                  class="hidden bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col justify-between gap-4"
+                >
+                  <div class="flex items-start justify-between gap-3">
+                    <div>
+                      <h4
+                        id="stage-declare-titre"
+                        class="font-headline text-headline-sm text-text-primary"
+                      ></h4>
+                      <p
+                        id="stage-declare-date"
+                        class="font-body text-body-sm text-text-secondary tabular-nums"
+                      ></p>
+                    </div>
+                    <span id="stage-declare-statut"></span>
+                  </div>
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border-subtle"
+                  >
+                    <button
+                      type="button"
+                      id="stage-declare-preuve"
+                      class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-muted border border-border-subtle font-label text-label-sm text-text-primary hover:bg-border-subtle"
+                    >
+                      <span
+                        class="material-symbols-outlined text-label-lg text-primary-dark"
+                        aria-hidden="true"
+                        >attach_file</span
+                      >
+                      <span>Preuve d'acceptation</span>
+                    </button>
+                    <button
+                      type="button"
+                      id="bouton-creer-convention"
+                      class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-soft"
+                    >
+                      Créer ma convention
+                    </button>
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <!-- Campagnes ouvertes : PARCOURS 2 ET 3, gardées affichées SANS interaction (boutons grisés, aucun JS) -->
+            <div class="flex flex-col gap-4">
+              <h3 class="font-headline text-headline-sm text-text-primary">
+                Campagnes ouvertes
+              </h3>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <article
+                  class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col justify-between gap-4"
+                >
+                  <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <span
+                        class="px-2.5 py-0.5 rounded-full bg-primary-tint text-primary-dark font-label text-label-sm"
+                        >Offre d'entreprise</span
+                      >
+                      <span
+                        class="font-label text-label-sm text-accent-dark tabular-nums"
+                        >J-6 (18 mai)</span
+                      >
+                    </div>
+                    <h4
+                      class="font-headline text-headline-sm text-text-primary"
+                    >
+                      Stagiaire Cloud &amp; DevOps — Orange Digital Center
+                    </h4>
+                    <p class="font-body text-body-sm text-text-secondary">
+                      Filières : Génie Logiciel, Réseaux &amp; Télécoms · 3
+                      places
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled
+                    class="w-full px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Candidater
+                  </button>
+                </article>
+
+                <article
+                  class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col justify-between gap-4"
+                >
+                  <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <span
+                        class="px-2.5 py-0.5 rounded-full bg-accent-tint text-accent-dark font-label text-label-sm"
+                        >Envoi de CV</span
+                      >
+                      <span
+                        class="font-label text-label-sm text-text-secondary tabular-nums"
+                        >J-12 (24 mai)</span
+                      >
+                    </div>
+                    <h4
+                      class="font-headline text-headline-sm text-text-primary"
+                    >
+                      Vivier Fintech &amp; Data Dakar — Promo 2026
+                    </h4>
+                    <p class="font-body text-body-sm text-text-secondary">
+                      Filières : DIC2 toutes spécialités · 10 places
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled
+                    class="w-full px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Déposer mon CV
+                  </button>
+                </article>
+
+                <article
+                  class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col justify-between gap-4"
+                >
+                  <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <span
+                        class="px-2.5 py-0.5 rounded-full bg-primary-tint text-primary-dark font-label text-label-sm"
+                        >Offre d'entreprise</span
+                      >
+                      <span
+                        class="font-label text-label-sm text-text-secondary tabular-nums"
+                        >10 mai</span
+                      >
+                    </div>
+                    <h4
+                      class="font-headline text-headline-sm text-text-primary"
+                    >
+                      Analyste Données Junior — Baobab Tech
+                    </h4>
+                    <p class="font-body text-body-sm text-text-secondary">
+                      Filières : Génie Logiciel · 2 places
+                    </p>
+                  </div>
+                  <div>
+                    <span
+                      class="inline-flex items-center px-3 py-1 rounded-full bg-status-in-progress-bg text-status-in-progress-text font-label text-label-sm"
+                      >Candidature envoyée</span
+                    >
+                  </div>
+                </article>
+
+                <article
+                  class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col justify-between gap-4"
+                >
+                  <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <span
+                        class="px-2.5 py-0.5 rounded-full bg-primary-tint text-primary-dark font-label text-label-sm"
+                        >Offre d'entreprise</span
+                      >
+                      <span
+                        class="font-label text-label-sm text-text-secondary tabular-nums"
+                        >05 mai</span
+                      >
+                    </div>
+                    <h4
+                      class="font-headline text-headline-sm text-text-primary"
+                    >
+                      Développeur API Backend — Sonatel
+                    </h4>
+                    <p class="font-body text-body-sm text-text-secondary">
+                      Filières : Génie Logiciel · 3 places
+                    </p>
+                  </div>
+                  <div>
+                    <span
+                      class="inline-flex items-center px-3 py-1 rounded-full bg-status-validated-bg text-status-validated-text font-label text-label-sm"
+                      >Retenu</span
+                    >
+                  </div>
+                </article>
+
+                <article
+                  class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col justify-between gap-4"
+                >
+                  <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <span
+                        class="px-2.5 py-0.5 rounded-full bg-accent-tint text-accent-dark font-label text-label-sm"
+                        >Envoi de CV</span
+                      >
+                      <span
+                        class="font-label text-label-sm text-text-secondary tabular-nums"
+                        >28 avril</span
+                      >
+                    </div>
+                    <h4
+                      class="font-headline text-headline-sm text-text-primary"
+                    >
+                      Développeur Mobile Flutter — Wari
+                    </h4>
+                    <p class="font-body text-body-sm text-text-secondary">
+                      Filières : Génie Logiciel · 1 place
+                    </p>
+                  </div>
+                  <div>
+                    <span
+                      class="inline-flex items-center px-3 py-1 rounded-full bg-status-refused-bg text-status-refused-text font-label text-label-sm"
+                      >Non retenu</span
+                    >
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============ CONVENTION ============ -->
+          <div
+            id="onglet-convention"
+            role="tabpanel"
+            class="hidden flex flex-col gap-6"
+          >
+            <p
+              id="convention-message"
+              class="hidden bg-surface rounded-lg border border-border-subtle p-6 shadow-sm font-body text-body-md text-text-secondary"
+            >
+              Déclarez d'abord votre stage dans l'onglet « Obtenir un stage » :
+              la convention en découle.
+            </p>
+
+            <div
+              id="convention-entete"
+              class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-wrap items-center justify-between gap-4"
+            >
+              <div class="flex items-center gap-3">
+                <h2
+                  id="convention-titre"
+                  class="font-headline text-headline-md text-text-primary"
+                >
+                  Convention de stage
+                </h2>
+                <span id="convention-statut"></span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  id="convention-creer"
+                  class="hidden px-3.5 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-soft"
+                >
+                  Créer ma convention
+                </button>
+                <button
+                  type="button"
+                  id="convention-modifier"
+                  class="hidden px-3.5 py-2 rounded bg-surface border border-border-strong font-label text-label-md text-text-primary hover:bg-surface-muted"
+                >
+                  Modifier le brouillon
+                </button>
+                <button
+                  type="button"
+                  id="convention-pdf"
+                  class="hidden px-3.5 py-2 rounded bg-surface border border-border-strong font-label text-label-md text-text-primary hover:bg-surface-muted"
+                >
+                  Télécharger le PDF
+                </button>
+                <button
+                  type="button"
+                  id="convention-scan"
+                  class="hidden px-3.5 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-soft"
+                >
+                  Déposer la convention signée
+                </button>
+              </div>
+            </div>
+
+            <div
+              id="convention-detail"
+              class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6"
+            >
+              <div
+                class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-2"
+              >
+                <h3 class="font-headline text-headline-sm text-text-primary">
+                  Résumé du stage
+                </h3>
+                <p class="font-body text-body-sm text-text-secondary">
+                  Entreprise :
+                  <strong
+                    id="convention-resume-entreprise"
+                    class="text-text-primary"
+                  ></strong>
+                </p>
+                <p class="font-body text-body-sm text-text-secondary">
+                  Maître de stage :
+                  <strong
+                    id="convention-resume-maitre"
+                    class="text-text-primary"
+                  ></strong>
+                </p>
+                <p class="font-body text-body-sm text-text-secondary">
+                  Période :
+                  <strong
+                    id="convention-resume-periode"
+                    class="text-text-primary"
+                  ></strong>
+                </p>
+              </div>
+              <div
+                class="lg:col-span-2 bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4"
+              >
+                <h3 class="font-headline text-headline-sm text-text-primary">
+                  Historique de validation
+                </h3>
+                <ol
+                  id="convention-historique"
+                  class="flex flex-col gap-3 text-body-sm"
+                ></ol>
+                <div
+                  id="convention-motif"
+                  class="hidden p-3 rounded bg-status-refused-bg border border-status-refused text-status-refused-text font-body text-body-sm"
+                >
+                  <span id="convention-motif-texte"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============ MON STAGE ============ -->
+          <div
+            id="onglet-mon-stage"
+            role="tabpanel"
+            class="hidden flex flex-col gap-6"
+          >
+            <p
+              id="stage-vide"
+              class="hidden bg-surface rounded-lg border border-border-subtle p-6 shadow-sm font-body text-body-md text-text-secondary"
+            >
+              Vous n'avez pas encore de stage : les jalons apparaîtront quand il
+              aura démarré.
+            </p>
+
+            <div
+              id="stage-contenu"
+              class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6"
+            >
+              <div
+                class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4"
+              >
+                <h3 class="font-headline text-headline-sm text-text-primary">
+                  Jalons
+                </h3>
+                <div
+                  id="stage-jalons"
+                  class="flex flex-col gap-3 text-body-sm"
+                ></div>
+              </div>
+
+              <div
+                class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4"
+              >
+                <h3 class="font-headline text-headline-sm text-text-primary">
+                  Documents
+                </h3>
+                <div id="stage-documents" class="flex flex-col gap-4"></div>
+              </div>
+
+              <!-- Le cadre « Commentaires » reste, mais il n'affiche que les remarques de l'encadrant (pas de messagerie) -->
+              <div
+                class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4"
+              >
+                <h3 class="font-headline text-headline-sm text-text-primary">
+                  Commentaires
+                </h3>
+                <div id="stage-commentaires" class="flex flex-col gap-3"></div>
+              </div>
+
+              <div
+                class="lg:col-span-3 bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4"
+              >
+                <h3 class="font-headline text-headline-sm text-text-primary">
+                  Visites
+                </h3>
+                <div id="stage-visites" class="flex flex-col gap-3"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============ FIN DE STAGE ============ -->
+          <div
+            id="onglet-fin-de-stage"
+            role="tabpanel"
+            class="hidden flex flex-col gap-6"
+          >
+            <p
+              id="fin-vide"
+              class="hidden bg-surface rounded-lg border border-border-subtle p-6 shadow-sm font-body text-body-md text-text-secondary"
+            >
+              Vous n'avez pas encore de stage : la fin de stage apparaîtra ici.
+            </p>
+
+            <div
+              id="fin-contenu"
+              class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6"
+            >
+              <div
+                class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="font-headline text-headline-sm text-text-primary">
+                    Checklist de fin de stage
+                  </h3>
+                  <span id="fin-badge"></span>
+                </div>
+                <div
+                  id="fin-checklist"
+                  class="flex flex-col gap-3 text-body-sm"
+                ></div>
+              </div>
+
+              <div
+                class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-2"
+              >
+                <h3 class="font-headline text-headline-sm text-text-primary">
+                  Ma soutenance
+                </h3>
+                <div id="fin-soutenance" class="flex flex-col gap-2"></div>
+              </div>
+
+              <div
+                class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-3"
+              >
+                <h3 class="font-headline text-headline-sm text-text-primary">
+                  Mes notes
+                </h3>
+                <div id="fin-notes" class="flex flex-col gap-4"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ================= FENÊTRES =================
+       Cachées au départ, sans le faux tableau de bord de fond des maquettes.
+       Ouvertes et fermées seulement avec ouvrirFenetre / fermerFenetre (outils.js). -->
+
+    <!-- Déclarer mon stage (maquette declarer_stage) -->
+    <div
+      id="fenetre-declarer-stage"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-declarer"
+        class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-2xl overflow-hidden my-4"
+      >
+        <header
+          class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4"
+        >
+          <div>
+            <h2
+              id="titre-declarer"
+              class="font-headline text-headline-md text-text-primary"
+            >
+              Déclarer mon stage
+            </h2>
+            <p class="font-body text-body-sm text-text-secondary">
+              Déclarez ici le stage que vous avez obtenu et que vous souhaitez
+              effectuer.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-fermer-fenetre
+            aria-label="Fermer"
+            class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted"
+          >
+            <span
+              class="material-symbols-outlined text-headline-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+
+        <form id="formulaire-declarer" novalidate>
+          <div class="p-6 flex flex-col gap-5">
+            <div
+              role="alert"
+              class="hidden px-4 py-3 rounded border font-body text-body-sm"
+            ></div>
+
+            <div class="flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label
+                  for="declarer-entreprise"
+                  class="font-label text-label-md text-text-primary"
+                  >Entreprise</label
+                >
+                <button
+                  type="button"
+                  id="declarer-proposer"
+                  class="font-label text-label-sm text-primary-dark hover:underline"
+                >
+                  Mon entreprise n'est pas dans la liste
+                </button>
+              </div>
+              <div class="relative">
+                <span
+                  class="material-symbols-outlined text-text-secondary absolute left-3 top-2.5 text-headline-sm"
+                  aria-hidden="true"
+                  >search</span
+                >
+                <input
+                  id="declarer-recherche"
+                  type="text"
+                  placeholder="Rechercher une entreprise…"
+                  class="w-full pl-9 pr-3 py-2.5 rounded border border-border-strong font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+              <select
+                id="declarer-entreprise"
+                class="w-full px-3 py-2.5 rounded border border-border-strong bg-surface font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
+              >
+                <option value="">Choisir une entreprise</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="declarer-poste"
+                  class="font-label text-label-md text-text-primary"
+                  >Poste</label
+                >
+                <input
+                  id="declarer-poste"
+                  type="text"
+                  maxlength="150"
+                  placeholder="Développeur Full-Stack"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="declarer-date"
+                  class="font-label text-label-md text-text-primary"
+                  >Date d'acceptation</label
+                >
+                <input
+                  id="declarer-date"
+                  type="date"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md text-text-primary tabular-nums focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+            </div>
+
+            <!-- Maître de stage : un compte existant, ou ses coordonnées -->
+            <fieldset class="flex flex-col gap-3">
+              <legend class="font-label text-label-md text-text-primary mb-1.5">
+                Maître de stage
+              </legend>
+              <div class="flex flex-wrap items-center gap-5">
+                <label
+                  class="inline-flex items-center gap-2 font-body text-body-md text-text-primary"
+                >
+                  <input
+                    type="radio"
+                    name="choix-maitre"
+                    id="declarer-choix-compte"
+                    value="compte"
+                    disabled
+                    class="text-primary focus:ring-primary"
+                  />
+                  <span>Mon maître de stage a déjà un compte</span>
+                </label>
+                <label
+                  class="inline-flex items-center gap-2 font-body text-body-md text-text-primary"
+                >
+                  <input
+                    type="radio"
+                    name="choix-maitre"
+                    id="declarer-choix-sans-compte"
+                    value="sans-compte"
+                    checked
+                    class="text-primary focus:ring-primary"
+                  />
+                  <span>Il n'a pas de compte</span>
+                </label>
+              </div>
+              <p
+                id="declarer-aucun-maitre"
+                class="hidden font-body text-body-sm text-text-secondary"
+              >
+                Aucun maître de stage de cette entreprise n'a encore de compte :
+                indiquez ses coordonnées.
+              </p>
+
+              <div
+                id="declarer-bloc-compte"
+                class="hidden flex flex-col gap-1.5"
+              >
+                <label
+                  for="declarer-maitre"
+                  class="font-label text-label-md text-text-primary"
+                  >Maître de stage</label
+                >
+                <select
+                  id="declarer-maitre"
+                  class="w-full px-3 py-2.5 rounded border border-border-strong bg-surface font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
+                ></select>
+              </div>
+
+              <div
+                id="declarer-bloc-sans-compte"
+                class="grid grid-cols-1 sm:grid-cols-2 gap-4"
+              >
+                <div class="flex flex-col gap-1.5">
+                  <label
+                    for="declarer-ms-nom"
+                    class="font-label text-label-md text-text-primary"
+                    >Nom du maître de stage</label
+                  >
+                  <input
+                    id="declarer-ms-nom"
+                    type="text"
+                    placeholder="Prénom et nom"
+                    class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label
+                    for="declarer-ms-email"
+                    class="font-label text-label-md text-text-primary"
+                    >E-mail</label
+                  >
+                  <input
+                    id="declarer-ms-email"
+                    type="email"
+                    placeholder="prenom.nom@entreprise.com"
+                    class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                </div>
+                <div class="flex flex-col gap-1.5 sm:col-span-2">
+                  <label
+                    for="declarer-ms-telephone"
+                    class="font-label text-label-md text-text-primary"
+                    >Téléphone (facultatif)</label
+                  >
+                  <input
+                    id="declarer-ms-telephone"
+                    type="tel"
+                    class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                </div>
+              </div>
+            </fieldset>
+
+            <!-- Preuve d'acceptation : le vrai champ fichier (la maquette n'en avait pas) -->
+            <div class="flex flex-col gap-2">
+              <span class="font-label text-label-md text-text-primary"
+                >Preuve d'acceptation (obligatoire)</span
+              >
+              <label
+                for="declarer-fichier"
+                class="border-2 border-dashed border-border-strong rounded-lg p-6 bg-background flex flex-col items-center text-center gap-1.5 cursor-pointer hover:border-primary focus-within:border-primary"
+              >
+                <span
+                  class="material-symbols-outlined text-primary-dark text-headline-md"
+                  aria-hidden="true"
+                  >verified</span
+                >
+                <span class="font-label text-label-md text-text-primary"
+                  >Choisir votre preuve d'acceptation</span
+                >
+                <span
+                  id="declarer-nom-fichier"
+                  class="font-body text-body-sm text-text-secondary"
+                  >PDF ou image, 10 Mo max</span
+                >
+                <input
+                  id="declarer-fichier"
+                  type="file"
+                  name="fichier"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  class="sr-only"
+                />
+              </label>
+              <span class="font-body text-body-sm text-text-secondary"
+                >E-mail ou lettre d'acceptation.</span
+              >
+            </div>
+          </div>
+
+          <footer
+            class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3"
+          >
+            <button
+              type="button"
+              data-fermer-fenetre
+              class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              id="declarer-envoyer"
+              class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-soft disabled:opacity-50"
+            >
+              Déclarer mon stage
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- Proposer une entreprise (maquette proposer_entreprise). Placée APRÈS « Déclarer » : elle s'affiche par-dessus. -->
+    <div
+      id="fenetre-proposer-entreprise"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-proposer"
+        class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-xl overflow-hidden my-4"
+      >
+        <header
+          class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4"
+        >
+          <div>
+            <h2
+              id="titre-proposer"
+              class="font-headline text-headline-md text-text-primary"
+            >
+              Proposer une entreprise
+            </h2>
+            <p class="font-body text-body-sm text-text-secondary">
+              Soumettez une nouvelle structure d'accueil à l'administration.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-fermer-fenetre
+            aria-label="Fermer"
+            class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted"
+          >
+            <span
+              class="material-symbols-outlined text-headline-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+
+        <form id="formulaire-proposer" novalidate>
+          <div class="p-6 flex flex-col gap-4">
+            <div
+              role="alert"
+              class="hidden px-4 py-3 rounded border font-body text-body-sm"
+            ></div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="proposer-nom"
+                  class="font-label text-label-md text-text-primary"
+                  >Nom de l'entreprise</label
+                >
+                <input
+                  id="proposer-nom"
+                  type="text"
+                  maxlength="255"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="proposer-secteur"
+                  class="font-label text-label-md text-text-primary"
+                  >Secteur d'activité</label
+                >
+                <input
+                  id="proposer-secteur"
+                  type="text"
+                  maxlength="100"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="proposer-adresse"
+                  class="font-label text-label-md text-text-primary"
+                  >Adresse (facultatif)</label
+                >
+                <input
+                  id="proposer-adresse"
+                  type="text"
+                  maxlength="255"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="proposer-ville"
+                  class="font-label text-label-md text-text-primary"
+                  >Ville (facultatif)</label
+                >
+                <input
+                  id="proposer-ville"
+                  type="text"
+                  maxlength="255"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="proposer-email"
+                  class="font-label text-label-md text-text-primary"
+                  >E-mail de l'entreprise (facultatif)</label
+                >
+                <input
+                  id="proposer-email"
+                  type="email"
+                  placeholder="rh@entreprise.sn"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="proposer-telephone"
+                  class="font-label text-label-md text-text-primary"
+                  >Téléphone (facultatif)</label
+                >
+                <input
+                  id="proposer-telephone"
+                  type="tel"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+            </div>
+          </div>
+
+          <footer
+            class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3"
+          >
+            <button
+              type="button"
+              data-fermer-fenetre
+              class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              id="proposer-envoyer"
+              class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-soft disabled:opacity-50"
+            >
+              Proposer
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- Demande de convention en 4 étapes (maquette demande_convention) -->
+    <div
+      id="fenetre-convention"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-convention"
+        class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-3xl overflow-hidden my-4"
+      >
+        <header
+          class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4"
+        >
+          <div>
+            <h2
+              id="titre-convention"
+              class="font-headline text-headline-md text-text-primary"
+            >
+              Demande de convention
+            </h2>
+            <p class="font-body text-body-sm text-text-secondary">
+              Complétez les 4 étapes pour soumettre votre convention de stage.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-fermer-fenetre
+            aria-label="Fermer"
+            class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted"
+          >
+            <span
+              class="material-symbols-outlined text-headline-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+
+        <!-- Bandeau des 4 étapes : les couleurs des ronds sont changées par convention.js -->
+        <div class="px-6 py-4 bg-background border-b border-border-subtle">
+          <div class="grid grid-cols-4 gap-3">
+            <button
+              type="button"
+              id="bouton-etape-1"
+              class="flex items-center gap-2 text-left"
+            >
+              <span
+                id="rond-etape-1"
+                class="w-6 h-6 rounded-full bg-primary text-on-primary font-label text-label-sm flex items-center justify-center shrink-0 font-bold"
+                >1</span
+              >
+              <span
+                id="nom-etape-1"
+                class="font-label text-label-sm text-primary-dark font-semibold"
+                >Entreprise et maître de stage</span
+              >
+            </button>
+            <button
+              type="button"
+              id="bouton-etape-2"
+              class="flex items-center gap-2 text-left"
+            >
+              <span
+                id="rond-etape-2"
+                class="w-6 h-6 rounded-full bg-surface-muted text-text-secondary border border-border-strong font-label text-label-sm flex items-center justify-center shrink-0"
+                >2</span
+              >
+              <span
+                id="nom-etape-2"
+                class="font-label text-label-sm text-text-secondary"
+                >Dates</span
+              >
+            </button>
+            <button
+              type="button"
+              id="bouton-etape-3"
+              class="flex items-center gap-2 text-left"
+            >
+              <span
+                id="rond-etape-3"
+                class="w-6 h-6 rounded-full bg-surface-muted text-text-secondary border border-border-strong font-label text-label-sm flex items-center justify-center shrink-0"
+                >3</span
+              >
+              <span
+                id="nom-etape-3"
+                class="font-label text-label-sm text-text-secondary"
+                >Sujet et missions</span
+              >
+            </button>
+            <button
+              type="button"
+              id="bouton-etape-4"
+              class="flex items-center gap-2 text-left"
+            >
+              <span
+                id="rond-etape-4"
+                class="w-6 h-6 rounded-full bg-surface-muted text-text-secondary border border-border-strong font-label text-label-sm flex items-center justify-center shrink-0"
+                >4</span
+              >
+              <span
+                id="nom-etape-4"
+                class="font-label text-label-sm text-text-secondary"
+                >Récapitulatif</span
+              >
+            </button>
+          </div>
+        </div>
+
+        <form id="formulaire-convention" novalidate>
+          <div class="p-6 flex flex-col gap-5">
+            <div
+              role="alert"
+              class="hidden px-4 py-3 rounded border font-body text-body-sm"
+            ></div>
+
+            <!-- Étape 1 : EN LECTURE SEULE, tout vient de la déclaration du stage -->
+            <div id="etape-1" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="sm:col-span-2 flex flex-col gap-1.5">
+                <span class="font-label text-label-md text-text-primary"
+                  >Entreprise d'accueil</span
+                >
+                <p
+                  id="convention-entreprise"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-subtle bg-surface-muted font-body text-body-md text-text-primary"
+                ></p>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <span class="font-label text-label-md text-text-primary"
+                  >Nom du maître de stage</span
+                >
+                <p
+                  id="convention-maitre-nom"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-subtle bg-surface-muted font-body text-body-md text-text-primary"
+                ></p>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <span class="font-label text-label-md text-text-primary"
+                  >E-mail du maître de stage</span
+                >
+                <p
+                  id="convention-maitre-email"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-subtle bg-surface-muted font-body text-body-md text-text-primary break-all"
+                ></p>
+              </div>
+              <p
+                id="convention-maitre-sans-compte"
+                class="hidden sm:col-span-2 px-4 py-3 rounded border border-status-pending bg-status-pending-bg text-status-pending-text font-body text-body-sm"
+              >
+                Votre maître de stage n'a pas encore de compte. Vous pouvez
+                enregistrer le brouillon, mais la soumission sera refusée tant
+                que l'administration ne l'aura pas rattaché à votre stage.
+              </p>
+            </div>
+
+            <!-- Étape 2 : dates -->
+            <div
+              id="etape-2"
+              class="hidden grid grid-cols-1 sm:grid-cols-3 gap-4 items-end"
+            >
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="convention-debut"
+                  class="font-label text-label-md text-text-primary"
+                  >Date de début</label
+                >
+                <input
+                  id="convention-debut"
+                  type="date"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md tabular-nums focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="convention-fin"
+                  class="font-label text-label-md text-text-primary"
+                  >Date de fin</label
+                >
+                <input
+                  id="convention-fin"
+                  type="date"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md tabular-nums focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+              <div
+                class="px-4 py-2.5 rounded bg-primary-tint border border-primary-soft flex items-center justify-between gap-2"
+              >
+                <span class="font-label text-label-sm text-primary-dark"
+                  >Durée calculée</span
+                >
+                <span
+                  id="convention-duree"
+                  class="font-headline text-headline-sm text-primary-dark tabular-nums text-right"
+                  >—</span
+                >
+              </div>
+            </div>
+
+            <!-- Étape 3 : sujet, missions, gratification -->
+            <div id="etape-3" class="hidden flex flex-col gap-4">
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="convention-sujet"
+                  class="font-label text-label-md text-text-primary"
+                  >Sujet du stage</label
+                >
+                <input
+                  id="convention-sujet"
+                  type="text"
+                  maxlength="255"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="convention-missions"
+                  class="font-label text-label-md text-text-primary"
+                  >Missions confiées</label
+                >
+                <textarea
+                  id="convention-missions"
+                  rows="4"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md focus:border-primary focus:ring-1 focus:ring-primary"
+                ></textarea>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="convention-gratification"
+                  class="font-label text-label-md text-text-primary"
+                  >Gratification mensuelle (FCFA)</label
+                >
+                <input
+                  id="convention-gratification"
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="75000"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md tabular-nums focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+            </div>
+
+            <!-- Étape 4 : récapitulatif, rempli avec ce qui a été saisi -->
+            <div
+              id="etape-4"
+              class="hidden flex flex-col gap-3 bg-background p-4 rounded-lg border border-border-subtle"
+            >
+              <h3 class="font-headline text-headline-sm text-text-primary">
+                Récapitulatif de la convention
+              </h3>
+              <p class="font-body text-body-sm text-text-secondary">
+                Entreprise :
+                <strong
+                  id="recap-entreprise"
+                  class="text-text-primary"
+                ></strong>
+              </p>
+              <p class="font-body text-body-sm text-text-secondary">
+                Maître de stage :
+                <strong id="recap-maitre" class="text-text-primary"></strong>
+              </p>
+              <p class="font-body text-body-sm text-text-secondary">
+                Période :
+                <strong id="recap-periode" class="text-text-primary"></strong>
+              </p>
+              <p class="font-body text-body-sm text-text-secondary">
+                Sujet :
+                <strong id="recap-sujet" class="text-text-primary"></strong>
+              </p>
+              <p class="font-body text-body-sm text-text-secondary">
+                Missions :
+                <strong
+                  id="recap-missions"
+                  class="text-text-primary whitespace-pre-line"
+                ></strong>
+              </p>
+              <p class="font-body text-body-sm text-text-secondary">
+                Gratification :
+                <strong
+                  id="recap-gratification"
+                  class="text-text-primary"
+                ></strong>
+              </p>
+            </div>
+          </div>
+
+          <footer
+            class="px-6 py-4 bg-background border-t border-border-subtle flex flex-wrap items-center justify-between gap-3"
+          >
+            <button
+              type="button"
+              id="convention-brouillon"
+              class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted"
+            >
+              Enregistrer le brouillon
+            </button>
+            <div class="flex items-center gap-2.5">
+              <button
+                type="button"
+                id="convention-precedent"
+                class="hidden px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
+              >
+                Précédent
+              </button>
+              <button
+                type="button"
+                id="convention-suivant"
+                class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-soft"
+              >
+                Suivant
+              </button>
+              <button
+                type="button"
+                id="convention-soumettre"
+                class="hidden px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-50"
+              >
+                Soumettre la convention
+              </button>
+            </div>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- Déposer un document (maquette deposer_document) : réutilisée pour les jalons et pour la convention signée -->
+    <div
+      id="fenetre-deposer-document"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="depot-titre"
+        class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-xl overflow-hidden"
+      >
+        <header
+          class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4"
+        >
+          <div>
+            <h2
+              id="depot-titre"
+              class="font-headline text-headline-md text-text-primary"
+            >
+              Déposer un document
+            </h2>
+            <p class="font-body text-body-sm text-text-secondary">
+              PDF ou image (JPEG, PNG, WEBP), 10 Mo maximum.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-fermer-fenetre
+            aria-label="Fermer"
+            class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted"
+          >
+            <span
+              class="material-symbols-outlined text-headline-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+
+        <form id="formulaire-depot" novalidate>
+          <div class="p-6 flex flex-col gap-5">
+            <div
+              role="alert"
+              class="hidden px-4 py-3 rounded border font-body text-body-sm"
+            ></div>
+
+            <!-- Seul « parcourir » fonctionne : pas de glisser-déposer (décidé) -->
+            <label
+              for="depot-fichier"
+              class="border-2 border-dashed border-primary rounded-lg p-6 bg-primary-tint/40 flex flex-col items-center text-center gap-2 cursor-pointer hover:bg-primary-tint focus-within:ring-2 focus-within:ring-primary"
+            >
+              <span
+                class="material-symbols-outlined text-primary-dark text-headline-lg"
+                aria-hidden="true"
+                >cloud_upload</span
+              >
+              <span class="font-label text-label-lg text-text-primary"
+                >Choisir un fichier</span
+              >
+              <span class="font-body text-body-sm text-text-secondary"
+                ><span class="text-primary-dark font-medium underline"
+                  >Parcourir sur votre ordinateur</span
+                ></span
+              >
+              <span
+                id="depot-nom-fichier"
+                class="font-body text-body-sm text-text-secondary"
+                >Aucun fichier choisi</span
+              >
+              <input
+                id="depot-fichier"
+                type="file"
+                name="fichier"
+                accept=".pdf,.jpg,.jpeg,.png,.webp"
+                class="sr-only"
+              />
+            </label>
+          </div>
+
+          <footer
+            class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3"
+          >
+            <button
+              type="button"
+              data-fermer-fenetre
+              class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              id="depot-envoyer"
+              class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-soft disabled:opacity-50"
+            >
+              Déposer
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- Confirmation avant de retirer un fichier (pas de maquette : même style que les autres fenêtres) -->
+    <div
+      id="fenetre-retirer-fichier"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-retirer"
+        class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-md overflow-hidden"
+      >
+        <header
+          class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4"
+        >
+          <h2
+            id="titre-retirer"
+            class="font-headline text-headline-md text-text-primary"
+          >
+            Retirer ce fichier ?
+          </h2>
+          <button
+            type="button"
+            data-fermer-fenetre
+            aria-label="Fermer"
+            class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted"
+          >
+            <span
+              class="material-symbols-outlined text-headline-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+
+        <form id="formulaire-retirer" novalidate>
+          <div class="p-6 flex flex-col gap-4">
+            <div
+              role="alert"
+              class="hidden px-4 py-3 rounded border font-body text-body-sm"
+            ></div>
+            <p class="font-body text-body-md text-text-primary">
+              <strong id="retirer-nom"></strong>
+            </p>
+            <p class="font-body text-body-md text-text-secondary">
+              Le fichier sera supprimé. Le jalon reviendra à « à faire » et
+              devra être de nouveau validé. Les commentaires de l'encadrant
+              restent affichés.
+            </p>
+          </div>
+
+          <footer
+            class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3"
+          >
+            <button
+              type="button"
+              data-fermer-fenetre
+              class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              id="retirer-confirmer"
+              class="px-4 py-2 rounded bg-status-refused-text text-white font-label text-label-lg hover:opacity-90 disabled:opacity-50"
+            >
+              Retirer
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- Tiroir « Entreprises » (maquette companies-drawer) : collé à droite -->
+    <div
+      id="fenetre-entreprises"
+      class="hidden fixed inset-0 z-50 flex justify-end bg-text-primary/50"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-entreprises"
+        class="bg-surface w-full max-w-md min-h-screen shadow-2xl border-l border-border-subtle flex flex-col"
+      >
+        <header
+          class="px-6 py-4 border-b border-border-subtle flex items-center justify-between"
+        >
+          <h2
+            id="titre-entreprises"
+            class="font-headline text-headline-md text-text-primary"
+          >
+            Entreprises
+          </h2>
+          <button
+            type="button"
+            data-fermer-fenetre
+            aria-label="Fermer"
+            class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted"
+          >
+            <span
+              class="material-symbols-outlined text-headline-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+        <div class="p-6 flex flex-col gap-4 flex-1 overflow-y-auto">
+          <div
+            role="alert"
+            class="hidden px-4 py-3 rounded border font-body text-body-sm"
+          ></div>
+          <form id="formulaire-entreprises" novalidate>
+            <input
+              id="entreprises-recherche"
+              type="search"
+              placeholder="Rechercher une entreprise…"
+              class="w-full px-3.5 py-2 rounded border border-border-strong font-body text-body-md"
+            />
+          </form>
+          <div id="entreprises-liste" class="flex flex-col gap-3"></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="js/etudiant/page.js"></script>
+  </body>
+</html>
