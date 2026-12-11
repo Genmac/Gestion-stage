@@ -49,6 +49,8 @@ app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/utilisateurs', require('./routes/utilisateurs'));
 app.use('/api/criteres', require('./routes/criteres'));
 app.use('/api/evaluations', require('./routes/evaluations'));
+app.use('/api/salles', require('./routes/salles'));
+app.use('/api/soutenances', require('./routes/soutenances'));
 
 // ===================== PAGES DU NAVIGATEUR =====================
 

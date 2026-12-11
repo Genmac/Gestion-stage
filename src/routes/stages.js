@@ -8,7 +8,7 @@ const express = require('express');
 const { authentifier, exigerRole } = require('../middleware/authentifier');
 const { upload, validerContenuFichier, gererErreurUpload } = require('../middleware/upload');
 const stagesController = require('../controllers/stages');
-
+const clotureController = require('../controllers/cloture');
 const router = express.Router();
 
 // Déclaration : multipart (champs + la preuve d'acceptation dans « fichier »).
@@ -40,5 +40,6 @@ router.put(
   exigerRole('etudiant', 'admin'),
   stagesController.annuler,
 );
-
+router.put('/:id/cloturer', authentifier, exigerRole('admin'), clotureController.cloturer);
+router.put('/:id/decloturer', authentifier, exigerRole('admin'), clotureController.decloturer);
 module.exports = router;
