@@ -1,9 +1,12 @@
 // public/js/maitre-stage/attestation.js
 // L'attestation de fin de stage : la liste (onglet « evaluation ») et la fenêtre de dépôt.
 // Le maître de stage dépose, et c'est tout : il ne suit pas la décision de l'administration (décidé).
-// Routes : GET /stages/:id/jalons (déjà lus dans les dossiers), POST /jalons/:id/depot (multipart, champ « fichier »).
+// Il peut aussi retirer le fichier qu'il a déposé, s'il s'est trompé, puis en déposer un autre.
+// Routes : GET /stages/:id/jalons (déjà lus dans les dossiers), POST /jalons/:id/depot (multipart, champ « fichier »),
+// DELETE /documents/:id (retirer son fichier pour en déposer un autre, tant que le stage est en cours).
 
-import { envoyerFichier } from '../commun/api.js';
+import { appelerApi, envoyerFichier } from '../commun/api.js';
+import { lireUtilisateur } from '../commun/session.js';
 import { creerElement, viderElement, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerBadge } from './badges.js';
 import { garderStagesEnCours, nomEtudiantDuStage, trouverAttestation, attestationADeposer } from './donnees.js';
@@ -56,6 +59,17 @@ function creerLigneAttestation(dossier, jalon, apresSucces) {
   }
   gauche.appendChild(textes);
   ligne.appendChild(gauche);
+
+  // Il peut retirer SON fichier (pas celui que l'étudiant aurait déposé), puis en déposer un autre (décision 15).
+  // Le serveur vérifie la même chose : ce bouton évite seulement d'en proposer un qui serait refusé.
+  if (dernier !== null && dernier.depose_par === lireUtilisateur().id) {
+    const boutonRetirer = creerElement('button', 'px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted', 'Retirer');
+    boutonRetirer.type = 'button';
+    boutonRetirer.addEventListener('click', function () {
+      ouvrirRetraitAttestation(dernier, apresSucces);
+    });
+    ligne.appendChild(boutonRetirer);
+  }
   return ligne;
 }
 
@@ -115,4 +129,39 @@ formulaire.addEventListener('submit', async function (evenement) {
   boutonDeposer.disabled = false;
   fermerFenetre('fenetre-deposer-attestation');
   await apresDepot();
+});
+// ===================== LA FENÊTRE DE RETRAIT =====================
+
+const formulaireRetrait = document.getElementById('formulaire-retirer-attestation');
+const alerteRetrait = document.getElementById('alerte-retrait');
+const boutonRetirer = document.getElementById('bouton-retirer-attestation');
+
+// Le fichier à retirer, et ce qu'il faut recharger après le retrait
+let documentARetirer = null;
+let apresRetrait = null;
+
+function ouvrirRetraitAttestation(fichier, apresSucces) {
+  documentARetirer = fichier;
+  apresRetrait = apresSucces;
+  document.getElementById('nom-fichier-a-retirer').textContent = fichier.nom_original;
+  ouvrirFenetre('fenetre-retirer-attestation');
+}
+
+formulaireRetrait.addEventListener('submit', async function (evenement) {
+  evenement.preventDefault();
+  cacherMessage(alerteRetrait);
+
+  boutonRetirer.disabled = true;
+  try {
+    await appelerApi('DELETE', '/documents/' + documentARetirer.id);
+  } catch (err) {
+    // Exemples : le stage vient d'être clôturé, ou l'administration a déjà traité le jalon entre-temps (409)
+    afficherErreur(alerteRetrait, err.message);
+    boutonRetirer.disabled = false;
+    return;
+  }
+  boutonRetirer.disabled = false;
+  fermerFenetre('fenetre-retirer-attestation');
+  // Le jalon est revenu « à faire » : la liste rechargée propose de nouveau « Déposer »
+  await apresRetrait();
 });

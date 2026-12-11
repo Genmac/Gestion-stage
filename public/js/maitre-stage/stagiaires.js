@@ -1,13 +1,13 @@
 // public/js/maitre-stage/stagiaires.js
 // L'onglet « stagiaires » : les actions en attente, une carte par stagiaire, et le tiroir « Dossier stagiaire »
-// (convention en lecture seule, documents déposés, visites prévues).
+// (convention en lecture seule, jalons, tous les documents, visites : le dossier complet, comme pour l'encadrant).
 // Les actions en attente sont DÉDUITES des données ; chaque bouton ouvre la fenêtre concernée.
 // Routes : GET /stages (+ détail, jalons, convention : voir donnees.js), GET /conventions/a-traiter,
 // GET /evaluations/a-traiter, GET /stages/:id/visites, GET /documents/:id.
 
 import { appelerApi, telechargerFichier } from '../commun/api.js';
 import { creerElement, viderElement, formaterDate, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre } from '../commun/outils.js';
-import { creerBadgeStagiaire, libelleMode } from './badges.js';
+import { creerBadgeStagiaire, creerBadgeJalon, creerBadgeVisite, libelleMode } from './badges.js';
 import { chargerDossiers, garderStagesEnCours, dateDuJourADakar, nomEtudiantDuStage, decrireFiliere, trouverAttestation, attestationADeposer, trouverDossierParStage } from './donnees.js';
 import { ouvrirConvention } from './conventions.js';
 import { ouvrirEvaluation } from './evaluation.js';
@@ -197,9 +197,42 @@ function creerLigneDossier(titre, sousTitre) {
   const ligne = creerElement('div', 'p-3 rounded border border-border-subtle flex items-center justify-between gap-3');
   const textes = creerElement('div', 'flex flex-col gap-0.5');
   textes.appendChild(creerElement('span', 'text-text-primary', titre));
-  textes.appendChild(creerElement('span', 'text-text-secondary', sousTitre));
+  // whitespace-pre-line : un retour à la ligne (\n) dans le texte s'affiche comme un vrai retour à la ligne
+  textes.appendChild(creerElement('span', 'text-text-secondary whitespace-pre-line', sousTitre));
   ligne.appendChild(textes);
   return ligne;
+}
+
+// Les jalons du stage (déjà chargés avec le dossier), avec leur statut : le maître de stage suit l'avancement
+// sans rien décider (c'est l'encadrant qui valide, l'administration pour l'attestation).
+function afficherJalons(jalons) {
+  const conteneur = document.getElementById('dossier-jalons');
+  viderElement(conteneur);
+  if (jalons.length === 0) {
+    afficherMessageVide(conteneur, 'Aucun jalon.');
+    return;
+  }
+  for (const jalon of jalons) {
+    let sousTitre = 'À rendre avant le ' + formaterDate(jalon.date_limite);
+    if (jalon.commentaire) {
+      sousTitre = sousTitre + '\nRemarque de l\'encadrant : ' + jalon.commentaire;
+    }
+    const ligne = creerLigneDossier(jalon.libelle, sousTitre);
+    ligne.appendChild(creerBadgeJalon(jalon));
+    conteneur.appendChild(ligne);
+  }
+}
+
+// Ce qu'est un document, pour ceux qui ne sont pas rattachés à un jalon (leur nom de fichier ne le dit pas toujours)
+function decrireDocument(fichier) {
+  let description = 'Déposé le ' + formaterDateHeure(fichier.created_at);
+  if (fichier.type === 'preuve_acceptation') {
+    description = 'Preuve d\'acceptation · ' + description;
+  }
+  if (fichier.type === 'convention_signee') {
+    description = 'Convention signée · ' + description;
+  }
+  return description;
 }
 
 function afficherMessageVide(conteneur, texte) {
@@ -216,19 +249,16 @@ async function telechargerDocument(fichier) {
   }
 }
 
-// Les documents déposés sur les jalons (rapports, attestation…), sans la preuve d'acceptation ni la convention signée
+// Tous les documents du dossier, comme pour l'encadrant : preuve d'acceptation, convention signée, rapports, attestation
 function afficherDocuments(detail) {
   const conteneur = document.getElementById('dossier-documents');
   viderElement(conteneur);
-  const documents = detail.documents.filter(function (fichier) {
-    return fichier.jalon_id !== null;
-  });
-  if (documents.length === 0) {
+  if (detail.documents.length === 0) {
     afficherMessageVide(conteneur, 'Aucun document déposé.');
     return;
   }
-  for (const fichier of documents) {
-    const ligne = creerLigneDossier(fichier.nom_original, 'Déposé le ' + formaterDateHeure(fichier.created_at));
+  for (const fichier of detail.documents) {
+    const ligne = creerLigneDossier(fichier.nom_original, decrireDocument(fichier));
     const bouton = creerElement('button', 'text-primary-dark font-label hover:underline', 'Télécharger');
     bouton.type = 'button';
     bouton.addEventListener('click', function () {
@@ -239,18 +269,22 @@ function afficherDocuments(detail) {
   }
 }
 
+// Toutes les visites (prévues, réalisées avec leur compte rendu, annulées), comme pour l'encadrant
 function afficherVisites(visites) {
   const conteneur = document.getElementById('dossier-visites');
   viderElement(conteneur);
-  const prevues = visites.filter(function (visite) {
-    return visite.statut === 'planifiee';
-  });
-  if (prevues.length === 0) {
-    afficherMessageVide(conteneur, 'Aucune visite prévue.');
+  if (visites.length === 0) {
+    afficherMessageVide(conteneur, 'Aucune visite.');
     return;
   }
-  for (const visite of prevues) {
-    conteneur.appendChild(creerLigneDossier(formaterDate(visite.date_visite), libelleMode(visite.mode)));
+  for (const visite of visites) {
+    let sousTitre = libelleMode(visite.mode);
+    if (visite.statut === 'realisee' && visite.compte_rendu) {
+      sousTitre = sousTitre + '\nCompte rendu : ' + visite.compte_rendu;
+    }
+    const ligne = creerLigneDossier(formaterDate(visite.date_visite), sousTitre);
+    ligne.appendChild(creerBadgeVisite(visite.statut));
+    conteneur.appendChild(ligne);
   }
 }
 
@@ -266,6 +300,7 @@ async function ouvrirDossier(dossier) {
   }
   document.getElementById('titre-dossier').textContent = nomEtudiantDuStage(dossier.stage) + ' — Dossier stagiaire';
   document.getElementById('dossier-convention').textContent = decrireConvention(dossier.convention);
+  afficherJalons(dossier.jalons);
   afficherDocuments(dossier.detail);
   afficherVisites(visites);
   ouvrirFenetre('fenetre-dossier-stagiaire');

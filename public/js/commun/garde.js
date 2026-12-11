@@ -31,7 +31,20 @@ export function verifierRolePage(roleAttendu) {
     redirigerEtArreter('login.html');
   }
 
+  rechargerSiPageReaffichee();
   return utilisateur;
+}
+
+// Après une déconnexion, le bouton « Précédent » peut réafficher la page telle qu'elle était,
+// depuis la mémoire du navigateur, SANS relancer le JavaScript : la vérification ci-dessus ne repasserait pas.
+// On recharge donc la page : le script repart du début, et la garde renvoie à la connexion s'il n'y a plus de session.
+function rechargerSiPageReaffichee() {
+  window.addEventListener('pageshow', function (evenement) {
+    // persisted vaut true seulement quand la page vient de cette mémoire (pas lors d'un chargement normal)
+    if (evenement.persisted) {
+      window.location.reload();
+    }
+  });
 }
 
 // La page de chaque rôle : sert à la connexion et au changement de mot de passe pour savoir où aller

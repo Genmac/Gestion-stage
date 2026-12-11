@@ -38,3 +38,30 @@ export function libelleMode(mode) {
   }
   return 'À distance';
 }
+// Le statut d'un jalon dans le dossier (mêmes pastilles que la page encadrant)
+export function creerBadgeJalon(jalon) {
+  if (jalon.en_retard === true && jalon.statut === 'a_faire') {
+    return creerBadge('En retard', 'refuse');
+  }
+  if (jalon.statut === 'valide') {
+    return creerBadge('Validé', 'valide');
+  }
+  if (jalon.statut === 'depose') {
+    return creerBadge('Déposé', 'enCours');
+  }
+  if (jalon.statut === 'a_revoir') {
+    return creerBadge('À revoir', 'attente');
+  }
+  return creerBadge('À faire', 'brouillon');
+}
+
+// Le statut d'une visite dans le dossier (mêmes pastilles que la page encadrant)
+export function creerBadgeVisite(statut) {
+  if (statut === 'realisee') {
+    return creerBadge('Réalisée', 'valide');
+  }
+  if (statut === 'annulee') {
+    return creerBadge('Annulée', 'brouillon');
+  }
+  return creerBadge('Planifiée', 'enCours');
+}

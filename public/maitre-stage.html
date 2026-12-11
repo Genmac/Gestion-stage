@@ -169,11 +169,15 @@
           <p id="dossier-convention" class="text-text-secondary whitespace-pre-line"></p>
         </div>
         <div class="flex flex-col gap-2">
-          <h3 class="font-label text-label-md text-text-primary">Rapports et documents déposés</h3>
+          <h3 class="font-label text-label-md text-text-primary">Jalons</h3>
+          <div id="dossier-jalons" class="flex flex-col gap-2"></div>
+        </div>
+        <div class="flex flex-col gap-2">
+          <h3 class="font-label text-label-md text-text-primary">Documents du dossier</h3>
           <div id="dossier-documents" class="flex flex-col gap-2"></div>
         </div>
         <div class="flex flex-col gap-2">
-          <h3 class="font-label text-label-md text-text-primary">Visites prévues</h3>
+          <h3 class="font-label text-label-md text-text-primary">Visites</h3>
           <div id="dossier-visites" class="flex flex-col gap-2"></div>
         </div>
       </div>
@@ -297,6 +301,29 @@
         <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
           <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
           <button type="submit" id="bouton-deposer-attestation" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Déposer</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- Retirer l'attestation (même fenêtre que « Retirer ce fichier ? » de etudiant.html) -->
+  <div id="fenetre-retirer-attestation" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-retirer-attestation" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-md overflow-hidden">
+      <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
+        <h2 id="titre-retirer-attestation" class="font-headline text-headline-md text-text-primary">Retirer l'attestation ?</h2>
+        <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <form id="formulaire-retirer-attestation">
+        <div class="p-6 flex flex-col gap-4">
+          <div id="alerte-retrait" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+          <p class="font-body text-body-md text-text-primary"><strong id="nom-fichier-a-retirer"></strong></p>
+          <p class="font-body text-body-md text-text-secondary">Le fichier sera supprimé. Vous pourrez ensuite déposer la bonne attestation, que l'administration validera de nouveau.</p>
+        </div>
+        <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
+          <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
+          <button type="submit" id="bouton-retirer-attestation" class="px-4 py-2 rounded bg-status-refused-text text-white font-label text-label-lg hover:opacity-90 disabled:opacity-60">Retirer</button>
         </footer>
       </form>
     </div>
