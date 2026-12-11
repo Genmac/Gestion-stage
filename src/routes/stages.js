@@ -9,6 +9,7 @@ const { authentifier, exigerRole } = require('../middleware/authentifier');
 const { upload, validerContenuFichier, gererErreurUpload } = require('../middleware/upload');
 const stagesController = require('../controllers/stages');
 const clotureController = require('../controllers/cloture');
+const jalonsController = require('../controllers/jalons');
 const router = express.Router();
 
 // Déclaration : multipart (champs + la preuve d'acceptation dans « fichier »).
@@ -42,4 +43,9 @@ router.put(
 );
 router.put('/:id/cloturer', authentifier, exigerRole('admin'), clotureController.cloturer);
 router.put('/:id/decloturer', authentifier, exigerRole('admin'), clotureController.decloturer);
+
+// Suivi : les jalons d'un stage (B)
+router.get('/:id/jalons', authentifier, jalonsController.lister);
+router.post('/:id/jalons', authentifier, exigerRole('encadrant'), jalonsController.ajouter);
+
 module.exports = router;

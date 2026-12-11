@@ -1,0 +1,539 @@
+// Les jalons d'un stage : lister, ajouter, changer la date limite, déposer un fichier, valider ou demander de revoir,
+// et la liste « à traiter ».
+// Chaque fonction : lit la requête, vérifie, appelle le service, notifie APRÈS le COMMIT, répond.
+// Cycle d'un jalon : a_faire → (dépôt) → depose → (valider) → valide
+//                                                  ↘ (à revoir, commentaire obligatoire) → a_revoir → (dépôt) → depose
+
+const jalonsService = require('../services/jalons');
+const stagesService = require('../services/stages');
+const { trouverStageAccessible } = require('../services/acces');
+const {
+  notifier,
+  notifierAdminsDuDepartement,
+} = require('../services/notifications');
+const { supprimerFichierDepose } = require('../middleware/upload');
+const { dateDuJour, verifierDate, formaterDate } = require('../services/dates');
+
+const LONGUEUR_MAX_LIBELLE = 150;
+
+// ---------- Petits outils ----------
+
+function repondreErreur(res, statut, code, message) {
+  return res
+    .status(statut)
+    .json({ success: false, error: { code: code, message: message } });
+}
+
+// 404 aussi quand le jalon existe mais que l'utilisateur ne peut pas voir son stage :
+// on ne révèle pas l'existence d'un dossier à quelqu'un qui n'a pas à le connaître
+function repondreJalonIntrouvable(res) {
+  return repondreErreur(res, 404, 'INTROUVABLE', 'Ce jalon est introuvable.');
+}
+
+function repondreStageIntrouvable(res) {
+  return repondreErreur(res, 404, 'INTROUVABLE', 'Ce stage est introuvable.');
+}
+
+function repondreStagePasEnCours(res) {
+  return repondreErreur(res, 409, 'CONFLIT', "Le stage n'est pas en cours.");
+}
+
+function repondreJalonModifieEntreTemps(res) {
+  return repondreErreur(
+    res,
+    409,
+    'CONFLIT',
+    "Ce jalon vient d'être modifié par quelqu'un d'autre. Rechargez la page puis réessayez.",
+  );
+}
+
+// L'identifiant de l'URL (/…/:id), ou null s'il n'est pas un entier positif
+function lireIdentifiantDeLUrl(req) {
+  const identifiant = Number(req.params.id);
+  if (!Number.isInteger(identifiant) || identifiant <= 0) {
+    return null;
+  }
+  return identifiant;
+}
+
+function nomComplet(utilisateur) {
+  return `${utilisateur.prenom} ${utilisateur.nom}`;
+}
+
+// Lit le jalon, puis vérifie que l'utilisateur a le droit de voir son stage.
+// Renvoie { jalon, stage }, ou null : le jalon n'existe pas OU l'utilisateur n'a pas le droit de le voir (404 dans les deux cas).
+async function chargerJalonEtStage(utilisateur, jalonId) {
+  const jalon = await jalonsService.lireJalon(jalonId);
+  if (jalon === null) {
+    return null;
+  }
+  const stage = await trouverStageAccessible(utilisateur, jalon.stage_id);
+  if (stage === null) {
+    return null;
+  }
+  return { jalon: jalon, stage: stage };
+}
+
+// Une date limite : une vraie date AAAA-MM-JJ, aujourd'hui ou plus tard. Message d'erreur, ou null.
+function verifierDateLimite(valeur) {
+  const erreur = verifierDate(valeur, 'La date limite');
+  if (erreur) {
+    return erreur;
+  }
+  // Deux dates écrites AAAA-MM-JJ se comparent comme des textes
+  if (valeur.trim() < dateDuJour()) {
+    return 'La date limite ne peut pas être dans le passé.';
+  }
+  return null;
+}
+
+// Les champs d'un nouveau jalon. Message d'erreur, ou null.
+function verifierNouveauJalon(corps) {
+  if (typeof corps.libelle !== 'string' || corps.libelle.trim() === '') {
+    return 'Le libellé est obligatoire.';
+  }
+  if (corps.libelle.trim().length > LONGUEUR_MAX_LIBELLE) {
+    return `Le libellé est trop long (${LONGUEUR_MAX_LIBELLE} caractères au maximum).`;
+  }
+  return verifierDateLimite(corps.date_limite);
+}
+
+// ---------- La lecture ----------
+
+// GET /api/stages/:id/jalons
+// Les jalons du stage, avec « en_retard » et leurs documents. La lecture reste possible quel que soit le statut du stage.
+async function lister(req, res, next) {
+  try {
+    const stageId = lireIdentifiantDeLUrl(req);
+    if (stageId === null) {
+      return repondreErreur(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        'Identifiant de stage invalide.',
+      );
+    }
+    const stage = await trouverStageAccessible(req.utilisateur, stageId);
+    if (stage === null) {
+      return repondreStageIntrouvable(res);
+    }
+    const jalons = await jalonsService.listerJalonsDuStage(stageId);
+    return res.json({ success: true, data: jalons });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/jalons/a-traiter   (encadrant, admin)
+// Les jalons déposés qui attendent SA décision. L'encadrant : rapports et jalons « autre » de ses stages.
+// L'admin : les attestations (de son département, ou de toute l'école pour l'admin « ALL »).
+async function listerATraiter(req, res, next) {
+  try {
+    const utilisateur = req.utilisateur;
+    let jalons;
+    if (utilisateur.role === 'encadrant') {
+      jalons = await jalonsService.listerATraiterEncadrant(utilisateur.id);
+    } else if (utilisateur.departement === 'ALL') {
+      jalons = await jalonsService.listerATraiterAdminTous();
+    } else {
+      jalons = await jalonsService.listerATraiterAdminDepartement(
+        utilisateur.departement_id,
+      );
+    }
+    return res.json({ success: true, data: jalons });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ---------- L'encadrant organise le suivi ----------
+
+// POST /api/stages/:id/jalons   (encadrant du stage)
+// corps : { libelle, date_limite }. Le type est toujours « autre » (les trois autres naissent automatiquement).
+async function ajouter(req, res, next) {
+  try {
+    const stageId = lireIdentifiantDeLUrl(req);
+    if (stageId === null) {
+      return repondreErreur(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        'Identifiant de stage invalide.',
+      );
+    }
+    const messageErreur = verifierNouveauJalon(req.body);
+    if (messageErreur) {
+      return repondreErreur(res, 400, 'VALIDATION_ERROR', messageErreur);
+    }
+
+    const stage = await trouverStageAccessible(req.utilisateur, stageId);
+    if (stage === null) {
+      return repondreStageIntrouvable(res);
+    }
+    if (stage.statut !== 'en_cours') {
+      return repondreStagePasEnCours(res);
+    }
+
+    const libelle = req.body.libelle.trim();
+    const dateLimite = req.body.date_limite.trim();
+    const jalonId = await jalonsService.ajouterJalon(
+      stageId,
+      libelle,
+      dateLimite,
+      req.utilisateur.id,
+    );
+
+    await notifier(
+      stage.etudiant_id,
+      `${nomComplet(req.utilisateur)} a ajouté un jalon à votre stage : « ${libelle} », à rendre avant le ${formaterDate(dateLimite)}.`,
+      'etudiant.html#mon-stage',
+    );
+
+    const jalon = await jalonsService.lireJalonComplet(jalonId);
+    return res.status(201).json({ success: true, data: jalon });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PUT /api/jalons/:id/date-limite   (encadrant du stage)
+// corps : { date_limite }. Pas de ligne d'historique : le statut ne change pas.
+async function changerDateLimite(req, res, next) {
+  try {
+    const jalonId = lireIdentifiantDeLUrl(req);
+    if (jalonId === null) {
+      return repondreErreur(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        'Identifiant de jalon invalide.',
+      );
+    }
+    const messageErreur = verifierDateLimite(req.body.date_limite);
+    if (messageErreur) {
+      return repondreErreur(res, 400, 'VALIDATION_ERROR', messageErreur);
+    }
+
+    const chargement = await chargerJalonEtStage(req.utilisateur, jalonId);
+    if (chargement === null) {
+      return repondreJalonIntrouvable(res);
+    }
+    const { jalon, stage } = chargement;
+    if (stage.statut !== 'en_cours') {
+      return repondreStagePasEnCours(res);
+    }
+    if (jalon.statut === 'valide') {
+      return repondreErreur(
+        res,
+        409,
+        'CONFLIT',
+        'Ce jalon est déjà validé : sa date limite ne peut plus changer.',
+      );
+    }
+
+    const dateLimite = req.body.date_limite.trim();
+    const change = await jalonsService.changerDateLimite(jalonId, dateLimite);
+    if (!change) {
+      return repondreJalonModifieEntreTemps(res);
+    }
+
+    await notifier(
+      stage.etudiant_id,
+      `${nomComplet(req.utilisateur)} a changé la date limite de « ${jalon.libelle} » : ${formaterDate(dateLimite)}.`,
+      'etudiant.html#mon-stage',
+    );
+
+    const jalonMisAJour = await jalonsService.lireJalonComplet(jalonId);
+    return res.json({ success: true, data: jalonMisAJour });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ---------- Le dépôt ----------
+
+// Les informations du fichier déposé, telles qu'elles seront enregistrées dans « documents ».
+// Le nom et le type sont coupés à la taille de leur colonne (255 et 100 caractères).
+function lireFichierDepose(req) {
+  return {
+    nomOriginal: req.file.originalname.slice(0, 255),
+    chemin: req.file.path,
+    typeMime: req.file.mimetype.slice(0, 100),
+    taille: req.file.size,
+  };
+}
+
+// Le fichier est déjà écrit sur le disque quand on arrive au contrôleur (multer passe avant) :
+// à chaque refus, on le supprime avant de répondre, sinon il resterait dans uploads/ sans aucun document.
+async function refuserDepot(req, res, statut, code, message) {
+  await supprimerFichierDepose(req);
+  return repondreErreur(res, statut, code, message);
+}
+
+// Les notifications d'un dépôt (après le COMMIT).
+// Attestation : les admins du département du stage. Rapport ou jalon « autre » : l'encadrant du stage.
+async function notifierDepot(stage, jalon, etudiant) {
+  const nomEtudiant = nomComplet(etudiant);
+  if (jalon.type === 'attestation') {
+    await notifierAdminsDuDepartement(
+      stage.etudiant_departement_id,
+      `L'attestation de fin de stage de ${nomEtudiant} a été déposée : elle est à valider.`,
+      'admin.html#stages',
+    );
+    return;
+  }
+  if (stage.encadrant_id !== null) {
+    await notifier(
+      stage.encadrant_id,
+      `${nomEtudiant} a déposé « ${jalon.libelle} » : il est à relire.`,
+      'encadrant.html#suivi',
+    );
+  }
+}
+
+// POST /api/jalons/:id/depot   (étudiant du stage ; pour l'attestation : l'étudiant OU le maître de stage)
+// Le fichier est dans le champ « fichier » (multipart).
+async function deposer(req, res, next) {
+  try {
+    const jalonId = lireIdentifiantDeLUrl(req);
+    if (jalonId === null) {
+      return refuserDepot(
+        req,
+        res,
+        400,
+        'VALIDATION_ERROR',
+        'Identifiant de jalon invalide.',
+      );
+    }
+    if (!req.file) {
+      return repondreErreur(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        'Le fichier est obligatoire : envoyez-le dans le champ « fichier ».',
+      );
+    }
+
+    const chargement = await chargerJalonEtStage(req.utilisateur, jalonId);
+    if (chargement === null) {
+      return refuserDepot(
+        req,
+        res,
+        404,
+        'INTROUVABLE',
+        'Ce jalon est introuvable.',
+      );
+    }
+    const { jalon, stage } = chargement;
+
+    // Le maître de stage ne dépose que l'attestation
+    if (
+      req.utilisateur.role === 'maitre_stage' &&
+      jalon.type !== 'attestation'
+    ) {
+      return refuserDepot(
+        req,
+        res,
+        403,
+        'ACCES_REFUSE',
+        "Le maître de stage ne dépose que l'attestation de fin de stage.",
+      );
+    }
+    if (stage.statut !== 'en_cours') {
+      return refuserDepot(
+        req,
+        res,
+        409,
+        'CONFLIT',
+        "Le stage n'est pas en cours.",
+      );
+    }
+    if (jalon.statut !== 'a_faire' && jalon.statut !== 'a_revoir') {
+      return refuserDepot(
+        req,
+        res,
+        409,
+        'CONFLIT',
+        'Ce document a déjà été déposé.',
+      );
+    }
+
+    // On lit le nom de l'étudiant AVANT la transaction : une erreur de lecture ne doit pas arriver après le COMMIT
+    const etudiant = await stagesService.trouverIdentiteUtilisateur(
+      stage.etudiant_id,
+    );
+    const depose = await jalonsService.deposerDocument(
+      jalon,
+      lireFichierDepose(req),
+      req.utilisateur.id,
+    );
+    if (!depose) {
+      return refuserDepot(
+        req,
+        res,
+        409,
+        'CONFLIT',
+        'Ce document a déjà été déposé.',
+      );
+    }
+
+    // Le fichier appartient maintenant à la base : si une erreur survenait plus loin,
+    // gererErreurUpload ne doit surtout plus le supprimer.
+    req.file = null;
+
+    await notifierDepot(stage, jalon, etudiant);
+
+    const jalonMisAJour = await jalonsService.lireJalonComplet(jalonId);
+    return res.json({ success: true, data: jalonMisAJour });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ---------- La décision ----------
+
+// Qui décide : l'admin pour l'attestation, l'encadrant du stage pour tout le reste
+// (la règle d'accès garantit déjà que c'est SON stage).
+function peutDecider(utilisateur, jalon) {
+  if (jalon.type === 'attestation') {
+    return utilisateur.role === 'admin';
+  }
+  return utilisateur.role === 'encadrant';
+}
+
+// Le texte du commentaire sans espaces autour, ou null s'il est absent ou vide
+function nettoyerCommentaire(valeur) {
+  if (typeof valeur !== 'string' || valeur.trim() === '') {
+    return null;
+  }
+  return valeur.trim();
+}
+
+// Les notifications d'une décision (après le COMMIT) : l'étudiant est prévenu
+async function notifierDecision(
+  stage,
+  jalon,
+  auteur,
+  nouveauStatut,
+  commentaire,
+) {
+  let message = `${nomComplet(auteur)} a validé « ${jalon.libelle} ».`;
+  if (nouveauStatut === 'a_revoir') {
+    message = `${nomComplet(auteur)} a demandé de revoir « ${jalon.libelle} » : ${commentaire}`;
+  }
+  await notifier(stage.etudiant_id, message, 'etudiant.html#mon-stage');
+}
+
+// Le travail commun de « valider » et « à revoir » : seul le nouveau statut et l'obligation du commentaire changent.
+async function decider(req, res, next, nouveauStatut) {
+  try {
+    const jalonId = lireIdentifiantDeLUrl(req);
+    if (jalonId === null) {
+      return repondreErreur(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        'Identifiant de jalon invalide.',
+      );
+    }
+    const corps = req.body;
+    if (
+      corps.commentaire !== undefined &&
+      corps.commentaire !== null &&
+      typeof corps.commentaire !== 'string'
+    ) {
+      return repondreErreur(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        'Le commentaire doit être un texte.',
+      );
+    }
+    const commentaire = nettoyerCommentaire(corps.commentaire);
+    if (nouveauStatut === 'a_revoir' && commentaire === null) {
+      return repondreErreur(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        'Le commentaire est obligatoire pour demander une révision.',
+      );
+    }
+
+    const chargement = await chargerJalonEtStage(req.utilisateur, jalonId);
+    if (chargement === null) {
+      return repondreJalonIntrouvable(res);
+    }
+    const { jalon, stage } = chargement;
+
+    if (!peutDecider(req.utilisateur, jalon)) {
+      if (jalon.type === 'attestation') {
+        return repondreErreur(
+          res,
+          403,
+          'ACCES_REFUSE',
+          "Seule l'administration valide l'attestation de fin de stage.",
+        );
+      }
+      return repondreErreur(
+        res,
+        403,
+        'ACCES_REFUSE',
+        "Seul l'encadrant du stage décide de ce jalon.",
+      );
+    }
+    if (stage.statut !== 'en_cours') {
+      return repondreStagePasEnCours(res);
+    }
+    if (jalon.statut !== 'depose') {
+      return repondreErreur(
+        res,
+        409,
+        'CONFLIT',
+        "Ce jalon n'attend pas de décision : aucun document n'a été déposé.",
+      );
+    }
+
+    const decide = await jalonsService.deciderJalon(
+      jalon,
+      nouveauStatut,
+      commentaire,
+      req.utilisateur.id,
+    );
+    if (!decide) {
+      return repondreJalonModifieEntreTemps(res);
+    }
+
+    await notifierDecision(
+      stage,
+      jalon,
+      req.utilisateur,
+      nouveauStatut,
+      commentaire,
+    );
+
+    const jalonMisAJour = await jalonsService.lireJalonComplet(jalonId);
+    return res.json({ success: true, data: jalonMisAJour });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PUT /api/jalons/:id/valider   (encadrant ; admin pour l'attestation)   corps : { commentaire? }
+async function valider(req, res, next) {
+  return decider(req, res, next, 'valide');
+}
+
+// PUT /api/jalons/:id/a-revoir   (encadrant ; admin pour l'attestation)   corps : { commentaire } obligatoire
+async function aRevoir(req, res, next) {
+  return decider(req, res, next, 'a_revoir');
+}
+
+module.exports = {
+  lister,
+  listerATraiter,
+  ajouter,
+  changerDateLimite,
+  deposer,
+  valider,
+  aRevoir,
+};
