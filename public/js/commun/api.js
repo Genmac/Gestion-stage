@@ -43,9 +43,11 @@ async function lireReponse(reponse) {
     throw creerErreur('ERREUR_SERVEUR', 'Le serveur a rencontré un problème. Réessayez plus tard.');
   }
 
-  // 401 avec un jeton : il a expiré ou le compte a été désactivé. Sans jeton (page de connexion,
-  // mauvais mot de passe), on laisse l'erreur remonter pour que la page affiche le message.
-  if (reponse.status === 401 && lireJeton() !== null) {
+  // 401 : le jeton a expiré, le compte a été désactivé, ou on s'est déconnecté dans un autre onglet.
+  // On retourne à la connexion, SAUF sur la page de connexion elle-même : là, 401 veut dire
+  // « mauvais mot de passe », et on laisse l'erreur remonter pour que la page affiche le message.
+  const surPageDeConnexion = window.location.pathname.endsWith('/login.html');
+  if (reponse.status === 401 && !surPageDeConnexion) {
     deconnecter();
   }
 

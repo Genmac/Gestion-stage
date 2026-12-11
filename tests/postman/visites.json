@@ -1,0 +1,3048 @@
+{
+  "info": {
+    "name": "Gestion des stages - Visites de suivi (B)",
+    "description": "Tests de B, branche b/visites : les visites de suivi de l'encadrant (/api/stages/:id/visites, /api/visites).\n\nATTENTION : cette collection MODIFIE la base, et tous les tests vérifient les données exactes du seed.\n=> npm run db:reset AVANT CHAQUE PASSAGE.\nSi la base n'est pas neuve, les requêtes « GARDE-FOU » à la fin du dossier 0 échouent avec « BASE PAS NEUVE : faites npm run db:reset » : inutile alors de lire les autres échecs.\n\nPour lancer :\n1. npm run db:reset\n2. npm run dev (si la collection auth a été lancée jusqu'au dossier de limite d'essais : REDÉMARRER le serveur)\n3. Run collection sur TOUTE la collection, dans l'ordre.\n\nLes dates (aujourd'hui, hier, dans 10 jours) sont calculées au début de la collection : le seed et les tests suivent la date du jour.\nLes notifications sont vérifiées par l'API de A (GET /api/notifications).\n\nRésultat attendu : tout vert, 0 échec.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "url",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "jeton_admin_info",
+      "value": ""
+    },
+    {
+      "key": "jeton_admin_gestion",
+      "value": ""
+    },
+    {
+      "key": "jeton_cheikh",
+      "value": ""
+    },
+    {
+      "key": "jeton_mamadou",
+      "value": ""
+    },
+    {
+      "key": "jeton_kane",
+      "value": ""
+    },
+    {
+      "key": "jeton_lamine",
+      "value": ""
+    },
+    {
+      "key": "date_aujourdhui",
+      "value": ""
+    },
+    {
+      "key": "date_hier",
+      "value": ""
+    },
+    {
+      "key": "date_futur",
+      "value": ""
+    },
+    {
+      "key": "id_visite_jour",
+      "value": ""
+    },
+    {
+      "key": "id_visite_2",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Préparation, connexions et garde-fou",
+      "item": [
+        {
+          "name": "Le serveur répond, et on calcule les dates du jour",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Les dates dépendent du jour du passage : on les calcule ici.",
+                  "const formater = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');",
+                  "const dansJours = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return formater(d); };",
+                  "pm.collectionVariables.set('date_aujourdhui', dansJours(0));",
+                  "pm.collectionVariables.set('date_hier', dansJours(-1));",
+                  "pm.collectionVariables.set('date_futur', dansJours(10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/sante",
+              "host": ["{{url}}"],
+              "path": ["sante"]
+            }
+          }
+        },
+        {
+          "name": "Rokhaya Mbengue, admin Informatique (id 11)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_admin_info', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle admin', () => pm.expect(reponse.data.utilisateur.role).to.equal('admin'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin.informatique@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Coumba Tall, admin Gestion (id 20)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_admin_gestion', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle admin', () => pm.expect(reponse.data.utilisateur.role).to.equal('admin'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin.gestion@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cheikh Faye, étudiant, stage 9 en cours (id 3)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_cheikh', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle etudiant', () => pm.expect(reponse.data.utilisateur.role).to.equal('etudiant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"cheikh.faye@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mamadou Diagne, encadrant des stages 9, 10, 11 (id 2)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_mamadou', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle encadrant', () => pm.expect(reponse.data.utilisateur.role).to.equal('encadrant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"mamadou.diagne@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Aïssatou Kane, encadrante (id 13)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_kane', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle encadrant', () => pm.expect(reponse.data.utilisateur.role).to.equal('encadrant'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"aissatou.kane@ecole.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Lamine Thiam, maître de stage du stage 9 (id 8)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) {",
+                  "  pm.collectionVariables.set('jeton_lamine', reponse.data.jeton);",
+                  "}",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un jeton est renvoyé', () => pm.expect(reponse.data.jeton).to.be.a('string'));",
+                  "pm.test('Rôle maitre_stage', () => pm.expect(reponse.data.utilisateur.role).to.equal('maitre_stage'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/auth/connexion",
+              "host": ["{{url}}"],
+              "path": ["auth", "connexion"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lamine.thiam@teranga-digital.test\",\n  \"mot_de_passe\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GARDE-FOU : les visites du stage 9 sont celles du seed (sinon : npm run db:reset)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"BASE PAS NEUVE : faites npm run db:reset puis relancez toute la collection\", () => {",
+                  "  pm.expect(reponse.data.map((v) => v.id)).to.eql([2, 1]);",
+                  "  pm.expect(reponse.data.map((v) => v.statut)).to.eql([\"planifiee\", \"realisee\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Les visites de suivi (GET et POST /stages/:id/visites, PUT /visites/:id/realiser et annuler)",
+      "item": [
+        {
+          "name": "Lister : sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Code NON_AUTHENTIFIE', () => pm.expect(pm.response.json().error.code).to.equal('NON_AUTHENTIFIE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            }
+          }
+        },
+        {
+          "name": "Lister : identifiant « abc » : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/stages/abc/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "abc", "visites"]
+            }
+          }
+        },
+        {
+          "name": "Lister : stage inexistant (999) : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/stages/999/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "999", "visites"]
+            }
+          }
+        },
+        {
+          "name": "Lister : Cheikh veut les visites du stage 10 : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/stages/10/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "10", "visites"]
+            }
+          }
+        },
+        {
+          "name": "Lister : admin Gestion, stage d'Informatique : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_gestion}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            }
+          }
+        },
+        {
+          "name": "Cheikh voit les 2 visites de son stage, la plus récente (planifiée) d'abord",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const visites = reponse.data;",
+                  "pm.test(\"Les visites [2, 1], les plus récentes d'abord\", () => pm.expect(visites.map((v) => v.id)).to.eql([2, 1]));",
+                  "pm.test(\"Statuts ['planifiee', 'realisee']\", () => pm.expect(visites.map((v) => v.statut)).to.eql([\"planifiee\", \"realisee\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            }
+          }
+        },
+        {
+          "name": "Le détail d'une visite : encadrant, mode, compte rendu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const realisee = reponse.data.find((v) => v.id === 1);",
+                  "pm.test(\"Visite 1 réalisée par Mamadou, sur place, avec son compte rendu\", () => {",
+                  "  pm.expect(realisee.encadrant_id).to.equal(2);",
+                  "  pm.expect(realisee.encadrant_nom).to.equal(\"Diagne\");",
+                  "  pm.expect(realisee.encadrant_prenom).to.equal(\"Mamadou\");",
+                  "  pm.expect(realisee.mode).to.equal(\"sur_place\");",
+                  "  pm.expect(realisee.compte_rendu).to.include(\"bien intégré\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            }
+          }
+        },
+        {
+          "name": "Lamine (maître de stage) voit les visites de son stagiaire",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const visites = reponse.data;",
+                  "pm.test(\"Les visites [2, 1], les plus récentes d'abord\", () => pm.expect(visites.map((v) => v.id)).to.eql([2, 1]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_lamine}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            }
+          }
+        },
+        {
+          "name": "Admin Informatique voit les visites",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const visites = reponse.data;",
+                  "pm.test(\"Les visites [2, 1], les plus récentes d'abord\", () => pm.expect(visites.map((v) => v.id)).to.eql([2, 1]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            }
+          }
+        },
+        {
+          "name": "Mamadou voit les visites",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const visites = reponse.data;",
+                  "pm.test(\"Les visites [2, 1], les plus récentes d'abord\", () => pm.expect(visites.map((v) => v.id)).to.eql([2, 1]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            }
+          }
+        },
+        {
+          "name": "Planifier : sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Code NON_AUTHENTIFIE', () => pm.expect(pm.response.json().error.code).to.equal('NON_AUTHENTIFIE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"{{date_futur}}\",\n  \"mode\": \"sur_place\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Planifier : l'étudiant ne peut pas : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"{{date_futur}}\",\n  \"mode\": \"sur_place\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Planifier : le maître de stage ne peut pas : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_lamine}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"{{date_futur}}\",\n  \"mode\": \"sur_place\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Planifier : l'admin ne peut pas : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"{{date_futur}}\",\n  \"mode\": \"sur_place\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Planifier : identifiant « abc » : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/abc/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "abc", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"{{date_futur}}\",\n  \"mode\": \"sur_place\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Planifier : mode manquant : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : Le mode doit être\", () => pm.expect(pm.response.json().error.message).to.include(\"Le mode doit être\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"{{date_futur}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Planifier : mode « video » : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : Le mode doit être\", () => pm.expect(pm.response.json().error.message).to.include(\"Le mode doit être\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"{{date_futur}}\",\n  \"mode\": \"video\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Planifier : date manquante : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : AAAA-MM-JJ\", () => pm.expect(pm.response.json().error.message).to.include(\"AAAA-MM-JJ\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"sur_place\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Planifier : mauvais format de date : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : AAAA-MM-JJ\", () => pm.expect(pm.response.json().error.message).to.include(\"AAAA-MM-JJ\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"17/12/2026\",\n  \"mode\": \"sur_place\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Planifier : date qui n'existe pas : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : n'existe pas\", () => pm.expect(pm.response.json().error.message).to.include(\"n'existe pas\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"2027-02-31\",\n  \"mode\": \"sur_place\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Planifier : date dans le passé : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : passé\", () => pm.expect(pm.response.json().error.message).to.include(\"passé\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"{{date_hier}}\",\n  \"mode\": \"sur_place\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Planifier : stage inexistant (999) : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/999/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "999", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"{{date_futur}}\",\n  \"mode\": \"sur_place\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Planifier : Aïssatou sur le stage 9 : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_kane}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"{{date_futur}}\",\n  \"mode\": \"sur_place\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Planifier : stage 11 clôturé : 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));",
+                  "pm.test(\"Message : n'est pas en cours\", () => pm.expect(pm.response.json().error.message).to.include(\"n'est pas en cours\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/11/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "11", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"{{date_futur}}\",\n  \"mode\": \"sur_place\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Planifier : stage 2 seulement déclaré : 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));",
+                  "pm.test(\"Message : n'est pas en cours\", () => pm.expect(pm.response.json().error.message).to.include(\"n'est pas en cours\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/2/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "2", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"{{date_futur}}\",\n  \"mode\": \"sur_place\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mamadou planifie une visite AUJOURD'HUI, sur place : 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) { pm.collectionVariables.set('id_visite_jour', reponse.data.id); }",
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "pm.test(\"Planifiée, par Mamadou, sans compte rendu\", () => {",
+                  "  pm.expect(reponse.data.statut).to.equal(\"planifiee\");",
+                  "  pm.expect(reponse.data.encadrant_id).to.equal(2);",
+                  "  pm.expect(reponse.data.date_visite).to.equal(pm.collectionVariables.get(\"date_aujourdhui\"));",
+                  "  pm.expect(reponse.data.mode).to.equal(\"sur_place\");",
+                  "  pm.expect(reponse.data.compte_rendu).to.equal(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"{{date_aujourdhui}}\",\n  \"mode\": \"sur_place\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cheikh est prévenu de la visite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const fr = (t) => t.slice(8, 10) + \"/\" + t.slice(5, 7) + \"/\" + t.slice(0, 4);",
+                  "const premiere = reponse.data.notifications[0];",
+                  "pm.test(\"Message avec la date et le mode\", () => {",
+                  "  pm.expect(premiere.message).to.include(\"Mamadou Diagne a planifié une visite de suivi le \" + fr(pm.collectionVariables.get(\"date_aujourdhui\")) + \" (sur place).\");",
+                  "  pm.expect(premiere.lien).to.equal(\"etudiant.html#mon-stage\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/notifications",
+              "host": ["{{url}}"],
+              "path": ["notifications"]
+            }
+          }
+        },
+        {
+          "name": "Lamine (maître de stage) est prévenu aussi, vers sa propre page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const premiere = reponse.data.notifications[0];",
+                  "pm.test(\"Il y a au moins une notification non lue\", () => pm.expect(reponse.data.non_lues).to.above(0));",
+                  "pm.test(\"La plus récente : Mamadou Diagne a planifié une visite de suivi\", () => pm.expect(premiere.message).to.include(\"Mamadou Diagne a planifié une visite de suivi\"));",
+                  "pm.test(\"Lien : maitre-stage.html#stagiaires\", () => pm.expect(premiere.lien).to.equal(\"maitre-stage.html#stagiaires\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_lamine}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/notifications",
+              "host": ["{{url}}"],
+              "path": ["notifications"]
+            }
+          }
+        },
+        {
+          "name": "Réaliser : sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Code NON_AUTHENTIFIE', () => pm.expect(pm.response.json().error.code).to.equal('NON_AUTHENTIFIE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/2/realiser",
+              "host": ["{{url}}"],
+              "path": ["visites", "2", "realiser"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"compte_rendu\": \"Ok\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Réaliser : l'étudiant ne peut pas : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/{{id_visite_jour}}/realiser",
+              "host": ["{{url}}"],
+              "path": ["visites", "{{id_visite_jour}}", "realiser"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"compte_rendu\": \"Ok\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Réaliser : l'admin ne peut pas : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_admin_info}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/{{id_visite_jour}}/realiser",
+              "host": ["{{url}}"],
+              "path": ["visites", "{{id_visite_jour}}", "realiser"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"compte_rendu\": \"Ok\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Réaliser : identifiant « abc » : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : Identifiant de visite invalide.\", () => pm.expect(pm.response.json().error.message).to.include(\"Identifiant de visite invalide.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/abc/realiser",
+              "host": ["{{url}}"],
+              "path": ["visites", "abc", "realiser"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"compte_rendu\": \"Ok\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Réaliser : compte rendu manquant : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : compte rendu est obligatoire\", () => pm.expect(pm.response.json().error.message).to.include(\"compte rendu est obligatoire\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/{{id_visite_jour}}/realiser",
+              "host": ["{{url}}"],
+              "path": ["visites", "{{id_visite_jour}}", "realiser"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Réaliser : compte rendu d'espaces : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/{{id_visite_jour}}/realiser",
+              "host": ["{{url}}"],
+              "path": ["visites", "{{id_visite_jour}}", "realiser"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"compte_rendu\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Réaliser : compte rendu qui n'est pas un texte : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/{{id_visite_jour}}/realiser",
+              "host": ["{{url}}"],
+              "path": ["visites", "{{id_visite_jour}}", "realiser"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"compte_rendu\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Réaliser : visite inexistante (999) : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));",
+                  "pm.test(\"Message : Cette visite est introuvable.\", () => pm.expect(pm.response.json().error.message).to.include(\"Cette visite est introuvable.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/999/realiser",
+              "host": ["{{url}}"],
+              "path": ["visites", "999", "realiser"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"compte_rendu\": \"Ok\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Réaliser : Aïssatou, pas son stage : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_kane}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/2/realiser",
+              "host": ["{{url}}"],
+              "path": ["visites", "2", "realiser"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"compte_rendu\": \"Ok\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Réaliser la visite 2, prévue dans 10 jours : 409, elle n'a pas encore eu lieu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));",
+                  "pm.test(\"Message : pas encore eu lieu\", () => pm.expect(pm.response.json().error.message).to.include(\"pas encore eu lieu\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/2/realiser",
+              "host": ["{{url}}"],
+              "path": ["visites", "2", "realiser"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"compte_rendu\": \"Ok\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Réaliser la visite 1, déjà réalisée : 409, elle est figée",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));",
+                  "pm.test(\"Message : n'est plus planifiée\", () => pm.expect(pm.response.json().error.message).to.include(\"n'est plus planifiée\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/1/realiser",
+              "host": ["{{url}}"],
+              "path": ["visites", "1", "realiser"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"compte_rendu\": \"Ok\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Réaliser la visite 4 du stage 11 clôturé : 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));",
+                  "pm.test(\"Message : n'est pas en cours\", () => pm.expect(pm.response.json().error.message).to.include(\"n'est pas en cours\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/4/realiser",
+              "host": ["{{url}}"],
+              "path": ["visites", "4", "realiser"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"compte_rendu\": \"Ok\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mamadou réalise la visite du jour, avec son compte rendu : 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Réalisée, compte rendu sans espaces autour\", () => {",
+                  "  pm.expect(reponse.data.statut).to.equal(\"realisee\");",
+                  "  pm.expect(reponse.data.compte_rendu).to.equal(\"Entretien sur place : tout va bien.\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/{{id_visite_jour}}/realiser",
+              "host": ["{{url}}"],
+              "path": ["visites", "{{id_visite_jour}}", "realiser"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"compte_rendu\": \"  Entretien sur place : tout va bien.  \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Réaliser une deuxième fois : 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/{{id_visite_jour}}/realiser",
+              "host": ["{{url}}"],
+              "path": ["visites", "{{id_visite_jour}}", "realiser"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"compte_rendu\": \"Autre\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Annuler une visite réalisée : 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));",
+                  "pm.test(\"Message : n'est plus planifiée\", () => pm.expect(pm.response.json().error.message).to.include(\"n'est plus planifiée\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/{{id_visite_jour}}/annuler",
+              "host": ["{{url}}"],
+              "path": ["visites", "{{id_visite_jour}}", "annuler"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Annuler : sans jeton",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Code NON_AUTHENTIFIE', () => pm.expect(pm.response.json().error.code).to.equal('NON_AUTHENTIFIE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/2/annuler",
+              "host": ["{{url}}"],
+              "path": ["visites", "2", "annuler"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Annuler : l'étudiant ne peut pas : 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/2/annuler",
+              "host": ["{{url}}"],
+              "path": ["visites", "2", "annuler"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Annuler : identifiant « abc » : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/abc/annuler",
+              "host": ["{{url}}"],
+              "path": ["visites", "abc", "annuler"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Annuler : motif qui n'est pas un texte : 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
+                  "pm.test(\"Message : doit être un texte\", () => pm.expect(pm.response.json().error.message).to.include(\"doit être un texte\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/2/annuler",
+              "host": ["{{url}}"],
+              "path": ["visites", "2", "annuler"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motif\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Annuler : visite inexistante (999) : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/999/annuler",
+              "host": ["{{url}}"],
+              "path": ["visites", "999", "annuler"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Annuler : Aïssatou, pas son stage : 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_kane}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/2/annuler",
+              "host": ["{{url}}"],
+              "path": ["visites", "2", "annuler"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Annuler la visite 1 déjà réalisée : 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/1/annuler",
+              "host": ["{{url}}"],
+              "path": ["visites", "1", "annuler"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Annuler la visite 4 du stage 11 clôturé : 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));",
+                  "pm.test(\"Message : n'est pas en cours\", () => pm.expect(pm.response.json().error.message).to.include(\"n'est pas en cours\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/4/annuler",
+              "host": ["{{url}}"],
+              "path": ["visites", "4", "annuler"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mamadou annule la visite 2 avec un motif : 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Annulée\", () => pm.expect(reponse.data.statut).to.equal(\"annulee\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/2/annuler",
+              "host": ["{{url}}"],
+              "path": ["visites", "2", "annuler"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motif\": \"  Report à une date ultérieure.  \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cheikh est prévenu de l'annulation, avec le motif",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const premiere = reponse.data.notifications[0];",
+                  "pm.test(\"Message avec la date de la visite et le motif\", () => {",
+                  "  pm.expect(premiere.message).to.match(/^Mamadou Diagne a annulé la visite de suivi du \\d{2}\\/\\d{2}\\/\\d{4}\\. Motif : Report à une date ultérieure\\.$/);",
+                  "  pm.expect(premiere.lien).to.equal(\"etudiant.html#mon-stage\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/notifications",
+              "host": ["{{url}}"],
+              "path": ["notifications"]
+            }
+          }
+        },
+        {
+          "name": "Annuler une deuxième fois : 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/2/annuler",
+              "host": ["{{url}}"],
+              "path": ["visites", "2", "annuler"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mamadou planifie une autre visite, à distance, dans 10 jours : 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "if (reponse.success) { pm.collectionVariables.set('id_visite_2', reponse.data.id); }",
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "pm.test(\"Planifiée, à distance\", () => { pm.expect(reponse.data.statut).to.equal(\"planifiee\"); pm.expect(reponse.data.mode).to.equal(\"a_distance\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/stages/9/visites",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "visites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_visite\": \"{{date_futur}}\",\n  \"mode\": \"a_distance\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Il l'annule SANS motif (le corps est vide) : 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Annulée\", () => pm.expect(reponse.data.statut).to.equal(\"annulee\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/visites/{{id_visite_2}}/annuler",
+              "host": ["{{url}}"],
+              "path": ["visites", "{{id_visite_2}}", "annuler"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "La notification n'a pas de « Motif » quand il n'y en a pas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const premiere = reponse.data.notifications[0];",
+                  "pm.test(\"Sans motif\", () => {",
+                  "  pm.expect(premiere.message).to.match(/^Mamadou Diagne a annulé la visite de suivi du \\d{2}\\/\\d{2}\\/\\d{4}\\.$/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_cheikh}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/notifications",
+              "host": ["{{url}}"],
+              "path": ["notifications"]
+            }
+          }
+        },
+        {
+          "name": "Historique du stage 9 : les lignes « visite », avec les commentaires",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const reponse = pm.response.json();",
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const lignes = reponse.data.filter((l) => l.objet === \"visite\");",
+                  "pm.test(\"Séquence des visites : 1 réalisée (seed), jour planifiée>réalisée, 2 annulée, nouvelle planifiée>annulée\", () => {",
+                  "  pm.expect(lignes.map((l) => l.objet_id + \":\" + (l.ancien_statut || \"-\") + \">\" + l.nouveau_statut)).to.eql(",
+                  "    [\"1:planifiee>realisee\", pm.collectionVariables.get(\"id_visite_jour\") + \":-\" + \">planifiee\", pm.collectionVariables.get(\"id_visite_jour\") + \":planifiee>realisee\", \"2:planifiee>annulee\", pm.collectionVariables.get(\"id_visite_2\") + \":-\" + \">planifiee\", pm.collectionVariables.get(\"id_visite_2\") + \":planifiee>annulee\"]);",
+                  "});",
+                  "pm.test(\"Le motif est dans l'historique, absent quand il n'y en a pas\", () => {",
+                  "  const annulee2 = lignes.find((l) => l.objet_id === 2 && l.nouveau_statut === \"annulee\");",
+                  "  pm.expect(annulee2.commentaire).to.equal(\"Report à une date ultérieure.\");",
+                  "  pm.expect(lignes[lignes.length - 1].commentaire).to.equal(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_mamadou}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/stages/9/historique",
+              "host": ["{{url}}"],
+              "path": ["stages", "9", "historique"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

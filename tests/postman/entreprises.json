@@ -3798,7 +3798,7 @@
           }
         }
       ],
-      "description": "Après ce dossier, dans pgAdmin :\nSELECT utilisateur_id, message, lien FROM notifications ORDER BY id DESC LIMIT 5;\nAttendu (lien etudiant.html#stage) :\n- Aminata (14) : « L'entreprise Baobab BTP a été validée. » et « L'entreprise Atlantique Logistique a été rejetée. » ;\n- Cheikh (3) : « L'entreprise TERANGA DIGITAL a été validée. » ;\n- Ibrahima (7) : « L'entreprise Gestion Conseil a été validée. »\nLes 409 et 404 ne créent aucune notification. Les entreprises n'écrivent rien dans historique :\nSELECT COUNT(*) FROM historique;  -- même nombre qu'après un db:reset"
+      "description": "Après ce dossier, dans pgAdmin :\nSELECT utilisateur_id, message, lien FROM notifications ORDER BY id DESC LIMIT 5;\nAttendu (lien etudiant.html#mon-stage) :\n- Aminata (14) : « L'entreprise Baobab BTP a été validée. » et « L'entreprise Atlantique Logistique a été rejetée. » ;\n- Cheikh (3) : « L'entreprise TERANGA DIGITAL a été validée. » ;\n- Ibrahima (7) : « L'entreprise Gestion Conseil a été validée. »\nLes 409 et 404 ne créent aucune notification. Les entreprises n'écrivent rien dans historique :\nSELECT COUNT(*) FROM historique;  -- même nombre qu'après un db:reset"
     },
     {
       "name": "7. État final",

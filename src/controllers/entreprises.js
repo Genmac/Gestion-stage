@@ -262,7 +262,7 @@ async function valider(req, res, next) {
       await notifier(
         entreprise.proposee_par,
         `L'entreprise ${entreprise.raison_sociale} a été validée.`,
-        'etudiant.html#stage',
+        'etudiant.html#obtenir-stage',
       );
     }
 
@@ -313,7 +313,7 @@ async function rejeter(req, res, next) {
       await notifier(
         entreprise.proposee_par,
         `L'entreprise ${entreprise.raison_sociale} a été rejetée.`,
-        'etudiant.html#stage',
+        'etudiant.html#obtenir-stage',
       );
     }
 
