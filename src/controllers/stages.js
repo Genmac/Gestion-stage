@@ -207,7 +207,7 @@ async function affecterEncadrant(req, res, next) {
     await notifier(
       stage.etudiant_id,
       `${encadrant.prenom} ${encadrant.nom} a été affecté(e) comme encadrant de votre stage.`,
-      'etudiant.html#stage',
+      'etudiant.html#mon-stage',
     );
 
     const dossier = await stagesService.lireDetailStage(stageId);
@@ -276,7 +276,7 @@ async function rattacherMaitreStage(req, res, next) {
     await notifier(
       stage.etudiant_id,
       `Le compte de votre maître de stage (${maitreStage.prenom} ${maitreStage.nom}) a été rattaché à votre stage.`,
-      'etudiant.html#stage',
+      'etudiant.html#mon-stage',
     );
 
     const dossier = await stagesService.lireDetailStage(stageId);
@@ -348,7 +348,7 @@ async function annuler(req, res, next) {
       await notifier(
         stage.etudiant_id,
         `Votre stage a été annulé par l'administration. Motif : ${motif}`,
-        'etudiant.html#stage',
+        'etudiant.html#mon-stage',
       );
     }
 
