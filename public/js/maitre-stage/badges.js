@@ -65,3 +65,10 @@ export function creerBadgeVisite(statut) {
   }
   return creerBadge('Planifiée', 'enCours');
 }
+
+// Le nombre affiché sur un onglet (« Mes stagiaires 3 ») : caché quand il vaut 0
+export function afficherCompteurOnglet(id, nombre) {
+  const compteur = document.getElementById(id);
+  compteur.textContent = String(nombre);
+  compteur.classList.toggle('hidden', nombre === 0);
+}

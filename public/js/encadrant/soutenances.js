@@ -4,7 +4,7 @@
 // Routes : GET /evaluations/a-traiter, GET /soutenances, GET /evaluations/:stageId, PUT /evaluations/:stageId/note-rapport.
 
 import { appelerApi } from '../commun/api.js';
-import { creerElement, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
+import { creerElement, creerBouton, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerBadge } from './badges.js';
 
 const alerteListe = document.getElementById('alerte-soutenances');
@@ -24,9 +24,8 @@ let stageNoteOuvertId = null;
 
 // ===================== PETITES FONCTIONS D'AFFICHAGE =====================
 
-function creerBoutonLigne(texte, auClic) {
-  const bouton = creerElement('button', 'px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-soft', texte);
-  bouton.type = 'button';
+function creerBoutonLigne(texte, icone, auClic) {
+  const bouton = creerBouton(texte, icone, 'px-4 py-2 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark');
   bouton.addEventListener('click', auClic);
   return bouton;
 }
@@ -54,7 +53,7 @@ function creerLigneNoteASaisir(stage) {
   gauche.appendChild(textes);
   ligne.appendChild(gauche);
 
-  ligne.appendChild(creerBoutonLigne('Saisir la note', function () {
+  ligne.appendChild(creerBoutonLigne('Saisir la note', 'edit_note', function () {
     ouvrirNoteRapport(stage.stage_id, stage.etudiant_prenom + ' ' + stage.etudiant_nom, stage.entreprise);
   }));
   return ligne;
@@ -87,7 +86,7 @@ function creerLigneSoutenance(soutenance) {
 
   // Une soutenance annulée n'a plus de raison d'être notée : pas de bouton
   if (soutenance.statut !== 'annulee') {
-    ligne.appendChild(creerBoutonLigne('Note de rapport', function () {
+    ligne.appendChild(creerBoutonLigne('Note de rapport', 'grading', function () {
       ouvrirNoteRapport(soutenance.stage_id, soutenance.etudiant_prenom + ' ' + soutenance.etudiant_nom, soutenance.entreprise);
     }));
   }

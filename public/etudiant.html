@@ -26,22 +26,14 @@
           class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4"
         >
           <div class="flex items-center gap-3">
-            <div
-              class="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-primary-tint border border-primary-soft"
-            >
-              <span
-                class="material-symbols-outlined text-primary-dark text-headline-sm"
-                aria-hidden="true"
-                >school</span
-              >
-              <span class="font-headline text-label-lg text-primary-dark"
-                >Polytech Diamniadio</span
-              >
+            <div class="inline-flex items-center gap-2">
+              <img src="images/embleme-uam.png" alt="Logo de l'Université Amadou Mahtar Mbow" class="h-8 w-auto rounded-sm">
+              <span class="font-headline text-label-lg text-accent">Polytech Diamniadio</span>
             </div>
             <span class="text-border-strong hidden sm:inline">/</span>
             <span
               class="font-label text-label-md text-text-secondary hidden sm:inline"
-              >Gestion des stages</span
+              >Espace étudiant</span
             >
           </div>
 
@@ -183,35 +175,91 @@
                 class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-status-in-progress-bg text-status-in-progress-text font-label text-label-sm"
               >
                 <span
-                  class="material-symbols-outlined text-label-lg"
+                  class="w-2 h-2 rounded-full bg-primary motion-safe:animate-pulse"
                   aria-hidden="true"
-                  >schedule</span
-                >
+                ></span>
                 <span id="etape-actuelle"></span>
               </span>
             </div>
-            <!-- Les 5 étapes sont fabriquées par haut-de-page.js -->
+            <!-- Bandeau d'informations : caché tant qu'il n'y a pas de stage, rempli par haut-de-page.js -->
             <div
-              id="progression"
-              class="grid grid-cols-5 gap-2 items-start"
-            ></div>
+              id="bandeau-infos"
+              class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded bg-background border border-border-subtle"
+            >
+              <div class="flex items-center gap-2.5">
+                <div
+                  class="w-8 h-8 rounded border border-border-subtle bg-surface flex items-center justify-center text-primary-dark shrink-0"
+                >
+                  <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">business</span>
+                </div>
+                <div class="min-w-0">
+                  <p class="font-label text-label-sm text-text-secondary">Entreprise</p>
+                  <p id="info-entreprise" class="font-label text-label-md text-text-primary tabular-nums"></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <div
+                  class="w-8 h-8 rounded border border-border-subtle bg-surface flex items-center justify-center text-primary-dark shrink-0"
+                >
+                  <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">date_range</span>
+                </div>
+                <div class="min-w-0">
+                  <p class="font-label text-label-sm text-text-secondary">Période</p>
+                  <p id="info-periode" class="font-label text-label-md text-text-primary tabular-nums"></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <div
+                  class="w-8 h-8 rounded border border-border-subtle bg-surface flex items-center justify-center text-primary-dark shrink-0"
+                >
+                  <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">supervisor_account</span>
+                </div>
+                <div class="min-w-0">
+                  <p class="font-label text-label-sm text-text-secondary">Encadrant</p>
+                  <p id="info-encadrant" class="font-label text-label-md text-text-primary tabular-nums"></p>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+              <div class="flex items-center justify-between font-label text-label-sm">
+                <span class="text-text-secondary">Progression du stage</span>
+                <span id="progression-compteur" class="text-primary-dark tabular-nums"></span>
+              </div>
+              <!-- Les 5 étapes sont fabriquées par haut-de-page.js -->
+              <div
+                id="progression"
+                class="grid grid-cols-5 gap-2.5 items-start"
+              ></div>
+            </div>
           </div>
 
+          <!-- Sur grand écran, la carte prend exactement la hauteur de la carte de gauche (absolute inset-0) :
+               c'est la salutation qui fixe la hauteur, et la liste défile si les actions sont nombreuses.
+               Sur petit écran (cartes l'une sous l'autre), la liste est limitée à max-h-80 et défile aussi. -->
+          <div class="relative">
           <article
-            class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col justify-between gap-4"
+            class="lg:absolute lg:inset-0 bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4"
           >
-            <header class="flex items-center justify-between gap-2">
-              <h2 class="font-headline text-headline-sm text-text-primary">
-                Actions à faire
-              </h2>
+            <header class="flex items-center justify-between gap-2 shrink-0">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-accent text-headline-md" aria-hidden="true">task_alt</span>
+                <h2 class="font-headline text-headline-sm text-text-primary">
+                  Actions à faire
+                </h2>
+              </div>
               <span
                 id="compteur-actions"
                 class="px-2 py-0.5 rounded-full bg-accent-tint text-accent-dark font-label text-label-sm tabular-nums"
                 >0</span
               >
             </header>
-            <div id="liste-actions" class="flex flex-col gap-3"></div>
+            <div
+              id="liste-actions"
+              class="flex flex-col gap-3 min-h-0 flex-1 max-h-80 lg:max-h-none overflow-y-auto pr-1"
+            ></div>
           </article>
+          </div>
         </section>
 
         <!-- Onglets : data-onglet ET id="onglet-…" (noms fixés par les consignes : les notifications s'en servent) -->
@@ -225,40 +273,45 @@
               type="button"
               role="tab"
               data-onglet="vue-ensemble"
-              class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
+              class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
             >
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">dashboard</span>
               Vue d'ensemble
             </button>
             <button
               type="button"
               role="tab"
               data-onglet="obtenir-stage"
-              class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
+              class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
             >
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">work_outline</span>
               Obtenir un stage
             </button>
             <button
               type="button"
               role="tab"
               data-onglet="convention"
-              class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
+              class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
             >
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">description</span>
               Convention
             </button>
             <button
               type="button"
               role="tab"
               data-onglet="mon-stage"
-              class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
+              class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
             >
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">laptop_mac</span>
               Mon stage
             </button>
             <button
               type="button"
               role="tab"
               data-onglet="fin-de-stage"
-              class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
+              class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
             >
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">assignment_turned_in</span>
               Fin de stage
             </button>
           </div>
@@ -384,7 +437,7 @@
                     <button
                       type="button"
                       id="bouton-declarer"
-                      class="inline-flex items-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-soft transition-colors duration-state-change"
+                      class="inline-flex items-center gap-2 px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark transition-colors duration-state-change"
                     >
                       <span
                         class="material-symbols-outlined text-headline-sm"
@@ -431,9 +484,10 @@
                     <button
                       type="button"
                       id="bouton-creer-convention"
-                      class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-soft"
+                      class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark"
                     >
-                      Créer ma convention
+                      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">description</span>
+                      <span id="bouton-creer-convention-texte">Créer ma convention</span>
                     </button>
                   </div>
                 </article>
@@ -473,8 +527,9 @@
                   <button
                     type="button"
                     disabled
-                    class="w-full px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2 rounded bg-accent text-on-accent font-label text-label-md disabled:opacity-50 disabled:cursor-not-allowed"
                   >
+                    <span class="material-symbols-outlined text-label-lg" aria-hidden="true">send</span>
                     Candidater
                   </button>
                 </article>
@@ -505,8 +560,9 @@
                   <button
                     type="button"
                     disabled
-                    class="w-full px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2 rounded bg-accent text-on-accent font-label text-label-md disabled:opacity-50 disabled:cursor-not-allowed"
                   >
+                    <span class="material-symbols-outlined text-label-lg" aria-hidden="true">upload_file</span>
                     Déposer mon CV
                   </button>
                 </article>
@@ -638,29 +694,33 @@
                 <button
                   type="button"
                   id="convention-creer"
-                  class="hidden px-3.5 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-soft"
+                  class="inline-flex items-center gap-1.5 hidden px-3.5 py-2 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark"
                 >
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">add</span>
                   Créer ma convention
                 </button>
                 <button
                   type="button"
                   id="convention-modifier"
-                  class="hidden px-3.5 py-2 rounded bg-surface border border-border-strong font-label text-label-md text-text-primary hover:bg-surface-muted"
+                  class="inline-flex items-center gap-1.5 hidden px-3.5 py-2 rounded bg-surface border border-border-strong font-label text-label-md text-text-primary hover:bg-surface-muted"
                 >
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
                   Modifier le brouillon
                 </button>
                 <button
                   type="button"
                   id="convention-pdf"
-                  class="hidden px-3.5 py-2 rounded bg-surface border border-border-strong font-label text-label-md text-text-primary hover:bg-surface-muted"
+                  class="inline-flex items-center gap-1.5 hidden px-3.5 py-2 rounded bg-surface border border-border-strong font-label text-label-md text-text-primary hover:bg-surface-muted"
                 >
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
                   Télécharger le PDF
                 </button>
                 <button
                   type="button"
                   id="convention-scan"
-                  class="hidden px-3.5 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-soft"
+                  class="inline-flex items-center gap-1.5 hidden px-3.5 py-2 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark"
                 >
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">upload_file</span>
                   Déposer la convention signée
                 </button>
               </div>
@@ -714,6 +774,26 @@
                 >
                   <span id="convention-motif-texte"></span>
                 </div>
+              </div>
+              <!-- Le contenu de la convention, en lecture seule : visible à toutes les étapes, même après la validation -->
+              <div
+                class="lg:col-span-3 bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-3"
+              >
+                <h3 class="font-headline text-headline-sm text-text-primary">
+                  Contenu de la convention
+                </h3>
+                <p class="font-body text-body-sm text-text-secondary">
+                  Sujet :
+                  <strong id="convention-resume-sujet" class="text-text-primary"></strong>
+                </p>
+                <div class="font-body text-body-sm text-text-secondary">
+                  Missions :
+                  <p id="convention-resume-missions" class="mt-1 text-text-primary whitespace-pre-line"></p>
+                </div>
+                <p class="font-body text-body-sm text-text-secondary">
+                  Gratification :
+                  <strong id="convention-resume-gratification" class="text-text-primary"></strong>
+                </p>
               </div>
             </div>
           </div>
@@ -1099,8 +1179,9 @@
             <button
               type="submit"
               id="declarer-envoyer"
-              class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-soft disabled:opacity-50"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-50"
             >
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">send</span>
               Déclarer mon stage
             </button>
           </footer>
@@ -1254,8 +1335,9 @@
             <button
               type="submit"
               id="proposer-envoyer"
-              class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-soft disabled:opacity-50"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-50"
             >
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">send</span>
               Proposer
             </button>
           </footer>
@@ -1312,7 +1394,7 @@
             >
               <span
                 id="rond-etape-1"
-                class="w-6 h-6 rounded-full bg-primary text-on-primary font-label text-label-sm flex items-center justify-center shrink-0 font-bold"
+                class="w-6 h-6 rounded-full bg-accent text-on-accent font-label text-label-sm flex items-center justify-center shrink-0 font-bold"
                 >1</span
               >
               <span
@@ -1555,30 +1637,34 @@
             <button
               type="button"
               id="convention-brouillon"
-              class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted"
             >
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">save</span>
               Enregistrer le brouillon
             </button>
             <div class="flex items-center gap-2.5">
               <button
                 type="button"
                 id="convention-precedent"
-                class="hidden px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
+                class="inline-flex items-center gap-1.5 hidden px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
               >
+                <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_back</span>
                 Précédent
               </button>
               <button
                 type="button"
                 id="convention-suivant"
-                class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-soft"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark"
               >
+                <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
                 Suivant
               </button>
               <button
                 type="button"
                 id="convention-soumettre"
-                class="hidden px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-50"
+                class="inline-flex items-center gap-1.5 hidden px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-50"
               >
+                <span class="material-symbols-outlined text-label-lg" aria-hidden="true">send</span>
                 Soumettre la convention
               </button>
             </div>
@@ -1679,8 +1765,9 @@
             <button
               type="submit"
               id="depot-envoyer"
-              class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-soft disabled:opacity-50"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-50"
             >
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">upload_file</span>
               Déposer
             </button>
           </footer>
@@ -1751,8 +1838,9 @@
             <button
               type="submit"
               id="retirer-confirmer"
-              class="px-4 py-2 rounded bg-status-refused-text text-white font-label text-label-lg hover:opacity-90 disabled:opacity-50"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-status-refused-text text-white font-label text-label-lg hover:opacity-90 disabled:opacity-50"
             >
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>
               Retirer
             </button>
           </footer>

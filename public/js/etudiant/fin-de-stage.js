@@ -3,7 +3,8 @@
 // Routes de C : GET /api/evaluations/:stageId, GET /api/soutenances. Les jalons viennent du contexte (B).
 
 import { appelerApi } from '../commun/api.js';
-import { creerElement, viderElement, formaterDate } from '../commun/outils.js';
+import { rendreLigneCliquable, dernierDocumentDuJalon } from '../commun/apercu.js';
+import { creerElement, creerBouton, viderElement, formaterDate } from '../commun/outils.js';
 import {
   LIBELLES_JALON,
   TONS_JALON,
@@ -33,24 +34,32 @@ function creerLigneJalon(jalon, libelleParDefaut) {
     return ligne;
   }
 
-  ligne.append(creerElement('span', '', jalon.libelle));
+  const gauche = creerElement('div', 'flex flex-col gap-0.5');
+  gauche.append(creerElement('span', '', jalon.libelle));
+  ligne.append(gauche);
   const droite = creerElement('div', 'flex items-center gap-2 shrink-0');
   droite.append(
     creerBadge(LIBELLES_JALON[jalon.statut], TONS_JALON[jalon.statut]),
   );
   if (jalon.statut === 'a_faire' || jalon.statut === 'a_revoir') {
-    const bouton = creerElement(
-      'button',
-      'px-2.5 py-1 rounded bg-primary text-on-primary font-label text-label-sm hover:bg-primary-soft',
+    const bouton = creerBouton(
       'Déposer',
+      'upload_file',
+      'px-2.5 py-1 rounded bg-accent text-on-accent font-label text-label-sm hover:bg-accent-dark',
     );
-    bouton.type = 'button';
-    bouton.addEventListener('click', function () {
+    bouton.addEventListener('click', function (evenement) {
+      evenement.stopPropagation(); // sinon le clic ouvrirait aussi l'aperçu de la ligne
       ouvrirDepotJalon(jalon);
     });
     droite.append(bouton);
   }
   ligne.append(droite);
+
+  // Un jalon déposé ou validé : un clic montre son fichier
+  const fichier = dernierDocumentDuJalon(jalon);
+  if (fichier !== null) {
+    rendreLigneCliquable(ligne, fichier, gauche);
+  }
   return ligne;
 }
 

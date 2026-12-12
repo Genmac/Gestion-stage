@@ -5,8 +5,8 @@
 // La case « Je confirme l'exactitude de ces informations » est une aide dans la page : le serveur ne la contrôle pas.
 
 import { appelerApi } from '../commun/api.js';
-import { creerElement, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
-import { creerBadge } from './badges.js';
+import { creerElement, creerBouton, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
+import { creerBadge, afficherCompteurOnglet } from './badges.js';
 
 const listeConventions = document.getElementById('liste-conventions');
 const messageVide = document.getElementById('message-conventions');
@@ -35,7 +35,8 @@ function nomComplet(personne) {
   return nom;
 }
 
-function formaterGratification(montant) {
+// Exportée : le tiroir « Dossier stagiaire » (stagiaires.js) l'affiche aussi
+export function formaterGratification(montant) {
   if (montant === null || montant === undefined || montant === 0) {
     return 'Aucune gratification';
   }
@@ -54,8 +55,7 @@ function creerLigneConvention(convention) {
   gauche.appendChild(textes);
   ligne.appendChild(gauche);
 
-  const bouton = creerElement('button', 'px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-dark', 'Ouvrir');
-  bouton.type = 'button';
+  const bouton = creerBouton('Ouvrir', 'visibility', 'px-4 py-2 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark');
   bouton.addEventListener('click', function () {
     ouvrirConvention(convention.id, chargerConventions);
   });
@@ -73,6 +73,7 @@ export async function chargerConventions() {
     afficherErreur(alerteListe, err.message);
     return;
   }
+  afficherCompteurOnglet('compteur-onglet-conventions', conventions.length);
   viderElement(listeConventions);
   if (conventions.length === 0) {
     messageVide.classList.remove('hidden');

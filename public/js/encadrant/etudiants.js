@@ -1,23 +1,30 @@
 // public/js/encadrant/etudiants.js
-// L'onglet « etudiants » : le tableau des stages encadrés (recherche par nom, filtre par filière),
-// et le tiroir « Dossier de stage » (jalons, documents, visites) ouvert par un clic sur une ligne.
+// L'onglet « etudiants » : une carte par stage encadré (recherche par nom, filtres par filière et par statut),
+// les prochaines échéances, et le tiroir « Dossier de stage » (convention, jalons, documents, visites).
 // Routes : GET /stages, GET /stages/:id, GET /stages/:id/jalons, GET /stages/:id/visites, GET /documents/:id.
 // La filière et le maître de stage ne sont pas dans la liste des stages : un appel de détail par étudiant (décidé).
 
 import { appelerApi, telechargerFichier } from '../commun/api.js';
-import { creerElement, viderElement, formaterDate, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre } from '../commun/outils.js';
+import { rendreLigneCliquable, dernierDocumentDuJalon } from '../commun/apercu.js';
+import { creerElement, creerIcone, creerBouton, viderElement, formaterDate, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerBadgeStatutStage, creerBadgeJalon, creerBadgeVisite, libelleMode } from './badges.js';
 import { chargerStagesSuivis, nomEtudiantDuStage } from './donnees.js';
+import { LIBELLES_STATUTS, formaterGratification } from './conventions.js';
 
 const alerteListe = document.getElementById('alerte-etudiants');
 const champRecherche = document.getElementById('champ-recherche-etudiant');
 const filtreFiliere = document.getElementById('filtre-filiere');
-const corpsTableau = document.getElementById('liste-etudiants');
+const listeCartes = document.getElementById('liste-etudiants');
 const messageVide = document.getElementById('message-etudiants');
 const alerteDossier = document.getElementById('alerte-dossier');
 
-// Une ligne par étudiant : { stage, filiere, maitreStage, prochaine }
+// Une ligne par étudiant : { stage, filiere, maitreStage, jalons, prochaine }
 let lignes = [];
+// Le filtre de statut choisi : 'tous', 'en_cours', 'declare' ou 'cloture'
+let filtreActif = 'tous';
+// L'étudiant dont le dossier est ouvert, et le jalon dont on change la date
+let ligneOuverte = null;
+let jalonADater = null;
 
 // ===================== PETITES FONCTIONS =====================
 
@@ -53,61 +60,113 @@ async function chargerLigne(stage) {
     stage: stage,
     filiere: filiere,
     maitreStage: nomDuMaitreStage(detail.maitre_stage),
+    jalons: jalons,
     prochaine: trouverProchaineEcheance(jalons),
   };
 }
 
-// ===================== LE TABLEAU =====================
+// ===================== LES CARTES =====================
 
-function creerCellule(texte, classes) {
-  return creerElement('td', 'px-6 py-4 ' + classes, texte);
+// Les couleurs d'une carte selon le statut du stage : le rond des initiales et la barre des jalons
+const COULEURS_CARTE = {
+  declare: { rond: 'bg-primary-tint text-primary-dark', barre: 'bg-primary' },
+  en_cours: { rond: 'bg-status-validated-bg text-status-validated-text', barre: 'bg-status-validated' },
+  cloture: { rond: 'bg-surface-muted text-text-secondary', barre: 'bg-status-draft' },
+};
+
+// « 3/5 jalons validés » et la barre : l'avancement réel du suivi
+function creerProgression(ligne) {
+  const total = ligne.jalons.length;
+  const valides = ligne.jalons.filter(function (jalon) {
+    return jalon.statut === 'valide';
+  }).length;
+
+  const bloc = creerElement('div', 'flex flex-col gap-1');
+  let texte = 'Pas encore de jalons (ils arrivent avec la convention validée)';
+  if (total > 0) {
+    texte = valides + '/' + total + ' jalons validés';
+  }
+  bloc.appendChild(creerElement('span', 'font-body text-body-sm text-text-secondary', texte));
+
+  const fond = creerElement('div', 'w-full h-1.5 rounded-full bg-surface-muted overflow-hidden');
+  const barre = creerElement('div', 'h-full rounded-full ' + COULEURS_CARTE[ligne.stage.statut].barre);
+  let pourcentage = 0;
+  if (total > 0) {
+    pourcentage = Math.round((valides / total) * 100);
+  }
+  barre.style.width = pourcentage + '%'; // une largeur calculée : style, pas une classe Tailwind
+  fond.appendChild(barre);
+  bloc.appendChild(fond);
+  return bloc;
 }
 
-function creerCelluleEcheance(prochaine) {
+// La prochaine échéance (en rouge si elle est en retard), ou « Aucune échéance »
+function creerEcheanceCarte(prochaine) {
   if (prochaine === null) {
-    return creerCellule('Aucune', 'font-body text-body-md text-text-secondary');
+    const zone = creerElement('span', 'inline-flex items-center gap-1 text-text-secondary');
+    zone.append(creerIcone('event_available', 'text-headline-sm'), creerElement('span', 'font-body text-body-sm', 'Aucune échéance'));
+    return zone;
   }
-  let classes = 'font-body text-body-md text-text-secondary tabular-nums';
+  let classes = 'inline-flex items-center gap-1 text-text-secondary tabular-nums';
+  let texte = prochaine.libelle + ' · ' + formaterDate(prochaine.date_limite);
   if (prochaine.en_retard === true) {
-    classes = 'font-body text-body-md text-status-refused-text tabular-nums';
+    classes = 'inline-flex items-center gap-1 text-status-refused-text tabular-nums';
+    texte = 'En retard · ' + texte;
   }
-  return creerCellule(formaterDate(prochaine.date_limite), classes);
+  const zone = creerElement('span', classes);
+  zone.append(creerIcone('calendar_today', 'text-headline-sm'), creerElement('span', 'font-body text-body-sm', texte));
+  return zone;
 }
 
-function creerLigneEtudiant(ligne) {
-  const tr = creerElement('tr', 'hover:bg-background cursor-pointer');
-  tr.appendChild(creerCellule(nomEtudiantDuStage(ligne.stage), 'font-body text-body-md font-medium'));
+function creerCarteEtudiant(ligne) {
+  const carte = creerElement('article', 'bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col justify-between gap-4');
+  const haut = creerElement('div', 'flex flex-col gap-3');
+
+  const stage = ligne.stage;
+  const entete = creerElement('div', 'flex items-center justify-between gap-2');
+  const initiales = (stage.etudiant_prenom.charAt(0) + stage.etudiant_nom.charAt(0)).toUpperCase();
+  entete.appendChild(creerElement('span', 'w-10 h-10 rounded-full flex items-center justify-center font-label text-label-lg shrink-0 ' + COULEURS_CARTE[stage.statut].rond, initiales));
+  entete.appendChild(creerBadgeStatutStage(stage.statut));
+  haut.appendChild(entete);
+
+  const identite = creerElement('div');
+  identite.appendChild(creerElement('h3', 'font-headline text-headline-sm text-text-primary', nomEtudiantDuStage(stage)));
   let filiere = ligne.filiere;
   if (filiere === '') {
-    filiere = 'Non renseignée';
+    filiere = 'Filière non renseignée';
   }
-  tr.appendChild(creerCellule(filiere, 'font-body text-body-md text-text-secondary'));
-  tr.appendChild(creerCellule(ligne.stage.entreprise_raison_sociale, 'font-body text-body-md text-text-secondary'));
-  tr.appendChild(creerCellule(ligne.maitreStage, 'font-body text-body-md text-text-secondary'));
+  identite.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', filiere));
+  haut.appendChild(identite);
 
-  const celluleStatut = creerCellule('', '');
-  celluleStatut.appendChild(creerBadgeStatutStage(ligne.stage.statut));
-  tr.appendChild(celluleStatut);
+  const entreprise = creerElement('p', 'inline-flex items-center gap-1 font-body text-body-md text-text-primary');
+  entreprise.append(creerIcone('business', 'text-headline-sm text-primary-dark'), creerElement('span', '', stage.entreprise_raison_sociale + ' · ' + ligne.maitreStage));
+  haut.appendChild(entreprise);
+  haut.appendChild(creerProgression(ligne));
+  carte.appendChild(haut);
 
-  tr.appendChild(creerCelluleEcheance(ligne.prochaine));
-  tr.addEventListener('click', function () {
+  const pied = creerElement('footer', 'pt-4 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2');
+  const bouton = creerBouton('Voir le dossier', 'folder_open', 'px-3 py-1.5 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark shrink-0');
+  bouton.addEventListener('click', function () {
     ouvrirDossier(ligne);
   });
-  return tr;
+  pied.append(creerEcheanceCarte(ligne.prochaine), bouton);
+  carte.appendChild(pied);
+  return carte;
 }
 
-// Les lignes qui passent la recherche (nom ou prénom) et le filtre de filière
+// Les lignes qui passent la recherche (nom ou prénom), le filtre de filière et le filtre de statut
 function filtrerLignes() {
   const texte = champRecherche.value.trim().toLowerCase();
   const filiere = filtreFiliere.value;
   return lignes.filter(function (ligne) {
     const nom = nomEtudiantDuStage(ligne.stage).toLowerCase();
-    return nom.includes(texte) && (filiere === '' || ligne.filiere === filiere);
+    const bonStatut = filtreActif === 'tous' || ligne.stage.statut === filtreActif;
+    return nom.includes(texte) && (filiere === '' || ligne.filiere === filiere) && bonStatut;
   });
 }
 
-function afficherTableau() {
-  viderElement(corpsTableau);
+function afficherCartes() {
+  viderElement(listeCartes);
   const visibles = filtrerLignes();
   if (visibles.length === 0) {
     messageVide.classList.remove('hidden');
@@ -115,7 +174,85 @@ function afficherTableau() {
   }
   messageVide.classList.add('hidden');
   for (const ligne of visibles) {
-    corpsTableau.appendChild(creerLigneEtudiant(ligne));
+    listeCartes.appendChild(creerCarteEtudiant(ligne));
+  }
+}
+
+function compterParStatut(statut) {
+  return lignes.filter(function (ligne) {
+    return ligne.stage.statut === statut;
+  }).length;
+}
+
+// Les nombres : à côté du titre, dans les filtres et dans la colonne de droite
+function afficherNombres() {
+  document.getElementById('compteur-liste-etudiants').textContent = String(lignes.length);
+  document.getElementById('nombre-filtre-tous').textContent = String(lignes.length);
+  document.getElementById('nombre-filtre-en_cours').textContent = String(compterParStatut('en_cours'));
+  document.getElementById('nombre-filtre-declare').textContent = String(compterParStatut('declare'));
+  document.getElementById('nombre-filtre-cloture').textContent = String(compterParStatut('cloture'));
+  document.getElementById('chiffre-en-cours').textContent = String(compterParStatut('en_cours'));
+  document.getElementById('chiffre-preparation').textContent = String(compterParStatut('declare'));
+}
+
+// Un clic sur un filtre : il devient le seul « appuyé » (couleur foncée), puis on redessine les cartes
+function choisirFiltre(boutonChoisi) {
+  filtreActif = boutonChoisi.dataset.filtre;
+  for (const bouton of document.querySelectorAll('[data-filtre]')) {
+    const choisi = bouton === boutonChoisi;
+    bouton.setAttribute('aria-pressed', String(choisi));
+    bouton.classList.toggle('bg-primary-dark', choisi);
+    bouton.classList.toggle('text-white', choisi);
+    bouton.classList.toggle('bg-surface-muted', !choisi);
+    bouton.classList.toggle('text-text-secondary', !choisi);
+    bouton.classList.toggle('hover:bg-border-subtle', !choisi);
+  }
+  afficherCartes();
+}
+
+// ===================== LES PROCHAINES ÉCHÉANCES =====================
+
+// Les jalons encore à déposer des stages en cours, les plus proches d'abord (5 au plus)
+function trouverEcheances() {
+  const echeances = [];
+  for (const ligne of lignes) {
+    if (ligne.stage.statut !== 'en_cours') {
+      continue;
+    }
+    for (const jalon of ligne.jalons) {
+      if (jalon.statut === 'a_faire' || jalon.statut === 'a_revoir') {
+        echeances.push({ jalon: jalon, nom: nomEtudiantDuStage(ligne.stage) });
+      }
+    }
+  }
+  echeances.sort(function (a, b) {
+    return a.jalon.date_limite < b.jalon.date_limite ? -1 : 1;
+  });
+  return echeances.slice(0, 5);
+}
+
+function afficherEcheances() {
+  const liste = document.getElementById('liste-echeances');
+  viderElement(liste);
+  const echeances = trouverEcheances();
+  if (echeances.length === 0) {
+    liste.appendChild(creerElement('li', 'font-body text-body-sm text-text-secondary', 'Aucune échéance à venir.'));
+    return;
+  }
+  for (const echeance of echeances) {
+    const ligne = creerElement('li', 'flex items-start justify-between gap-2');
+    const textes = creerElement('div');
+    textes.appendChild(creerElement('p', 'font-label text-label-lg text-text-primary', echeance.jalon.libelle));
+    textes.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', echeance.nom));
+    ligne.appendChild(textes);
+    let classesDate = 'font-label text-label-md text-text-secondary tabular-nums shrink-0';
+    let texteDate = formaterDate(echeance.jalon.date_limite);
+    if (echeance.jalon.en_retard === true) {
+      classesDate = 'font-label text-label-md text-status-refused-text tabular-nums shrink-0';
+      texteDate = 'En retard · ' + texteDate;
+    }
+    ligne.appendChild(creerElement('span', classesDate, texteDate));
+    liste.appendChild(ligne);
   }
 }
 
@@ -152,11 +289,18 @@ export async function chargerEtudiants() {
   }
   document.getElementById('compteur-etudiants').textContent = String(lignes.length);
   remplirFiltreFilieres();
-  afficherTableau();
+  afficherNombres();
+  afficherCartes();
+  afficherEcheances();
 }
 
-champRecherche.addEventListener('input', afficherTableau);
-filtreFiliere.addEventListener('change', afficherTableau);
+champRecherche.addEventListener('input', afficherCartes);
+filtreFiliere.addEventListener('change', afficherCartes);
+for (const bouton of document.querySelectorAll('[data-filtre]')) {
+  bouton.addEventListener('click', function () {
+    choisirFiltre(bouton);
+  });
+}
 
 // ===================== LE TIROIR : DOSSIER DE STAGE =====================
 
@@ -178,7 +322,42 @@ function afficherMessageVide(conteneur, texte) {
   conteneur.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', texte));
 }
 
-function afficherJalons(jalons) {
+// La convention en lecture seule, à toutes les étapes (après la validation, elle n'est plus « à traiter »).
+// Le PDF n'existe qu'à partir de la génération : le bouton n'apparaît qu'à ce moment.
+function afficherConvention(convention) {
+  const conteneur = document.getElementById('dossier-convention');
+  viderElement(conteneur);
+  if (convention === null) {
+    afficherMessageVide(conteneur, 'Pas encore de convention.');
+    return;
+  }
+
+  const lignes = [];
+  if (convention.date_debut && convention.date_fin) {
+    lignes.push('Période : ' + formaterDate(convention.date_debut) + ' — ' + formaterDate(convention.date_fin));
+  }
+  lignes.push('Gratification : ' + formaterGratification(convention.gratification));
+  lignes.push('Sujet : ' + (convention.sujet || 'Non renseigné'));
+  lignes.push('Missions : ' + (convention.missions || 'Non renseignées'));
+  const titre = 'Convention ' + (convention.numero || '') + ' · ' + LIBELLES_STATUTS[convention.statut];
+  conteneur.appendChild(creerLigneDossier(null, titre, lignes.join('\n')));
+
+  const statutsAvecPdf = ['generee', 'signee', 'validee'];
+  if (statutsAvecPdf.includes(convention.statut)) {
+    const bouton = creerBouton('Télécharger le PDF', 'download', 'self-start px-3 py-1.5 rounded border border-border-strong text-text-primary font-label text-label-sm hover:bg-surface-muted');
+    bouton.addEventListener('click', async function () {
+      try {
+        await telechargerFichier('/conventions/' + convention.id + '/pdf', (convention.numero || 'convention') + '.pdf');
+      } catch (err) {
+        afficherErreur(alerteDossier, err.message);
+      }
+    });
+    conteneur.appendChild(bouton);
+  }
+}
+
+// stageEnCours : la date d'un jalon ne change que pendant le stage, et pas une fois le jalon validé (règle du serveur)
+function afficherJalons(jalons, stageEnCours) {
   const conteneur = document.getElementById('dossier-jalons');
   viderElement(conteneur);
   if (jalons.length === 0) {
@@ -190,9 +369,59 @@ function afficherJalons(jalons) {
     if (jalon.commentaire) {
       sousTitre = sousTitre + '\nVotre remarque : ' + jalon.commentaire;
     }
-    conteneur.appendChild(creerLigneDossier(creerBadgeJalon(jalon), jalon.libelle, sousTitre));
+    const ligne = creerLigneDossier(creerBadgeJalon(jalon), jalon.libelle, sousTitre);
+    if (stageEnCours && jalon.statut !== 'valide') {
+      const bouton = creerBouton('Modifier la date', 'edit_calendar', 'self-start mt-1 text-primary-dark font-label text-label-sm hover:underline');
+      bouton.addEventListener('click', function (evenement) {
+        evenement.stopPropagation(); // sinon le clic ouvrirait aussi l'aperçu de la ligne
+        ouvrirDateJalon(jalon);
+      });
+      ligne.firstChild.appendChild(bouton); // sous le titre et la date, à gauche du badge
+    }
+    // Un jalon déposé ou validé : un clic montre son fichier
+    const fichier = dernierDocumentDuJalon(jalon);
+    if (fichier !== null) {
+      rendreLigneCliquable(ligne, fichier, ligne.firstChild); // sous le titre
+    }
+    conteneur.appendChild(ligne);
   }
 }
+
+// ===================== MODIFIER LA DATE LIMITE D'UN JALON =====================
+
+function ouvrirDateJalon(jalon) {
+  jalonADater = jalon;
+  ouvrirFenetre('fenetre-date-jalon');
+  document.getElementById('nom-jalon-date').textContent = jalon.libelle;
+  document.getElementById('champ-nouvelle-date-jalon').value = jalon.date_limite;
+}
+
+async function enregistrerDateJalon(evenement) {
+  evenement.preventDefault();
+  const alerte = document.getElementById('alerte-date-jalon');
+  const bouton = document.getElementById('bouton-enregistrer-date-jalon');
+  cacherMessage(alerte);
+  const dateLimite = document.getElementById('champ-nouvelle-date-jalon').value;
+  if (dateLimite === '') {
+    afficherErreur(alerte, 'Choisissez une date.');
+    return;
+  }
+  bouton.disabled = true; // contre le double clic
+  try {
+    await appelerApi('PUT', '/jalons/' + jalonADater.id + '/date-limite', { date_limite: dateLimite });
+  } catch (err) {
+    afficherErreur(alerte, err.message);
+    return;
+  } finally {
+    bouton.disabled = false;
+  }
+  fermerFenetre('fenetre-date-jalon');
+  // On redessine le dossier ouvert et les cartes (la prochaine échéance a pu changer)
+  await ouvrirDossier(ligneOuverte);
+  await chargerEtudiants();
+}
+
+document.getElementById('formulaire-date-jalon').addEventListener('submit', enregistrerDateJalon);
 
 // Un document se télécharge avec le jeton (un simple lien <a> répondrait 401)
 async function telechargerDocument(fichier) {
@@ -213,8 +442,7 @@ function afficherDocuments(documents) {
   }
   for (const doc of documents) {
     const ligne = creerLigneDossier(null, doc.nom_original, 'Déposé le ' + formaterDateHeure(doc.created_at));
-    const bouton = creerElement('button', 'px-3 py-1.5 rounded border border-border-strong text-text-primary font-label text-label-sm hover:bg-surface-muted', 'Télécharger');
-    bouton.type = 'button';
+    const bouton = creerBouton('Télécharger', 'download', 'px-3 py-1.5 rounded border border-border-strong text-text-primary font-label text-label-sm hover:bg-surface-muted');
     bouton.addEventListener('click', function () {
       telechargerDocument(doc);
     });
@@ -240,16 +468,22 @@ function afficherVisites(visites) {
 }
 
 async function ouvrirDossier(ligne) {
+  ligneOuverte = ligne;
   cacherMessage(alerteDossier);
   cacherMessage(alerteListe);
   const stageId = ligne.stage.id;
   let detail;
   let jalons;
   let visites;
+  let convention = null;
   try {
     detail = await appelerApi('GET', '/stages/' + stageId);
     jalons = await appelerApi('GET', '/stages/' + stageId + '/jalons');
     visites = await appelerApi('GET', '/stages/' + stageId + '/visites');
+    // Un seul appel de plus, à l'ouverture du tiroir (pas un par étudiant de la liste)
+    if (detail.convention !== null) {
+      convention = await appelerApi('GET', '/conventions/' + detail.convention.id);
+    }
   } catch (err) {
     afficherErreur(alerteListe, err.message);
     return;
@@ -257,7 +491,8 @@ async function ouvrirDossier(ligne) {
 
   document.getElementById('titre-dossier').textContent = 'Dossier de stage — ' + nomEtudiantDuStage(ligne.stage);
   document.getElementById('sous-titre-dossier').textContent = ligne.stage.entreprise_raison_sociale + ' · ' + ligne.stage.poste + ' · ' + ligne.stage.annee_universitaire;
-  afficherJalons(jalons);
+  afficherConvention(convention);
+  afficherJalons(jalons, detail.statut === 'en_cours');
   afficherDocuments(detail.documents);
   afficherVisites(visites);
   ouvrirFenetre('fenetre-dossier-etudiant');

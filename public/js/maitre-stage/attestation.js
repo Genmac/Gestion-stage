@@ -7,7 +7,7 @@
 
 import { appelerApi, envoyerFichier } from '../commun/api.js';
 import { lireUtilisateur } from '../commun/session.js';
-import { creerElement, viderElement, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
+import { creerElement, creerBouton, viderElement, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerBadge } from './badges.js';
 import { garderStagesEnCours, nomEtudiantDuStage, trouverAttestation, attestationADeposer } from './donnees.js';
 
@@ -42,8 +42,7 @@ function creerLigneAttestation(dossier, jalon, apresSucces) {
     gauche.appendChild(creerBadge('À déposer', 'attente'));
     gauche.appendChild(textes);
     ligne.appendChild(gauche);
-    const bouton = creerElement('button', 'px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-dark', 'Déposer');
-    bouton.type = 'button';
+    const bouton = creerBouton('Déposer', 'upload_file', 'px-4 py-2 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark');
     bouton.addEventListener('click', function () {
       ouvrirDepotAttestation(jalon.id, nom, apresSucces);
     });
@@ -63,8 +62,7 @@ function creerLigneAttestation(dossier, jalon, apresSucces) {
   // Il peut retirer SON fichier (pas celui que l'étudiant aurait déposé), puis en déposer un autre (décision 15).
   // Le serveur vérifie la même chose : ce bouton évite seulement d'en proposer un qui serait refusé.
   if (dernier !== null && dernier.depose_par === lireUtilisateur().id) {
-    const boutonRetirer = creerElement('button', 'px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted', 'Retirer');
-    boutonRetirer.type = 'button';
+    const boutonRetirer = creerBouton('Retirer', 'delete', 'px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted');
     boutonRetirer.addEventListener('click', function () {
       ouvrirRetraitAttestation(dernier, apresSucces);
     });

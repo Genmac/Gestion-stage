@@ -22,9 +22,9 @@
     <header class="sticky top-0 z-30 bg-surface border-b border-border-subtle">
       <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
         <div class="flex items-center gap-3">
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-primary-tint border border-primary-soft">
-            <span class="material-symbols-outlined text-primary-dark text-headline-sm" aria-hidden="true">school</span>
-            <span class="font-headline text-label-lg text-primary-dark">Polytech Diamniadio</span>
+          <div class="inline-flex items-center gap-2">
+            <img src="images/embleme-uam.png" alt="Logo de l'Université Amadou Mahtar Mbow" class="h-8 w-auto rounded-sm">
+            <span class="font-headline text-label-lg text-accent">Polytech Diamniadio</span>
           </div>
           <span class="text-border-strong hidden sm:inline">/</span>
           <span class="font-label text-label-md text-text-secondary hidden sm:inline">Espace maître de stage</span>
@@ -72,41 +72,104 @@
     <!-- ================= CONTENU ================= -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-6 py-8 flex flex-col gap-6">
       <div role="tablist" aria-label="Sections maître de stage" class="flex items-center gap-6 border-b border-border-subtle overflow-x-auto">
-        <button type="button" role="tab" data-onglet="stagiaires" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Mes stagiaires</button>
-        <button type="button" role="tab" data-onglet="conventions" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Conventions</button>
-        <button type="button" role="tab" data-onglet="evaluation" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Évaluation</button>
+        <button type="button" role="tab" data-onglet="stagiaires" class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">
+<span class="material-symbols-outlined text-headline-sm" aria-hidden="true">groups</span>Mes stagiaires
+<span id="compteur-onglet-stagiaires" class="hidden px-2 py-0.5 rounded-full bg-primary-tint text-primary-dark font-label text-label-sm tabular-nums"></span></button>
+        <button type="button" role="tab" data-onglet="conventions" class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">
+<span class="material-symbols-outlined text-headline-sm" aria-hidden="true">description</span>Conventions
+<span id="compteur-onglet-conventions" class="hidden px-2 py-0.5 rounded-full bg-primary-tint text-primary-dark font-label text-label-sm tabular-nums"></span></button>
+        <button type="button" role="tab" data-onglet="evaluation" class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">
+<span class="material-symbols-outlined text-headline-sm" aria-hidden="true">grade</span>Évaluation</button>
       </div>
 
-      <!-- ===== ONGLET : stagiaires ===== -->
-      <section id="onglet-stagiaires" role="tabpanel" class="hidden flex flex-col gap-8">
+      <!-- ===== ONGLET : stagiaires (maquette espace_maître_de_stage_version_améliorée) ===== -->
+      <section id="onglet-stagiaires" role="tabpanel" class="hidden flex flex-col gap-6">
         <div id="alerte-stagiaires" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
 
-        <section class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4">
-          <div class="flex items-center justify-between">
-            <h2 class="font-headline text-headline-md text-text-primary">Actions en attente</h2>
-            <span id="compteur-actions" class="px-2.5 py-0.5 rounded-full bg-status-pending-bg text-status-pending-text font-label text-label-sm"></span>
-          </div>
-          <div id="liste-actions" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-          <p id="message-actions" class="hidden font-body text-body-md text-text-secondary">Aucune action en attente.</p>
+        <!-- Rien à faire : un bandeau compact plutôt qu'une grande boîte vide -->
+        <section id="bandeau-a-jour" class="hidden bg-surface border border-border-subtle rounded-lg px-6 py-4 flex items-center gap-2">
+          <span class="material-symbols-outlined text-status-validated text-headline-md" aria-hidden="true">check_circle</span>
+          <p class="font-body text-body-md text-text-primary">
+            <span class="font-label text-label-lg">Aucune action en attente.</span>
+            <span class="text-text-secondary">Tous les dossiers sont à jour.</span>
+          </p>
         </section>
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          <section class="lg:col-span-2 flex flex-col gap-4">
-            <h2 class="font-headline text-headline-md text-text-primary">Mes stagiaires</h2>
-            <div id="liste-stagiaires" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+        <!-- Des choses à faire : la liste des actions (déduites des données) -->
+        <section id="section-actions" class="hidden bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-accent text-headline-md" aria-hidden="true">task_alt</span>
+              <h2 class="font-headline text-headline-md text-text-primary">Actions en attente</h2>
+            </div>
+            <span id="compteur-actions" class="px-2.5 py-0.5 rounded-full bg-accent-tint text-accent-dark font-label text-label-sm"></span>
+          </div>
+          <div id="liste-actions" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Colonne principale : les stagiaires -->
+          <section class="lg:col-span-8 flex flex-col gap-4" aria-labelledby="titre-stagiaires">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-center gap-2">
+                <h2 id="titre-stagiaires" class="font-headline text-headline-lg text-text-primary">Mes stagiaires</h2>
+                <span id="compteur-stagiaires" class="px-2.5 py-0.5 rounded-full bg-surface-muted text-text-secondary font-label text-label-md tabular-nums">0</span>
+              </div>
+              <!-- Filtres : stagiaires.js cache les cartes qui ne correspondent pas -->
+              <div id="filtres-stagiaires" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrer par statut">
+              <button type="button" data-filtre="tous" aria-pressed="true" class="px-3 py-1 rounded-full font-label text-label-md bg-primary-dark text-white">
+                Tous (<span id="nombre-filtre-tous">0</span>)
+              </button>
+              <button type="button" data-filtre="en_cours" aria-pressed="false" class="px-3 py-1 rounded-full font-label text-label-md bg-surface-muted text-text-secondary hover:bg-border-subtle">
+                En cours (<span id="nombre-filtre-en_cours">0</span>)
+              </button>
+              <button type="button" data-filtre="declare" aria-pressed="false" class="px-3 py-1 rounded-full font-label text-label-md bg-surface-muted text-text-secondary hover:bg-border-subtle">
+                En préparation (<span id="nombre-filtre-declare">0</span>)
+              </button>
+              <button type="button" data-filtre="cloture" aria-pressed="false" class="px-3 py-1 rounded-full font-label text-label-md bg-surface-muted text-text-secondary hover:bg-border-subtle">
+                Clôturés (<span id="nombre-filtre-cloture">0</span>)
+              </button>
+              </div>
+            </div>
+            <div id="liste-stagiaires" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch"></div>
             <p id="message-stagiaires" class="hidden font-body text-body-md text-text-secondary">Aucun stagiaire pour le moment.</p>
           </section>
 
-          <aside class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4">
-            <div class="flex items-center gap-2">
-              <span class="material-symbols-outlined text-primary-dark text-headline-sm" aria-hidden="true">help</span>
-              <h2 class="font-headline text-headline-sm text-text-primary">Comment ça marche ?</h2>
-            </div>
-            <ol class="flex flex-col gap-3 text-body-sm text-text-secondary">
-              <li><strong class="text-text-primary">1. Confirmez la convention</strong> : vérifiez les dates, le sujet et les missions du stagiaire.</li>
-              <li><strong class="text-text-primary">2. Suivez les rapports</strong> : consultez les documents déposés.</li>
-              <li><strong class="text-text-primary">3. Évaluez en fin de stage</strong> : déposez l'attestation et remplissez l'évaluation avant la soutenance.</li>
-            </ol>
+          <!-- Colonne de droite : les chiffres, les prochaines échéances, l'aide -->
+          <aside class="lg:col-span-4 flex flex-col gap-4" aria-label="Repères et aide">
+            <article class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4">
+              <header class="flex items-center justify-between gap-2">
+                <h2 class="font-headline text-headline-sm text-text-primary">Prochaines échéances</h2>
+                <span class="material-symbols-outlined text-primary-dark text-headline-md" aria-hidden="true">calendar_today</span>
+              </header>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="bg-background rounded p-3 flex flex-col gap-0.5">
+                  <span id="chiffre-en-cours" class="font-headline text-headline-lg text-text-primary tabular-nums">0</span>
+                  <span class="font-body text-body-sm text-text-secondary">Stage(s) en cours</span>
+                </div>
+                <div class="bg-background rounded p-3 flex flex-col gap-0.5">
+                  <span id="chiffre-preparation" class="font-headline text-headline-lg text-text-primary tabular-nums">0</span>
+                  <span class="font-body text-body-sm text-text-secondary">En préparation</span>
+                </div>
+              </div>
+              <ul id="liste-echeances" class="flex flex-col gap-3 pt-3 border-t border-border-subtle"></ul>
+            </article>
+
+            <!-- <details> : se replie et se déplie sans JavaScript -->
+            <details class="bg-surface border border-border-subtle rounded-lg group">
+              <summary class="p-6 flex items-center justify-between gap-2 cursor-pointer list-none select-none">
+                <span class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-primary-dark text-headline-md" aria-hidden="true">help</span>
+                  <span class="font-headline text-headline-sm text-text-primary">Comment ça marche ?</span>
+                </span>
+                <span class="material-symbols-outlined text-text-secondary text-headline-md transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
+              </summary>
+              <div class="px-6 pb-6 pt-1 flex flex-col gap-2 border-t border-border-subtle font-body text-body-sm text-text-secondary">
+                <p><strong class="text-text-primary">1. Confirmez la convention</strong> : vérifiez les dates, le sujet et les missions du stagiaire.</p>
+                <p><strong class="text-text-primary">2. Suivez le stage</strong> : consultez les jalons, les documents déposés et les visites.</p>
+                <p><strong class="text-text-primary">3. Évaluez en fin de stage</strong> : déposez l'attestation et remplissez l'évaluation avant la soutenance.</p>
+              </div>
+            </details>
           </aside>
         </div>
       </section>
@@ -167,6 +230,8 @@
         <div class="p-4 rounded bg-background border border-border-subtle flex flex-col gap-1">
           <h3 class="font-label text-label-md text-text-primary">Convention (lecture seule)</h3>
           <p id="dossier-convention" class="text-text-secondary whitespace-pre-line"></p>
+          <!-- Le bouton « Télécharger le PDF », ajouté par stagiaires.js quand le PDF existe -->
+          <div id="dossier-convention-pdf" class="mt-2"></div>
         </div>
         <div class="flex flex-col gap-2">
           <h3 class="font-label text-label-md text-text-primary">Jalons</h3>
@@ -217,8 +282,10 @@
           </div>
         </div>
         <footer class="px-6 py-4 bg-background border-t border-border-subtle flex flex-wrap items-center justify-end gap-3">
-          <button type="button" id="bouton-corriger-convention" class="px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">Demander une correction</button>
-          <button type="button" id="bouton-confirmer-convention" disabled class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Confirmer</button>
+          <button type="button" id="bouton-corriger-convention" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit_note</span>Demander une correction</button>
+          <button type="button" id="bouton-confirmer-convention" disabled class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">check</span>Confirmer</button>
         </footer>
       </form>
     </div>
@@ -269,7 +336,8 @@
         </div>
         <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
           <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
-          <button type="submit" id="bouton-enregistrer-evaluation" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Enregistrer l'évaluation</button>
+          <button type="submit" id="bouton-enregistrer-evaluation" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">save</span>Enregistrer l'évaluation</button>
         </footer>
       </form>
     </div>
@@ -300,7 +368,8 @@
         </div>
         <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
           <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
-          <button type="submit" id="bouton-deposer-attestation" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Déposer</button>
+          <button type="submit" id="bouton-deposer-attestation" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">upload_file</span>Déposer</button>
         </footer>
       </form>
     </div>
@@ -323,7 +392,8 @@
         </div>
         <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
           <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
-          <button type="submit" id="bouton-retirer-attestation" class="px-4 py-2 rounded bg-status-refused-text text-white font-label text-label-lg hover:opacity-90 disabled:opacity-60">Retirer</button>
+          <button type="submit" id="bouton-retirer-attestation" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-status-refused-text text-white font-label text-label-lg hover:opacity-90 disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>Retirer</button>
         </footer>
       </form>
     </div>

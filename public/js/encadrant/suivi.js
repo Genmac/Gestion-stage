@@ -6,7 +6,7 @@
 // /stages/:id/visites, /visites/:id/realiser, /visites/:id/annuler, /documents/:id.
 
 import { appelerApi, telechargerFichier } from '../commun/api.js';
-import { creerElement, viderElement, formaterDate, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
+import { creerElement, creerBouton, viderElement, formaterDate, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerBadge, creerBadgeVisite, libelleMode } from './badges.js';
 import { chargerStagesSuivis, dateDuJourADakar, nomEtudiantDuStage } from './donnees.js';
 import { chargerCompteurs } from './compteurs.js';
@@ -30,19 +30,17 @@ function creerLigne() {
   return creerElement('div', 'px-6 py-4 flex flex-wrap items-center justify-between gap-4 hover:bg-background transition-colors duration-state-change');
 }
 
-function creerBouton(texte, classes, auClic) {
-  const bouton = creerElement('button', classes, texte);
-  bouton.type = 'button';
+// creerBouton (socle) met l'icône devant le texte ; ici on ajoute le style et l'action au clic
+function creerBoutonPrincipal(texte, icone, auClic) {
+  const bouton = creerBouton(texte, icone, 'px-4 py-2 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark');
   bouton.addEventListener('click', auClic);
   return bouton;
 }
 
-function creerBoutonPrincipal(texte, auClic) {
-  return creerBouton(texte, 'px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-soft', auClic);
-}
-
-function creerBoutonSecondaire(texte, auClic) {
-  return creerBouton(texte, 'px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted', auClic);
+function creerBoutonSecondaire(texte, icone, auClic) {
+  const bouton = creerBouton(texte, icone, 'px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted');
+  bouton.addEventListener('click', auClic);
+  return bouton;
 }
 
 // Le bloc « badge + deux lignes de texte » du côté gauche d'une ligne
@@ -142,7 +140,7 @@ function creerLigneARelire(jalon) {
     sousTitre = 'Déposé le ' + formaterDateHeure(jalon.dernier_depot);
   }
   ligne.appendChild(creerGauche(creerBadge('À relire', 'attente'), nom + ' — ' + jalon.libelle, sousTitre));
-  ligne.appendChild(creerBoutonPrincipal('Relire', function () {
+  ligne.appendChild(creerBoutonPrincipal('Relire', 'rate_review', function () {
     ouvrirRelecture(jalon);
   }));
   return ligne;
@@ -181,11 +179,11 @@ function creerLigneVisite(element, aujourdhui) {
     const actions = creerElement('div', 'flex items-center gap-2');
     // Le compte rendu n'a de sens qu'une fois la visite faite (le serveur refuse une visite à venir)
     if (visite.date_visite <= aujourdhui) {
-      actions.appendChild(creerBoutonPrincipal('Compte rendu', function () {
+      actions.appendChild(creerBoutonPrincipal('Compte rendu', 'edit_note', function () {
         ouvrirCompteRendu(visite, titre);
       }));
     }
-    actions.appendChild(creerBoutonSecondaire('Annuler', function () {
+    actions.appendChild(creerBoutonSecondaire('Annuler', 'event_busy', function () {
       ouvrirAnnulationVisite(visite, titre);
     }));
     ligne.appendChild(actions);

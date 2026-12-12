@@ -22,9 +22,9 @@
     <header class="sticky top-0 z-30 bg-surface border-b border-border-subtle">
       <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
         <div class="flex items-center gap-3">
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-primary-tint border border-primary-soft">
-            <span class="material-symbols-outlined text-primary-dark text-headline-sm" aria-hidden="true">school</span>
-            <span class="font-headline text-label-lg text-primary-dark">Polytech Diamniadio</span>
+          <div class="inline-flex items-center gap-2">
+            <img src="images/embleme-uam.png" alt="Logo de l'Université Amadou Mahtar Mbow" class="h-8 w-auto rounded-sm">
+            <span class="font-headline text-label-lg text-accent">Polytech Diamniadio</span>
           </div>
           <span class="text-border-strong hidden sm:inline">/</span>
           <span class="font-label text-label-md text-text-secondary hidden sm:inline">Espace encadrant</span>
@@ -74,58 +74,130 @@
 
       <!-- Les 4 compteurs du haut (remplis par js/encadrant) -->
       <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col gap-1">
-          <span class="font-label text-label-md text-text-secondary">Étudiants encadrés</span>
-          <span id="compteur-etudiants" class="font-headline text-display-lg text-text-primary tabular-nums">–</span>
+        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 rounded-lg flex items-center justify-center shrink-0 bg-primary-tint text-primary-dark">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">groups</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-label text-label-md text-text-secondary">Étudiants encadrés</span>
+            <span id="compteur-etudiants" class="font-headline text-display-lg text-text-primary tabular-nums leading-tight">–</span>
+          </div>
         </article>
-        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col gap-1">
-          <span class="font-label text-label-md text-text-secondary">Conventions à valider</span>
-          <span id="compteur-conventions" class="font-headline text-display-lg text-primary-dark tabular-nums">–</span>
+        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 rounded-lg flex items-center justify-center shrink-0 bg-status-pending-bg text-status-pending-text">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">description</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-label text-label-md text-text-secondary">Conventions à valider</span>
+            <span id="compteur-conventions" class="font-headline text-display-lg text-primary-dark tabular-nums leading-tight">–</span>
+          </div>
         </article>
-        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col gap-1">
-          <span class="font-label text-label-md text-text-secondary">Rapports à relire</span>
-          <span id="compteur-rapports" class="font-headline text-display-lg text-accent-dark tabular-nums">–</span>
+        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 rounded-lg flex items-center justify-center shrink-0 bg-accent-tint text-accent-dark">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">rate_review</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-label text-label-md text-text-secondary">Rapports à relire</span>
+            <span id="compteur-rapports" class="font-headline text-display-lg text-accent-dark tabular-nums leading-tight">–</span>
+          </div>
         </article>
-        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col gap-1">
-          <span class="font-label text-label-md text-text-secondary">Visites à planifier</span>
-          <span id="compteur-visites" class="font-headline text-display-lg text-text-primary tabular-nums">–</span>
+        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 rounded-lg flex items-center justify-center shrink-0 bg-status-validated-bg text-status-validated-text">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">event</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-label text-label-md text-text-secondary">Visites à planifier</span>
+            <span id="compteur-visites" class="font-headline text-display-lg text-text-primary tabular-nums leading-tight">–</span>
+          </div>
         </article>
       </section>
 
       <section class="flex flex-col gap-6">
         <div role="tablist" aria-label="Sections encadrant" class="flex items-center gap-6 border-b border-border-subtle overflow-x-auto">
-          <button type="button" role="tab" data-onglet="etudiants" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Mes étudiants</button>
-          <button type="button" role="tab" data-onglet="conventions" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Conventions</button>
-          <button type="button" role="tab" data-onglet="suivi" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Suivi</button>
-          <button type="button" role="tab" data-onglet="soutenances" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Soutenances</button>
+          <button type="button" role="tab" data-onglet="etudiants" class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">
+<span class="material-symbols-outlined text-headline-sm" aria-hidden="true">groups</span>Mes étudiants</button>
+          <button type="button" role="tab" data-onglet="conventions" class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">
+<span class="material-symbols-outlined text-headline-sm" aria-hidden="true">description</span>Conventions</button>
+          <button type="button" role="tab" data-onglet="suivi" class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">
+<span class="material-symbols-outlined text-headline-sm" aria-hidden="true">fact_check</span>Suivi</button>
+          <button type="button" role="tab" data-onglet="soutenances" class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">
+<span class="material-symbols-outlined text-headline-sm" aria-hidden="true">event</span>Soutenances</button>
         </div>
 
-        <!-- ===== ONGLET : etudiants ===== -->
+        <!-- ===== ONGLET : etudiants (même présentation que « Mes stagiaires » du maître de stage) ===== -->
         <section id="onglet-etudiants" role="tabpanel" class="hidden flex flex-col gap-4">
           <div id="alerte-etudiants" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
-          <div class="bg-surface rounded-lg border border-border-subtle shadow-sm overflow-hidden">
-            <div class="p-4 border-b border-border-subtle flex flex-wrap items-center justify-between gap-3">
-              <input type="text" id="champ-recherche-etudiant" placeholder="Rechercher un étudiant..." class="w-72 px-3.5 py-2 rounded border border-border-strong font-body text-body-md">
-              <select id="filtre-filiere" aria-label="Filtrer par filière" class="px-3.5 py-2 rounded border border-border-strong font-body text-body-md">
-                <option value="">Toutes les filières</option>
-              </select>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse">
-                <thead class="bg-surface-muted border-b border-border-subtle">
-                  <tr>
-                    <th class="px-6 py-3 font-label text-label-md text-text-secondary">Étudiant</th>
-                    <th class="px-6 py-3 font-label text-label-md text-text-secondary">Filière</th>
-                    <th class="px-6 py-3 font-label text-label-md text-text-secondary">Entreprise</th>
-                    <th class="px-6 py-3 font-label text-label-md text-text-secondary">Maître de stage</th>
-                    <th class="px-6 py-3 font-label text-label-md text-text-secondary">Statut</th>
-                    <th class="px-6 py-3 font-label text-label-md text-text-secondary">Prochaine échéance</th>
-                  </tr>
-                </thead>
-                <tbody id="liste-etudiants" class="divide-y divide-border-subtle"></tbody>
-              </table>
-            </div>
-            <p id="message-etudiants" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucun étudiant à afficher.</p>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Colonne principale : les étudiants -->
+            <section class="lg:col-span-8 flex flex-col gap-4" aria-labelledby="titre-etudiants">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <h2 id="titre-etudiants" class="font-headline text-headline-lg text-text-primary">Mes étudiants</h2>
+                  <span id="compteur-liste-etudiants" class="px-2.5 py-0.5 rounded-full bg-surface-muted text-text-secondary font-label text-label-md tabular-nums">0</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <input type="text" id="champ-recherche-etudiant" placeholder="Rechercher un étudiant..." class="w-56 px-3.5 py-2 rounded border border-border-strong font-body text-body-md">
+                  <select id="filtre-filiere" aria-label="Filtrer par filière" class="px-3.5 py-2 rounded border border-border-strong font-body text-body-md">
+                    <option value="">Toutes les filières</option>
+                  </select>
+                </div>
+              </div>
+              <!-- Filtres par statut : etudiants.js cache les cartes qui ne correspondent pas -->
+              <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrer par statut">
+                  <button type="button" data-filtre="tous" aria-pressed="true" class="px-3 py-1 rounded-full font-label text-label-md bg-primary-dark text-white">
+                    Tous (<span id="nombre-filtre-tous">0</span>)
+                  </button>
+                  <button type="button" data-filtre="en_cours" aria-pressed="false" class="px-3 py-1 rounded-full font-label text-label-md bg-surface-muted text-text-secondary hover:bg-border-subtle">
+                    En cours (<span id="nombre-filtre-en_cours">0</span>)
+                  </button>
+                  <button type="button" data-filtre="declare" aria-pressed="false" class="px-3 py-1 rounded-full font-label text-label-md bg-surface-muted text-text-secondary hover:bg-border-subtle">
+                    En préparation (<span id="nombre-filtre-declare">0</span>)
+                  </button>
+                  <button type="button" data-filtre="cloture" aria-pressed="false" class="px-3 py-1 rounded-full font-label text-label-md bg-surface-muted text-text-secondary hover:bg-border-subtle">
+                    Clôturés (<span id="nombre-filtre-cloture">0</span>)
+                  </button>
+              </div>
+              <div id="liste-etudiants" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch"></div>
+              <p id="message-etudiants" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucun étudiant à afficher.</p>
+            </section>
+
+            <!-- Colonne de droite : les chiffres, les prochaines échéances, l'aide -->
+            <aside class="lg:col-span-4 flex flex-col gap-4" aria-label="Repères et aide">
+              <article class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4">
+                <header class="flex items-center justify-between gap-2">
+                  <h2 class="font-headline text-headline-sm text-text-primary">Prochaines échéances</h2>
+                  <span class="material-symbols-outlined text-primary-dark text-headline-md" aria-hidden="true">calendar_today</span>
+                </header>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="bg-background rounded p-3 flex flex-col gap-0.5">
+                    <span id="chiffre-en-cours" class="font-headline text-headline-lg text-text-primary tabular-nums">0</span>
+                    <span class="font-body text-body-sm text-text-secondary">Stage(s) en cours</span>
+                  </div>
+                  <div class="bg-background rounded p-3 flex flex-col gap-0.5">
+                    <span id="chiffre-preparation" class="font-headline text-headline-lg text-text-primary tabular-nums">0</span>
+                    <span class="font-body text-body-sm text-text-secondary">En préparation</span>
+                  </div>
+                </div>
+                <ul id="liste-echeances" class="flex flex-col gap-3 pt-3 border-t border-border-subtle"></ul>
+              </article>
+
+              <!-- <details> : se replie et se déplie sans JavaScript -->
+              <details class="bg-surface border border-border-subtle rounded-lg group">
+                <summary class="p-6 flex items-center justify-between gap-2 cursor-pointer list-none select-none">
+                  <span class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-primary-dark text-headline-md" aria-hidden="true">help</span>
+                    <span class="font-headline text-headline-sm text-text-primary">Comment ça marche ?</span>
+                  </span>
+                  <span class="material-symbols-outlined text-text-secondary text-headline-md transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
+                </summary>
+                <div class="px-6 pb-6 pt-1 flex flex-col gap-2 border-t border-border-subtle font-body text-body-sm text-text-secondary">
+                  <p><strong class="text-text-primary">1. Validez les conventions</strong> : après la confirmation du maître de stage, vérifiez le sujet et les missions.</p>
+                  <p><strong class="text-text-primary">2. Suivez le stage</strong> : relisez les rapports déposés, ajoutez des jalons et planifiez au moins une visite.</p>
+                  <p><strong class="text-text-primary">3. Fin de stage</strong> : notez le rapport, puis la soutenance une fois qu'elle a eu lieu.</p>
+                </div>
+              </details>
+            </aside>
           </div>
         </section>
 
@@ -160,7 +232,8 @@
                 <h2 class="font-headline text-headline-md text-text-primary">Rapports et jalons à relire</h2>
                 <p class="font-body text-body-sm text-text-secondary">Documents déposés par vos étudiants, en attente de votre décision.</p>
               </div>
-              <button type="button" id="bouton-ajouter-jalon" class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted">Ajouter un jalon</button>
+              <button type="button" id="bouton-ajouter-jalon" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">add</span>Ajouter un jalon</button>
             </div>
             <div id="liste-a-relire" class="divide-y divide-border-subtle"></div>
             <p id="message-a-relire" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucun rapport à relire.</p>
@@ -169,7 +242,8 @@
           <div class="bg-surface rounded-lg border border-border-subtle shadow-sm">
             <div class="px-6 py-4 border-b border-border-subtle flex flex-wrap items-center justify-between gap-3">
               <h2 class="font-headline text-headline-md text-text-primary">Visites de suivi</h2>
-              <button type="button" id="bouton-planifier-visite" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-soft">Planifier une visite</button>
+              <button type="button" id="bouton-planifier-visite" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">event</span>Planifier une visite</button>
             </div>
             <div id="liste-visites" class="divide-y divide-border-subtle"></div>
             <p id="message-visites" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucune visite pour le moment.</p>
@@ -231,8 +305,10 @@
               <textarea id="champ-motif-convention" rows="4" placeholder="Précisez les corrections attendues..." class="w-full px-3 py-2 rounded border border-border-strong font-body text-body-sm"></textarea>
             </div>
             <div class="flex flex-col gap-2.5">
-              <button type="button" id="bouton-valider-convention" class="w-full px-4 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Valider</button>
-              <button type="button" id="bouton-corriger-convention" class="w-full px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">Demander une correction</button>
+              <button type="button" id="bouton-valider-convention" class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">check</span>Valider</button>
+              <button type="button" id="bouton-corriger-convention" class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit_note</span>Demander une correction</button>
             </div>
           </form>
         </div>
@@ -271,7 +347,8 @@
         </div>
         <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
           <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
-          <button type="submit" id="bouton-enregistrer-note-rapport" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Enregistrer la note</button>
+          <button type="submit" id="bouton-enregistrer-note-rapport" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">save</span>Enregistrer la note</button>
         </footer>
       </form>
     </div>
@@ -291,6 +368,10 @@
       </header>
       <div class="p-6 flex flex-col gap-6">
         <div id="alerte-dossier" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+        <div>
+          <h3 class="font-label text-label-md text-text-secondary mb-2">Convention</h3>
+          <div id="dossier-convention" class="flex flex-col gap-2"></div>
+        </div>
         <div>
           <h3 class="font-label text-label-md text-text-secondary mb-2">Jalons</h3>
           <div id="dossier-jalons" class="flex flex-col gap-2"></div>
@@ -332,7 +413,8 @@
             </div>
             <p id="relecture-date-depot" class="font-body text-body-sm text-text-secondary"></p>
             <div>
-              <button type="button" id="bouton-telecharger-version" class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted">Télécharger</button>
+              <button type="button" id="bouton-telecharger-version" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>Télécharger</button>
             </div>
           </div>
         </div>
@@ -343,8 +425,10 @@
             <p class="font-body text-body-sm text-text-secondary">Facultatif pour valider, obligatoire pour demander une révision.</p>
           </div>
           <div class="flex flex-col gap-2.5">
-            <button type="button" id="bouton-valider-jalon" class="w-full px-4 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Valider</button>
-            <button type="button" id="bouton-a-revoir-jalon" class="w-full px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">À revoir</button>
+            <button type="button" id="bouton-valider-jalon" class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">check</span>Valider</button>
+            <button type="button" id="bouton-a-revoir-jalon" class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">undo</span>À revoir</button>
           </div>
         </div>
       </form>
@@ -378,7 +462,8 @@
         </div>
         <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
           <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
-          <button type="submit" id="bouton-enregistrer-jalon" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Ajouter</button>
+          <button type="submit" id="bouton-enregistrer-jalon" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">add</span>Ajouter</button>
         </footer>
       </form>
     </div>
@@ -416,7 +501,8 @@
         </div>
         <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
           <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
-          <button type="submit" id="bouton-enregistrer-visite" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Planifier</button>
+          <button type="submit" id="bouton-enregistrer-visite" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">event</span>Planifier</button>
         </footer>
       </form>
     </div>
@@ -445,7 +531,8 @@
         </div>
         <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
           <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
-          <button type="submit" id="bouton-enregistrer-compte-rendu" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-dark disabled:opacity-60">Enregistrer</button>
+          <button type="submit" id="bouton-enregistrer-compte-rendu" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">save</span>Enregistrer</button>
         </footer>
       </form>
     </div>
@@ -474,7 +561,37 @@
         </div>
         <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
           <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Retour</button>
-          <button type="submit" id="bouton-confirmer-annulation-visite" class="px-4 py-2 rounded bg-status-refused-text text-white font-label text-label-lg disabled:opacity-60">Annuler la visite</button>
+          <button type="submit" id="bouton-confirmer-annulation-visite" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-status-refused-text text-white font-label text-label-lg disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">event_busy</span>Annuler la visite</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- Modifier la date limite d'un jalon (depuis le dossier de l'étudiant) : pour donner plus de temps, sans pression -->
+  <div id="fenetre-date-jalon" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-date-jalon" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-md overflow-hidden my-4">
+      <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between">
+        <h2 id="titre-date-jalon" class="font-headline text-headline-md text-text-primary">Modifier la date limite</h2>
+        <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <form id="formulaire-date-jalon">
+        <div class="p-6 flex flex-col gap-4">
+          <div id="alerte-date-jalon" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+          <p class="font-body text-body-md text-text-secondary">Jalon : <strong id="nom-jalon-date" class="text-text-primary"></strong></p>
+          <div class="flex flex-col gap-1.5">
+            <label for="champ-nouvelle-date-jalon" class="font-label text-label-md text-text-primary">Nouvelle date limite</label>
+            <input id="champ-nouvelle-date-jalon" type="date" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md tabular-nums">
+          </div>
+          <p class="font-body text-body-sm text-text-secondary">L'étudiant est prévenu par une notification.</p>
+        </div>
+        <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
+          <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
+          <button type="submit" id="bouton-enregistrer-date-jalon" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">save</span>Enregistrer</button>
         </footer>
       </form>
     </div>
