@@ -5,7 +5,7 @@
 // Routes : GET /evaluations/:stageId, PUT /evaluations/:stageId/note-stage.
 
 import { appelerApi } from '../commun/api.js';
-import { creerElement, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
+import { creerElement, creerBouton, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerBadge } from './badges.js';
 import { chargerDossiers, garderStagesEnCours, nomEtudiantDuStage, decrireFiliere } from './donnees.js';
 import { afficherAttestations } from './attestation.js';
@@ -170,19 +170,20 @@ function creerLigneEvaluation(dossier, noteStage) {
   textes.appendChild(creerElement('p', 'font-label text-label-lg text-text-primary', nom + ' — ' + dossier.stage.entreprise_raison_sociale));
 
   let libelleBouton = 'Évaluer';
+  let iconeBouton = 'grade';
   if (noteStage === null) {
     gauche.appendChild(creerBadge('À saisir', 'attente'));
   } else {
     gauche.appendChild(creerBadge('Saisie', 'valide'));
     libelleBouton = 'Modifier';
+    iconeBouton = 'edit';
     const note = String(noteStage.note).replace('.', ',');
     textes.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', 'Note : ' + note + '/20 · enregistrée le ' + formaterDate(noteStage.saisie_le)));
   }
   gauche.appendChild(textes);
   ligne.appendChild(gauche);
 
-  const bouton = creerElement('button', 'px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-dark', libelleBouton);
-  bouton.type = 'button';
+  const bouton = creerBouton(libelleBouton, iconeBouton, 'px-4 py-2 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark');
   bouton.addEventListener('click', function () {
     ouvrirEvaluation(dossier.stage.id, nom, decrireFiliere(dossier.detail), chargerEvaluation);
   });

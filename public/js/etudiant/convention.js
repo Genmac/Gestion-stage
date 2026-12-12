@@ -30,7 +30,7 @@ const NOMBRE_ETAPES = 4;
 
 // Classes des ronds numérotés du bandeau d'étapes (une paire par état)
 const CLASSES_ROND_ACTIF =
-  'w-6 h-6 rounded-full bg-primary text-on-primary font-label text-label-sm flex items-center justify-center shrink-0 font-bold';
+  'w-6 h-6 rounded-full bg-accent text-on-accent font-label text-label-sm flex items-center justify-center shrink-0 font-bold';
 const CLASSES_ROND_FAIT =
   'w-6 h-6 rounded-full bg-status-validated text-white font-label text-label-sm flex items-center justify-center shrink-0';
 const CLASSES_ROND_A_VENIR =
@@ -125,6 +125,16 @@ function afficherResume(ctx) {
       formaterDate(convention.date_fin);
   }
   element('convention-resume-periode').textContent = periode;
+
+  // Sujet, missions, gratification : l'étudiant doit pouvoir les relire après l'envoi
+  const aRenseigner = 'Non renseigné';
+  element('convention-resume-sujet').textContent = convention.sujet || aRenseigner;
+  element('convention-resume-missions').textContent = convention.missions || aRenseigner;
+  let gratification = 'Aucune';
+  if (convention.gratification !== null && convention.gratification !== 0) {
+    gratification = formaterMontant(convention.gratification) + ' / mois';
+  }
+  element('convention-resume-gratification').textContent = gratification;
 }
 
 // Les trois boutons ne s'affichent que si l'action est possible (le serveur vérifie quand même)

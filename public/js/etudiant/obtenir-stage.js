@@ -414,7 +414,8 @@ export function chargerObtenirStage(ctx) {
   if (ctx.convention !== null) {
     texteBouton = 'Voir ma convention';
   }
-  element('bouton-creer-convention').textContent = texteBouton;
+  // Seulement le texte : l'icône du bouton reste
+  element('bouton-creer-convention-texte').textContent = texteBouton;
 }
 
 // À appeler une fois (page.js) : branche les boutons et les formulaires

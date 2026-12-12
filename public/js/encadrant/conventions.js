@@ -4,7 +4,7 @@
 // Routes : GET /conventions/a-traiter, GET /conventions/:id, POST /conventions/:id/valider, POST /conventions/:id/corriger.
 
 import { appelerApi } from '../commun/api.js';
-import { creerElement, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
+import { creerElement, creerBouton, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerBadge } from './badges.js';
 
 const listeConventions = document.getElementById('liste-conventions');
@@ -61,8 +61,9 @@ function nomComplet(personne) {
   return nom;
 }
 
-// Les statuts d'une convention, en français (colonne nouveau_statut de l'historique)
-const LIBELLES_STATUTS = {
+// Les statuts d'une convention, en français (colonne nouveau_statut de l'historique).
+// Exportés : le dossier de l'étudiant (etudiants.js) les affiche aussi.
+export const LIBELLES_STATUTS = {
   brouillon: 'Brouillon',
   soumise: 'Soumise',
   confirmee: 'Confirmée par le maître de stage',
@@ -74,7 +75,7 @@ const LIBELLES_STATUTS = {
   refusee: 'Refusée',
 };
 
-function formaterGratification(montant) {
+export function formaterGratification(montant) {
   if (montant === null || montant === undefined || montant === 0) {
     return 'Aucune gratification';
   }
@@ -94,8 +95,7 @@ function creerLigneConvention(convention) {
   gauche.appendChild(textes);
   ligne.appendChild(gauche);
 
-  const bouton = creerElement('button', 'px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-soft', 'Ouvrir');
-  bouton.type = 'button';
+  const bouton = creerBouton('Ouvrir', 'visibility', 'px-4 py-2 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark');
   bouton.addEventListener('click', function () {
     ouvrirConvention(convention.id);
   });

@@ -3,8 +3,10 @@
 // Routes de B : /api/stages/:id/jalons, /api/stages/:id/visites, /api/jalons/:id/depot, /api/documents/:id.
 
 import { appelerApi, telechargerFichier } from '../commun/api.js';
+import { rendreLigneCliquable, dernierDocumentDuJalon } from '../commun/apercu.js';
 import {
   creerElement,
+  creerBouton,
   viderElement,
   formaterDate,
   afficherErreur,
@@ -75,18 +77,24 @@ function creerLigneJalon(jalon) {
     ),
   );
   if (jalon.statut === 'a_faire' || jalon.statut === 'a_revoir') {
-    const bouton = creerElement(
-      'button',
-      'px-2.5 py-1 rounded bg-primary text-on-primary font-label text-label-sm hover:bg-primary-soft',
+    const bouton = creerBouton(
       'Déposer',
+      'upload_file',
+      'px-2.5 py-1 rounded bg-accent text-on-accent font-label text-label-sm hover:bg-accent-dark',
     );
-    bouton.type = 'button';
-    bouton.addEventListener('click', function () {
+    bouton.addEventListener('click', function (evenement) {
+      evenement.stopPropagation(); // sinon le clic ouvrirait aussi l'aperçu de la ligne
       ouvrirDepotJalon(jalon);
     });
     bas.append(bouton);
   }
   ligne.append(bas);
+
+  // Un jalon déposé ou validé : un clic montre son fichier
+  const fichier = dernierDocumentDuJalon(jalon);
+  if (fichier !== null) {
+    rendreLigneCliquable(ligne, fichier, ligne);
+  }
   return ligne;
 }
 
@@ -132,24 +140,22 @@ function creerLigneDocument(doc, peutRetirer) {
   ligne.append(texte);
 
   const actions = creerElement('div', 'flex items-center gap-1.5 shrink-0');
-  const telechargement = creerElement(
-    'button',
-    'px-2.5 py-1 rounded bg-surface border border-border-strong text-text-primary font-label text-label-sm hover:bg-surface-muted',
+  const telechargement = creerBouton(
     'Télécharger',
+    'download',
+    'px-2.5 py-1 rounded bg-surface border border-border-strong text-text-primary font-label text-label-sm hover:bg-surface-muted',
   );
-  telechargement.type = 'button';
   telechargement.addEventListener('click', function () {
     telecharger(doc);
   });
   actions.append(telechargement);
 
   if (peutRetirer) {
-    const retrait = creerElement(
-      'button',
-      'px-2.5 py-1 rounded bg-surface border border-status-refused text-status-refused-text font-label text-label-sm hover:bg-status-refused-bg',
+    const retrait = creerBouton(
       'Retirer',
+      'delete',
+      'px-2.5 py-1 rounded bg-surface border border-status-refused text-status-refused-text font-label text-label-sm hover:bg-status-refused-bg',
     );
-    retrait.type = 'button';
     retrait.addEventListener('click', function () {
       demanderRetrait(doc);
     });

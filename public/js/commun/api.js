@@ -33,8 +33,9 @@ async function envoyer(chemin, options) {
   }
 }
 
-// Lit une réponse JSON du serveur et renvoie « data », ou lève l'erreur du serveur
-async function lireReponse(reponse) {
+// Lit une réponse JSON du serveur et renvoie « data », ou lève l'erreur du serveur.
+// chemin : l'adresse appelée (sert à reconnaître la requête de connexion).
+async function lireReponse(reponse, chemin) {
   let contenu;
   try {
     contenu = await reponse.json();
@@ -44,10 +45,11 @@ async function lireReponse(reponse) {
   }
 
   // 401 : le jeton a expiré, le compte a été désactivé, ou on s'est déconnecté dans un autre onglet.
-  // On retourne à la connexion, SAUF sur la page de connexion elle-même : là, 401 veut dire
+  // On retourne à la connexion, SAUF pour la requête de connexion elle-même : là, 401 veut dire
   // « mauvais mot de passe », et on laisse l'erreur remonter pour que la page affiche le message.
-  const surPageDeConnexion = window.location.pathname.endsWith('/login.html');
-  if (reponse.status === 401 && !surPageDeConnexion) {
+  // (On regarde la requête, pas le nom de la page : ainsi, toute page de connexion fonctionne.)
+  const estLaConnexion = chemin === '/auth/connexion';
+  if (reponse.status === 401 && !estLaConnexion) {
     deconnecter();
   }
 
@@ -65,7 +67,7 @@ export async function appelerApi(methode, chemin, corps) {
     options.body = JSON.stringify(corps);
   }
   const reponse = await envoyer(chemin, options);
-  return lireReponse(reponse);
+  return lireReponse(reponse, chemin);
 }
 
 // Dépôt d'un fichier (multipart) : le FormData contient le fichier dans le champ « fichier ».
@@ -73,20 +75,24 @@ export async function appelerApi(methode, chemin, corps) {
 export async function envoyerFichier(chemin, donnees) {
   const options = { method: 'POST', headers: creerEnTetes(), body: donnees };
   const reponse = await envoyer(chemin, options);
-  return lireReponse(reponse);
+  return lireReponse(reponse, chemin);
 }
 
 // Téléchargement avec le jeton. Un simple lien <a href> n'enverrait pas le jeton : le serveur répondrait 401.
 // On reçoit le fichier, on crée un lien temporaire vers lui et on « clique » dessus.
-export async function telechargerFichier(chemin, nomFichier) {
+// Lit un fichier protégé (avec le jeton) et renvoie son contenu (un Blob : des octets et leur type, ex. application/pdf).
+// Sert à l'aperçu (apercu.js) et au téléchargement. En cas d'erreur, lève l'erreur du serveur.
+export async function lireFichier(chemin) {
   const reponse = await envoyer(chemin, { method: 'GET', headers: creerEnTetes() });
   if (!reponse.ok) {
     // En cas d'erreur, le serveur répond en JSON : lireReponse lève l'erreur avec son message
-    await lireReponse(reponse);
-    return;
+    await lireReponse(reponse, chemin);
   }
+  return reponse.blob();
+}
 
-  const fichier = await reponse.blob();
+export async function telechargerFichier(chemin, nomFichier) {
+  const fichier = await lireFichier(chemin);
   const adresse = URL.createObjectURL(fichier);
   const lien = document.createElement('a');
   lien.href = adresse;

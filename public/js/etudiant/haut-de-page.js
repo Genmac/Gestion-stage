@@ -1,8 +1,14 @@
-// Le haut de la page, toujours visible : « Bonjour », la barre de progression et « Actions à faire ».
+// Le haut de la page, toujours visible : « Bonjour », le bandeau d'informations du stage,
+// la barre de progression et « Actions à faire ».
 // Tout est DÉDUIT de ce que renvoie le serveur (aucune route en plus). La notification n'est jamais
 // le seul moyen de savoir qu'il y a quelque chose à faire : c'est la règle de l'équipe.
 
-import { creerElement, viderElement, formaterDate } from '../commun/outils.js';
+import {
+  creerElement,
+  creerIcone,
+  viderElement,
+  formaterDate,
+} from '../commun/outils.js';
 import { ouvrirDeclaration } from './obtenir-stage.js';
 import { ouvrirConvention } from './convention.js';
 import { ouvrirDepot, ouvrirDepotJalon } from './depot.js';
@@ -38,38 +44,28 @@ function calculerEtape(ctx) {
   return 0;
 }
 
+// Une étape = une barre de couleur, puis une icône et son nom.
+// Faite : vert et coche ; en cours : bleu et cercle plein ; à venir : gris et cercle vide.
 function creerEtape(nom, etat) {
-  const bloc = creerElement('div', 'flex flex-col gap-2');
-  if (etat === 'a-venir') {
-    bloc.append(creerElement('div', 'h-2 rounded-full bg-surface-muted'));
-    bloc.append(
-      creerElement('span', 'font-label text-label-sm text-text-secondary', nom),
-    );
-    return bloc;
-  }
+  let classesBarre = 'h-2 rounded-full bg-surface-muted border border-border-subtle';
+  let icone = creerIcone('radio_button_unchecked', 'text-border-strong text-headline-sm shrink-0');
+  let classesNom = 'font-label text-label-sm text-text-secondary';
 
-  bloc.append(creerElement('div', 'h-2 rounded-full bg-primary'));
-  const ligne = creerElement('div', 'flex items-center gap-1.5');
-  let icone;
-  let classesNom;
   if (etat === 'fait') {
-    icone = creerElement(
-      'span',
-      'material-symbols-outlined text-status-validated text-headline-sm',
-      'check_circle',
-    );
+    classesBarre = 'h-2 rounded-full bg-status-validated';
+    icone = creerIcone('check_circle', 'text-status-validated text-headline-sm shrink-0');
     classesNom = 'font-label text-label-sm text-text-primary';
-  } else {
-    icone = creerElement(
-      'span',
-      'material-symbols-outlined text-primary-dark text-headline-sm',
-      'radio_button_checked',
-    );
+  }
+  if (etat === 'courant') {
+    classesBarre = 'h-2 rounded-full bg-primary shadow-sm';
+    icone = creerIcone('radio_button_checked', 'text-primary-dark text-headline-sm shrink-0');
     classesNom = 'font-label text-label-sm text-primary-dark font-semibold';
   }
-  icone.setAttribute('aria-hidden', 'true');
+
+  const bloc = creerElement('div', 'flex flex-col gap-2');
+  const ligne = creerElement('div', 'flex items-center gap-1.5');
   ligne.append(icone, creerElement('span', classesNom, nom));
-  bloc.append(ligne);
+  bloc.append(creerElement('div', classesBarre), ligne);
   return bloc;
 }
 
@@ -90,12 +86,49 @@ function afficherProgression(ctx) {
   });
 
   let texte = 'Étape actuelle : Déclarer votre stage';
+  let compteur = 'Pas encore commencé';
   if (termine) {
     texte = 'Stage clôturé';
+    compteur = 'Terminé';
   } else if (etape >= 0) {
     texte = 'Étape actuelle : ' + ETAPES[etape];
+    compteur = 'Étape ' + (etape + 1) + ' sur ' + ETAPES.length;
   }
   document.getElementById('etape-actuelle').textContent = texte;
+  document.getElementById('progression-compteur').textContent = compteur;
+}
+
+// ---------- Le bandeau d'informations ----------
+
+// Entreprise, période et encadrant : caché tant que l'étudiant n'a pas de stage
+function afficherInfos(ctx) {
+  const bandeau = document.getElementById('bandeau-infos');
+  if (ctx.stage === null) {
+    bandeau.classList.add('hidden');
+    return;
+  }
+  bandeau.classList.remove('hidden');
+
+  const entreprise = ctx.stage.entreprise;
+  let texteEntreprise = entreprise.raison_sociale;
+  if (entreprise.ville) {
+    texteEntreprise = texteEntreprise + ' · ' + entreprise.ville;
+  }
+  document.getElementById('info-entreprise').textContent = texteEntreprise;
+
+  // Les dates sont celles de la convention : avant qu'elle les ait, on le dit
+  let periode = 'Fixée dans la convention';
+  if (ctx.convention !== null && ctx.convention.date_debut && ctx.convention.date_fin) {
+    periode =
+      formaterDate(ctx.convention.date_debut) + ' — ' + formaterDate(ctx.convention.date_fin);
+  }
+  document.getElementById('info-periode').textContent = periode;
+
+  let encadrant = 'Pas encore affecté';
+  if (ctx.stage.encadrant !== null) {
+    encadrant = ctx.stage.encadrant.prenom + ' ' + ctx.stage.encadrant.nom;
+  }
+  document.getElementById('info-encadrant').textContent = encadrant;
 }
 
 // ---------- Les actions à faire ----------
@@ -110,6 +143,7 @@ function actionConvention(ctx) {
   if (convention === null) {
     return {
       titre: 'Créer votre convention',
+      icone: 'note_add',
       detail: ctx.stage.entreprise.raison_sociale,
       bouton: 'Créer',
       auClic: function () {
@@ -125,6 +159,7 @@ function actionConvention(ctx) {
     }
     return {
       titre: 'Compléter votre convention',
+      icone: 'edit_document',
       detail: detail,
       bouton: 'Compléter',
       auClic: function () {
@@ -136,6 +171,7 @@ function actionConvention(ctx) {
   if (convention.statut === 'generee') {
     return {
       titre: 'Déposer le scan signé',
+      icone: 'upload_file',
       detail: 'Convention ' + convention.numero,
       bouton: 'Déposer',
       auClic: function () {
@@ -160,6 +196,7 @@ function actionJalon(jalon) {
   }
   return {
     titre: 'Déposer : ' + jalon.libelle,
+    icone: 'upload_file',
     detail: detail,
     bouton: 'Déposer',
     auClic: function () {
@@ -174,6 +211,7 @@ function deduireActions(ctx) {
   if (ctx.stage === null) {
     actions.push({
       titre: 'Déclarer le stage que vous avez obtenu',
+      icone: 'assignment_add',
       detail: "Avec votre preuve d'acceptation",
       bouton: 'Déclarer mon stage',
       auClic: function () {
@@ -206,6 +244,10 @@ function creerLigneAction(action, estPrincipale) {
     'div',
     'flex items-center justify-between gap-3 p-3 rounded bg-background border border-border-subtle',
   );
+  const gauche = creerElement('div', 'flex items-start gap-2.5 min-w-0');
+  gauche.append(
+    creerIcone(action.icone, 'text-primary-dark text-headline-sm mt-0.5 shrink-0'),
+  );
   const texte = creerElement('div', 'min-w-0');
   texte.append(
     creerElement(
@@ -226,13 +268,14 @@ function creerLigneAction(action, estPrincipale) {
     'px-3 py-1.5 rounded bg-surface border border-border-strong text-text-primary font-label text-label-sm hover:bg-surface-muted shrink-0';
   if (estPrincipale) {
     classes =
-      'px-3 py-1.5 rounded bg-primary text-on-primary font-label text-label-sm hover:bg-primary-soft shrink-0';
+      'px-3 py-1.5 rounded bg-accent text-on-accent font-label text-label-sm hover:bg-accent-dark shrink-0';
   }
   const bouton = creerElement('button', classes, action.bouton);
   bouton.type = 'button';
   bouton.addEventListener('click', action.auClic);
 
-  ligne.append(texte, bouton);
+  gauche.append(texte);
+  ligne.append(gauche, bouton);
   return ligne;
 }
 
@@ -280,6 +323,7 @@ function afficherSalutation(ctx) {
 
 export function afficherHautDePage(ctx) {
   afficherSalutation(ctx);
+  afficherInfos(ctx);
   afficherProgression(ctx);
   afficherActions(ctx);
 }

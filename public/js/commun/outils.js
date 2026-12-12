@@ -18,6 +18,23 @@ export function creerElement(balise, classes, texte) {
   return element;
 }
 
+// creerIcone('upload_file') : une icône Material Symbols, à mettre devant le texte d'un bouton.
+// aria-hidden : un lecteur d'écran lit le texte du bouton, pas le nom de l'icône.
+export function creerIcone(nom, classes) {
+  const icone = creerElement('span', 'material-symbols-outlined ' + (classes || 'text-label-lg'), nom);
+  icone.setAttribute('aria-hidden', 'true');
+  return icone;
+}
+
+// creerBouton('Déposer', 'upload_file', 'px-3 …') : un bouton avec son icône puis son texte.
+// Le texte est dans son propre <span> : on peut le changer sans effacer l'icône.
+export function creerBouton(texte, icone, classes) {
+  const bouton = creerElement('button', 'inline-flex items-center gap-1.5 ' + classes);
+  bouton.type = 'button';
+  bouton.append(creerIcone(icone), creerElement('span', '', texte));
+  return bouton;
+}
+
 // Retire tout le contenu d'un élément (avant de redessiner une liste, par exemple)
 export function viderElement(element) {
   element.replaceChildren();
