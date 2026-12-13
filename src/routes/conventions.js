@@ -18,13 +18,13 @@ router.get('/:id', authentifier, conventionsController.lire);
 router.get('/:id/pdf', authentifier, conventionsController.telechargerPdf);
 
 // Partie de l'étudiant
-router.post('/', authentifier, exigerRole('etudiant'), conventionsController.creer);
-router.put('/:id', authentifier, exigerRole('etudiant'), conventionsController.modifier);
-router.post('/:id/soumettre', authentifier, exigerRole('etudiant'), conventionsController.soumettre);
+router.post('/', authentifier, exigerRole('etudiant', 'admin'), conventionsController.creer);
+router.put('/:id', authentifier, exigerRole('etudiant', 'admin'), conventionsController.modifier);
+router.post('/:id/soumettre', authentifier, exigerRole('etudiant', 'admin'), conventionsController.soumettre);
 
 // Le circuit des validateurs
-router.post('/:id/confirmer', authentifier, exigerRole('maitre_stage'), conventionsController.confirmer);
-router.post('/:id/valider', authentifier, exigerRole('encadrant'), conventionsController.valider);
+router.post('/:id/confirmer', authentifier, exigerRole('maitre_stage', 'admin'), conventionsController.confirmer);
+router.post('/:id/valider', authentifier, exigerRole('encadrant', 'admin'), conventionsController.valider);
 router.post('/:id/corriger', authentifier, exigerRole('maitre_stage', 'encadrant', 'admin'), conventionsController.corriger);
 
 // La partie de l'admin
@@ -32,7 +32,7 @@ router.post('/:id/refuser', authentifier, exigerRole('admin'), conventionsContro
 router.post('/:id/generer', authentifier, exigerRole('admin'), conventionsController.generer);
 
 // Le scan signé : l'étudiant le dépose (fichier dans le champ « fichier »), l'admin le valide ou le refuse
-router.post('/:id/scan', authentifier, exigerRole('etudiant'),
+router.post('/:id/scan', authentifier, exigerRole('etudiant', 'admin'),
   upload.single('fichier'), validerContenuFichier,
   conventionsController.deposerScan,
   gererErreurUpload);

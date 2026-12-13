@@ -8,6 +8,7 @@ import {
   creerIcone,
   viderElement,
   formaterDate,
+  decrireLieu,
 } from '../commun/outils.js';
 import { ouvrirDeclaration } from './obtenir-stage.js';
 import { ouvrirConvention } from './convention.js';
@@ -111,8 +112,9 @@ function afficherInfos(ctx) {
 
   const entreprise = ctx.stage.entreprise;
   let texteEntreprise = entreprise.raison_sociale;
-  if (entreprise.ville) {
-    texteEntreprise = texteEntreprise + ' · ' + entreprise.ville;
+  const lieu = decrireLieu(entreprise.ville, entreprise.pays);
+  if (lieu !== '') {
+    texteEntreprise = texteEntreprise + ' · ' + lieu;
   }
   document.getElementById('info-entreprise').textContent = texteEntreprise;
 

@@ -23,13 +23,13 @@ describe('Étape 4a : créer un brouillon (POST /api/conventions)', () => {
   it('la création d\'un brouillon n\'écrit rien dans l\'historique', async () => {
     const lignes = await aide.interrogerBase(
       `SELECT COUNT(*)::int AS nombre FROM historique WHERE objet = 'convention' AND objet_id = $1`,
-      [reponseIdConvention12()]
+      [idConventionAminata()]
     );
     assert.equal(lignes[0].nombre, 0);
   });
 
   it('Aminata complète le brouillon : une gratification de 0 est acceptée (200)', async () => {
-    const reponse = await aide.appeler('PUT', '/api/conventions/12', 'aminata', {
+    const reponse = await aide.appeler('PUT', '/api/conventions/13', 'aminata', {
       missions: 'Analyser les besoins du bureau d\'études.',
       date_debut: '2027-01-05',
       date_fin: '2027-04-05',
@@ -40,7 +40,7 @@ describe('Étape 4a : créer un brouillon (POST /api/conventions)', () => {
   });
 
   it('Aminata ne peut pas soumettre : son maître de stage n\'a pas de compte (409)', async () => {
-    const reponse = await aide.appeler('POST', '/api/conventions/12/soumettre', 'aminata');
+    const reponse = await aide.appeler('POST', '/api/conventions/13/soumettre', 'aminata');
     aide.verifierRefus(reponse, 409);
     assert.match(reponse.json.error.message, /maître de stage/);
   });
@@ -96,9 +96,9 @@ describe('Étape 4a : créer un brouillon (POST /api/conventions)', () => {
   });
 });
 
-// Le brouillon d'Aminata est la 12e convention (le seed en crée 11).
-function reponseIdConvention12() {
-  return 12;
+// Le brouillon d'Aminata est la 13e convention (le seed en crée 12).
+function idConventionAminata() {
+  return 13;
 }
 
 describe('Étape 4b : modifier et soumettre (PUT et POST /soumettre)', () => {
@@ -158,7 +158,7 @@ describe('Étape 4b : modifier et soumettre (PUT et POST /soumettre)', () => {
     assert.equal(ligne.fait_par, 15);
 
     const message = await aide.dernierMessage(9);
-    assert.match(message, /Ousmane Diallo a soumis sa convention/);
+    assert.match(message, /convention de Ousmane Diallo est soumise/);
   });
 
   it('Ousmane : soumettre deux fois (409), modifier après soumission (409)', async () => {
@@ -180,7 +180,7 @@ describe('Étape 4b : modifier et soumettre (PUT et POST /soumettre)', () => {
     assert.equal(ligne.nouveau_statut, 'soumise');
 
     const message = await aide.dernierMessage(8);
-    assert.match(message, /Abdoulaye Gueye a soumis sa convention/);
+    assert.match(message, /convention de Abdoulaye Gueye est soumise/);
   });
 
   it('Fatou : le contenu est figé après la génération (409)', async () => {

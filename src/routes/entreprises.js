@@ -20,8 +20,15 @@ router.get('/', authentifier, entreprisesController.lister);
 router.post(
   '/',
   authentifier,
-  exigerRole('etudiant'),
+  exigerRole('etudiant', 'admin'),
   entreprisesController.proposer,
+);
+
+router.put(
+  '/:id',
+  authentifier,
+  exigerRole('admin'),
+  entreprisesController.modifier,
 );
 
 router.put(

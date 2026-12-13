@@ -1523,7 +1523,7 @@
           }
         },
         {
-          "name": "Ajouter un jalon : l'admin ne peut pas : 403",
+          "name": "Ajouter un jalon : l'admin de toute l'école ne peut pas (il consulte seulement) : 403",
           "event": [
             {
               "listen": "test",
@@ -1542,7 +1542,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_info}}",
+                  "value": "{{jeton_admin_all}}",
                   "type": "string"
                 }
               ]
@@ -2320,7 +2320,7 @@
                   "const reponse = pm.response.json();",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
                   "const jalons = reponse.data;",
-                  "pm.test(\"Les jalons [1, 4, 11, 2, 3], par date limite\", () => pm.expect(jalons.map((j) => j.id)).to.eql([1, 4, 11, 2, 3]));",
+                  "pm.test(\"Les jalons [1, 4, 14, 2, 3], par date limite\", () => pm.expect(jalons.map((j) => j.id)).to.eql([1, 4, 14, 2, 3]));",
                   "pm.test(\"Aucun chemin de fichier dans la réponse\", () => pm.expect(JSON.stringify(jalons)).to.not.include(\"uploads/\"));"
                 ]
               }
@@ -2566,7 +2566,7 @@
           }
         },
         {
-          "name": "Changer la date : l'admin ne peut pas : 403",
+          "name": "Changer la date : l'admin de toute l'école ne peut pas : 403",
           "event": [
             {
               "listen": "test",
@@ -2585,7 +2585,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_info}}",
+                  "value": "{{jeton_admin_all}}",
                   "type": "string"
                 }
               ]
@@ -3169,7 +3169,7 @@
           }
         },
         {
-          "name": "L'admin ne dépose pas : 403",
+          "name": "L'admin de toute l'école ne dépose pas : 403",
           "event": [
             {
               "listen": "test",
@@ -3188,7 +3188,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_info}}",
+                  "value": "{{jeton_admin_all}}",
                   "type": "string"
                 }
               ]
@@ -4163,7 +4163,7 @@
           }
         },
         {
-          "name": "Valider un rapport : l'admin ne peut pas (c'est l'encadrant) : 403",
+          "name": "Valider un rapport : l'admin de toute l'école ne peut pas : 403",
           "event": [
             {
               "listen": "test",
@@ -4172,7 +4172,7 @@
                 "exec": [
                   "pm.test('Statut 403', () => pm.response.to.have.status(403));",
                   "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));",
-                  "pm.test(\"Message : Seul l'encadrant\", () => pm.expect(pm.response.json().error.message).to.include(\"Seul l'encadrant\"));"
+                  "pm.test('Message : il consulte seulement', () => pm.expect(pm.response.json().error.message).to.include('consulte seulement'));"
                 ]
               }
             }
@@ -4183,7 +4183,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_info}}",
+                  "value": "{{jeton_admin_all}}",
                   "type": "string"
                 }
               ]
@@ -5866,7 +5866,7 @@
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
                   "const premiere = reponse.data.notifications[0];",
                   "pm.test(\"Il y a au moins une notification non lue\", () => pm.expect(reponse.data.non_lues).to.above(0));",
-                  "pm.test(\"La plus récente : Rokhaya Mbengue a validé « Attestation de fin de stage »\", () => pm.expect(premiere.message).to.include(\"Rokhaya Mbengue a validé « Attestation de fin de stage »\"));",
+                  "pm.test(\"La plus récente : L'administration (Rokhaya Mbengue) a validé « Attestation de fin de stage »\", () => pm.expect(premiere.message).to.include(\"L'administration (Rokhaya Mbengue) a validé « Attestation de fin de stage »\"));",
                   "pm.test(\"Lien : etudiant.html#mon-stage\", () => pm.expect(premiere.lien).to.equal(\"etudiant.html#mon-stage\"));"
                 ]
               }
@@ -6849,7 +6849,7 @@
       "name": "6. État final",
       "item": [
         {
-          "name": "Cheikh : le jalon 1 (date repoussée à +10 jours, comme le jalon 11) se range après le jalon 4 ; plus aucun fichier dessus ; l'attestation 3 est validée avec ses 2 documents",
+          "name": "Cheikh : le jalon 1 (date repoussée à +10 jours, comme le jalon 14) se range après le jalon 4 ; plus aucun fichier dessus ; l'attestation 3 est validée avec ses 2 documents",
           "event": [
             {
               "listen": "test",
@@ -6859,7 +6859,7 @@
                   "const reponse = pm.response.json();",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
                   "const jalons = reponse.data;",
-                  "pm.test(\"Les jalons [4, 1, 11, 2, 3], par date limite\", () => pm.expect(jalons.map((j) => j.id)).to.eql([4, 1, 11, 2, 3]));",
+                  "pm.test(\"Les jalons [4, 1, 14, 2, 3], par date limite\", () => pm.expect(jalons.map((j) => j.id)).to.eql([4, 1, 14, 2, 3]));",
                   "pm.test(\"Statuts ['a_faire', 'a_faire', 'a_faire', 'a_faire', 'valide']\", () => pm.expect(jalons.map((j) => j.statut)).to.eql([\"a_faire\", \"a_faire\", \"a_faire\", \"a_faire\", \"valide\"]));",
                   "pm.test(\"Nombre de documents par jalon : [0, 0, 0, 0, 2]\", () => pm.expect(jalons.map((j) => j.documents.length)).to.eql([0, 0, 0, 0, 2]));",
                   "pm.test(\"Aucun chemin de fichier dans la réponse\", () => pm.expect(JSON.stringify(jalons)).to.not.include(\"uploads/\"));"

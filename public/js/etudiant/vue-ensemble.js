@@ -2,7 +2,7 @@
 // et la liste « Stages précédents » (stages annulés ou d'années passées).
 
 import { appelerApi } from '../commun/api.js';
-import { creerElement, viderElement, formaterDate } from '../commun/outils.js';
+import { creerElement, viderElement, formaterDate, decrireLieu } from '../commun/outils.js';
 import {
   LIBELLES_STAGE,
   LIBELLES_CONVENTION,
@@ -43,8 +43,9 @@ function afficherCarteStage(ctx) {
   }
 
   let entreprise = stage.entreprise.raison_sociale;
-  if (stage.entreprise.ville) {
-    entreprise += ' — ' + stage.entreprise.ville;
+  const lieu = decrireLieu(stage.entreprise.ville, stage.entreprise.pays);
+  if (lieu !== '') {
+    entreprise += ' — ' + lieu;
   }
   element('vue-stage-entreprise').textContent = entreprise;
 

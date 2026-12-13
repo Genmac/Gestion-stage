@@ -4,11 +4,10 @@
 // ici, on vérifie en plus que le compte est dans la portée de l'admin (services/utilisateurs.js).
 // Pas de suppression de compte : on désactive (une suppression effacerait les stages liés, par ON DELETE CASCADE).
 
-const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
 const utilisateursService = require('../services/utilisateurs');
+const { genererMotDePasseProvisoire, calculerEmpreinte } = require('../services/mots-de-passe');
+const pages = require('../services/pages');
 
-const COUT_BCRYPT = 10;
 const ROLES = ['etudiant', 'encadrant', 'maitre_stage', 'admin'];
 const STATUTS = ['actif', 'desactive'];
 
@@ -172,20 +171,41 @@ async function choisirDepartement(admin, role, corps) {
   return { departementId: departement.id };
 }
 
-// Un mot de passe provisoire de 10 caractères, tiré au hasard avec crypto (fait pour la sécurité,
-// contrairement à Math.random). Sans les caractères qu'on confond à la lecture (0 / O, 1 / l / I).
-function genererMotDePasseProvisoire() {
-  const caracteres = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-  let motDePasse = '';
-  for (let i = 0; i < 10; i++) {
-    motDePasse += caracteres[crypto.randomInt(caracteres.length)];
-  }
-  return motDePasse;
-}
-
 // ---------- Les routes ----------
 
+// Une page de comptes : { comptes, total, page, par_page }. Le filtre « Département » (departement_id)
+// ne sert qu'à l'administration générale ; un admin de département reste dans sa portée.
+async function listerUnePage(req, res, filtres) {
+  const choixPage = pages.lireNumeroDePage(req.query.page);
+  if (choixPage.message !== undefined) {
+    return repondreValidation(res, choixPage.message);
+  }
+  const choixDepartement = await pages.choisirDepartementDuFiltre(req.utilisateur, req.query.departement_id);
+  if (choixDepartement.message !== undefined) {
+    return repondreValidation(res, choixDepartement.message);
+  }
+  const recherche = {
+    portee: null,
+    departementChoisi: null,
+    role: filtres.role,
+    statut: filtres.statut,
+    recherche: filtres.recherche,
+  };
+  if (utilisateursService.estAdminGeneral(req.utilisateur)) {
+    recherche.departementChoisi = choixDepartement.departementId;
+  } else {
+    recherche.portee = req.utilisateur.departement_id;
+  }
+  const total = await utilisateursService.compterComptes(recherche);
+  const comptes = await utilisateursService.listerPageDeComptes(recherche, pages.ELEMENTS_PAR_PAGE, pages.calculerDecalage(choixPage.page));
+  return res.json({
+    success: true,
+    data: { comptes: comptes, total: total, page: choixPage.page, par_page: pages.ELEMENTS_PAR_PAGE },
+  });
+}
+
 // GET /api/utilisateurs?role=etudiant&statut=actif&recherche=faye   (les trois filtres sont facultatifs)
+// Avec ?page=1 (et departement_id pour l'administration générale) : une page de 50, voir listerUnePage.
 async function lister(req, res, next) {
   try {
     const role = texteOuNull(req.query.role);
@@ -202,6 +222,11 @@ async function lister(req, res, next) {
     const filtres = { role: role, statut: statut, recherche: null };
     if (recherche !== null) {
       filtres.recherche = '%' + recherche + '%';
+    }
+
+    // Avec ?page= : l'onglet Utilisateurs, découpé en pages de 50 (voir listerUnePage)
+    if (req.query.page !== undefined) {
+      return listerUnePage(req, res, filtres);
     }
 
     let comptes;
@@ -263,7 +288,7 @@ async function creer(req, res, next) {
     }
 
     const motDePasseProvisoire = genererMotDePasseProvisoire();
-    const empreinte = await bcrypt.hash(motDePasseProvisoire, COUT_BCRYPT);
+    const empreinte = await calculerEmpreinte(motDePasseProvisoire);
     let compteId;
     try {
       compteId = await utilisateursService.creerCompte(lireIdentite(corps), corps.role, choix.departementId, profil, empreinte);
@@ -482,7 +507,7 @@ async function reinitialiserMotDePasse(req, res, next) {
       return repondreConflit(res, 'Pour votre propre compte, utilisez « Changer mon mot de passe ».');
     }
     const motDePasseProvisoire = genererMotDePasseProvisoire();
-    const empreinte = await bcrypt.hash(motDePasseProvisoire, COUT_BCRYPT);
+    const empreinte = await calculerEmpreinte(motDePasseProvisoire);
     await utilisateursService.reinitialiserMotDePasse(compteId, empreinte);
     return res.json({ success: true, data: { id: compteId, mot_de_passe_provisoire: motDePasseProvisoire } });
   } catch (err) {
@@ -491,6 +516,11 @@ async function reinitialiserMotDePasse(req, res, next) {
 }
 
 module.exports = {
+  // Les vérifications d'un compte, réutilisées par l'import CSV (controllers/import-etudiants.js)
+  verifierIdentite,
+  lireIdentite,
+  verifierProfil,
+  lireProfil,
   lister,
   detail,
   creer,

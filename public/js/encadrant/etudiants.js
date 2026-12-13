@@ -1,12 +1,12 @@
 // public/js/encadrant/etudiants.js
 // L'onglet « etudiants » : une carte par stage encadré (recherche par nom, filtres par filière et par statut),
 // les prochaines échéances, et le tiroir « Dossier de stage » (convention, jalons, documents, visites).
-// Routes : GET /stages, GET /stages/:id, GET /stages/:id/jalons, GET /stages/:id/visites, GET /documents/:id.
-// La filière et le maître de stage ne sont pas dans la liste des stages : un appel de détail par étudiant (décidé).
+// Routes : GET /stages et GET /jalons pour les cartes (deux appels, quel que soit le nombre d'étudiants) ;
+// GET /stages/:id, GET /stages/:id/jalons, GET /stages/:id/visites, GET /conventions/:id à l'ouverture d'un dossier.
 
 import { appelerApi, telechargerFichier } from '../commun/api.js';
 import { rendreLigneCliquable, dernierDocumentDuJalon } from '../commun/apercu.js';
-import { creerElement, creerIcone, creerBouton, viderElement, formaterDate, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
+import { creerElement, creerIcone, creerBouton, viderElement, garderLesElementsDuStage, formaterDate, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerBadgeStatutStage, creerBadgeJalon, creerBadgeVisite, libelleMode } from './badges.js';
 import { chargerStagesSuivis, nomEtudiantDuStage } from './donnees.js';
 import { LIBELLES_STATUTS, formaterGratification } from './conventions.js';
@@ -38,28 +38,28 @@ function trouverProchaineEcheance(jalons) {
   return null;
 }
 
-function nomDuMaitreStage(maitreStage) {
-  if (maitreStage.nom === null || maitreStage.nom === undefined) {
-    return 'Non renseigné';
+// Le maître de stage d'une ligne de GET /stages : son compte s'il en a un, sinon le nom saisi par l'étudiant
+function nomDuMaitreStage(stage) {
+  if (stage.maitre_stage_id) {
+    return stage.maitre_stage_prenom + ' ' + stage.maitre_stage_nom;
   }
-  if (maitreStage.prenom) {
-    return maitreStage.prenom + ' ' + maitreStage.nom;
+  if (stage.ms_nom) {
+    return stage.ms_nom;
   }
-  return maitreStage.nom;
+  return 'Non renseigné';
 }
 
-// Lit le détail et les jalons d'un stage, et en fait une ligne du tableau
-async function chargerLigne(stage) {
-  const detail = await appelerApi('GET', '/stages/' + stage.id);
-  const jalons = await appelerApi('GET', '/stages/' + stage.id + '/jalons');
+// Une ligne par étudiant, à partir de son stage et de TOUS les jalons (on garde ceux de son stage)
+function creerLigne(stage, tousLesJalons) {
+  const jalons = garderLesElementsDuStage(tousLesJalons, stage.id);
   let filiere = '';
-  if (detail.etudiant.filiere) {
-    filiere = detail.etudiant.filiere;
+  if (stage.etudiant_filiere) {
+    filiere = stage.etudiant_filiere;
   }
   return {
     stage: stage,
     filiere: filiere,
-    maitreStage: nomDuMaitreStage(detail.maitre_stage),
+    maitreStage: nomDuMaitreStage(stage),
     jalons: jalons,
     prochaine: trouverProchaineEcheance(jalons),
   };
@@ -139,7 +139,7 @@ function creerCarteEtudiant(ligne) {
   haut.appendChild(identite);
 
   const entreprise = creerElement('p', 'inline-flex items-center gap-1 font-body text-body-md text-text-primary');
-  entreprise.append(creerIcone('business', 'text-headline-sm text-primary-dark'), creerElement('span', '', stage.entreprise_raison_sociale + ' · ' + ligne.maitreStage));
+  entreprise.append(creerIcone('business', 'text-headline-sm text-primary-dark'), creerElement('span', '', stage.entreprise_raison_sociale + ' · ' + ligne.maitreStage + ' · ' + stage.annee_universitaire));
   haut.appendChild(entreprise);
   haut.appendChild(creerProgression(ligne));
   carte.appendChild(haut);
@@ -282,7 +282,10 @@ export async function chargerEtudiants() {
   cacherMessage(alerteListe);
   try {
     const stages = await chargerStagesSuivis();
-    lignes = await Promise.all(stages.map(chargerLigne));
+    const tousLesJalons = await appelerApi('GET', '/jalons');
+    lignes = stages.map(function (stage) {
+      return creerLigne(stage, tousLesJalons);
+    });
   } catch (err) {
     afficherErreur(alerteListe, err.message);
     return;

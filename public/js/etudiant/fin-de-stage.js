@@ -1,10 +1,12 @@
 // L'onglet « Fin de stage » : la checklist (rapport final, attestation, note de stage), la soutenance
-// (date, heures, salle) et les deux notes, que l'étudiant voit dès leur saisie.
-// Routes de C : GET /api/evaluations/:stageId, GET /api/soutenances. Les jalons viennent du contexte (B).
+// (date, heures, salle, jury) et les deux notes, que l'étudiant voit dès leur saisie :
+// la note de stage (maître de stage) et le résultat du jury (saisi par l'encadrant, décision du 12 décembre).
+// Routes : GET /api/evaluations/:stageId, GET /api/soutenances. Les jalons viennent du contexte.
 
 import { appelerApi } from '../commun/api.js';
 import { rendreLigneCliquable, dernierDocumentDuJalon } from '../commun/apercu.js';
 import { creerElement, creerBouton, viderElement, formaterDate } from '../commun/outils.js';
+import { creerJurySoutenance, creerResultatJury } from '../commun/soutenance.js';
 import {
   LIBELLES_JALON,
   TONS_JALON,
@@ -152,6 +154,7 @@ function afficherSoutenance(ctx) {
     ligne.append(creerElement('strong', 'text-text-primary', valeur));
     conteneur.append(ligne);
   }
+  conteneur.append(creerJurySoutenance(soutenance));
 }
 
 // ---------- Les notes ----------
@@ -188,22 +191,44 @@ function creerBlocNote(titre, note) {
       ),
     );
   }
-  // Seule la note de stage a des niveaux par critère
-  if (note.niveaux && note.niveaux.length > 0) {
+  // Les niveaux par critère ; ceux que le maître de stage a ajoutés pour cette fiche sont signalés
+  if (note.niveaux.length > 0) {
     const liste = creerElement('ul', 'flex flex-col gap-0.5 mt-1');
     for (const niveau of note.niveaux) {
+      let texte = niveau.critere + ' : ' + LIBELLES_NIVEAU[niveau.niveau];
+      if (niveau.ajoute) {
+        texte = texte + ' (critère ajouté par le maître de stage)';
+      }
       liste.append(
-        creerElement(
-          'li',
-          'font-body text-body-sm text-text-secondary',
-          niveau.critere +
-            ' : ' +
-            (LIBELLES_NIVEAU[niveau.niveau] || niveau.niveau),
-        ),
+        creerElement('li', 'font-body text-body-sm text-text-secondary', texte),
       );
     }
     bloc.append(liste);
   }
+  if (note.missions_realisees) {
+    bloc.append(
+      creerElement(
+        'p',
+        'font-label text-label-sm text-text-primary mt-1',
+        'Missions réalisées',
+      ),
+    );
+    // whitespace-pre-line : les retours à la ligne écrits par le maître de stage sont gardés
+    bloc.append(
+      creerElement(
+        'p',
+        'font-body text-body-sm text-text-secondary whitespace-pre-line',
+        note.missions_realisees,
+      ),
+    );
+  }
+  bloc.append(
+    creerElement(
+      'p',
+      'font-body text-body-sm text-text-secondary',
+      'Saisie par ' + note.saisie_par_nom + ' le ' + formaterDate(note.saisie_le),
+    ),
+  );
   return bloc;
 }
 
@@ -221,7 +246,7 @@ function afficherNotes(notes) {
     return;
   }
   conteneur.append(creerBlocNote('Note de stage', notes.note_stage));
-  conteneur.append(creerBlocNote('Note de rapport', notes.note_rapport));
+  conteneur.append(creerResultatJury(notes.note_jury));
 }
 
 // ---------- L'onglet ----------

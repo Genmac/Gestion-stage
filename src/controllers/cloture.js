@@ -15,8 +15,8 @@ const MESSAGES_MANQUES = {
   rapport_final: 'le rapport final n\'est pas validé',
   attestation: 'l\'attestation n\'est pas validée',
   note_stage: 'la note de stage n\'est pas saisie',
-  note_rapport: 'la note de rapport n\'est pas saisie',
   soutenance: 'la soutenance n\'a pas encore eu lieu',
+  note_jury: 'la note du jury n\'est pas saisie',
 };
 
 // ===================== PETITES FONCTIONS COMMUNES =====================

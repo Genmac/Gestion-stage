@@ -3,12 +3,14 @@
 // avec des filtres, les prochaines échéances, et le tiroir « Dossier stagiaire »
 // (convention en lecture seule, jalons, tous les documents, visites : le dossier complet, comme pour l'encadrant).
 // Les actions en attente sont DÉDUITES des données ; chaque bouton ouvre la fenêtre concernée.
-// Routes : GET /stages (+ détail, jalons, convention : voir donnees.js), GET /conventions/a-traiter,
-// GET /evaluations/a-traiter, GET /stages/:id/visites, GET /documents/:id.
+// Routes : GET /stages et GET /jalons (voir donnees.js), GET /conventions/a-traiter, GET /evaluations/a-traiter :
+// quatre appels pour l'onglet, quel que soit le nombre de stagiaires.
+// À l'ouverture d'un dossier : GET /stages/:id (documents), GET /conventions/:id, GET /stages/:id/visites,
+// et GET /documents/:id pour un téléchargement.
 
 import { appelerApi, telechargerFichier } from '../commun/api.js';
 import { rendreLigneCliquable, dernierDocumentDuJalon } from '../commun/apercu.js';
-import { creerElement, creerIcone, creerBouton, viderElement, formaterDate, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre } from '../commun/outils.js';
+import { creerElement, creerIcone, creerBouton, viderElement, formaterDate, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerBadgeStagiaire, creerBadgeJalon, creerBadgeVisite, libelleMode, afficherCompteurOnglet } from './badges.js';
 import { chargerDossiers, garderStagesEnCours, dateDuJourADakar, nomEtudiantDuStage, decrireFiliere, trouverAttestation, attestationADeposer, trouverDossierParStage } from './donnees.js';
 import { ouvrirConvention, formaterGratification } from './conventions.js';
@@ -48,7 +50,7 @@ function actionsConventions(conventions) {
   return conventions.map(function (convention) {
     return {
       titre: 'Confirmer la convention de ' + convention.etudiant_prenom + ' ' + convention.etudiant_nom,
-      sousTitre: convention.entreprise,
+      sousTitre: convention.entreprise + ' · ' + convention.annee_universitaire,
       bouton: 'Confirmer',
       icone: 'check',
       auClic: function () {
@@ -94,7 +96,7 @@ function actionsEvaluations(stagesAEvaluer, dossiers) {
         const dossier = trouverDossierParStage(dossiers, stage.stage_id);
         let filiere = '';
         if (dossier !== null) {
-          filiere = decrireFiliere(dossier.detail);
+          filiere = decrireFiliere(dossier.stage);
         }
         ouvrirEvaluation(stage.stage_id, nom, filiere, chargerStagiaires);
       },
@@ -233,7 +235,7 @@ function creerCarteStagiaire(dossier, aujourdhui) {
 
   const identite = creerElement('div');
   identite.appendChild(creerElement('h3', 'font-headline text-headline-sm text-text-primary', nomEtudiantDuStage(stage)));
-  identite.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', decrireFiliere(dossier.detail)));
+  identite.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', decrireFiliere(dossier.stage) + ' · ' + stage.annee_universitaire));
   haut.appendChild(identite);
 
   // Le sujet vient de la convention : avant qu'elle soit remplie, on donne le poste déclaré
@@ -395,10 +397,25 @@ function decrireConvention(convention) {
   return lignes.join('\n');
 }
 
+// Une convention confirmée, pas encore validée par l'encadrant : le maître de stage peut encore
+// la renvoyer en correction s'il voit une erreur (décision du 12 décembre)
+function afficherBoutonCorrection(convention) {
+  if (convention === null || convention.statut !== 'confirmee') {
+    return;
+  }
+  const bouton = creerBouton('Demander une correction', 'edit_note', 'px-3 py-1.5 rounded border border-border-strong text-text-primary font-label text-label-sm hover:bg-surface-muted');
+  bouton.addEventListener('click', function () {
+    fermerFenetre('fenetre-dossier-stagiaire');
+    ouvrirConvention(convention.id, chargerStagiaires, 'corriger');
+  });
+  document.getElementById('dossier-convention-pdf').appendChild(bouton);
+}
+
 // Le PDF n'existe qu'à partir de la génération : avant, pas de bouton
 function afficherBoutonPdf(convention) {
   const zone = document.getElementById('dossier-convention-pdf');
   viderElement(zone);
+  afficherBoutonCorrection(convention);
   const statutsAvecPdf = ['generee', 'signee', 'validee'];
   if (convention === null || !statutsAvecPdf.includes(convention.statut)) {
     return;
@@ -513,21 +530,30 @@ function afficherVisites(visites) {
   }
 }
 
+// Le tiroir lit ce que la carte n'a pas : la convention complète (gratification, missions, numéro),
+// les documents et les visites. Trois appels, pour ce seul stagiaire.
 async function ouvrirDossier(dossier) {
   cacherMessage(alerteDossier);
   cacherMessage(alerteOnglet);
+  let detail;
   let visites;
+  let convention = null;
   try {
+    detail = await appelerApi('GET', '/stages/' + dossier.stage.id);
     visites = await appelerApi('GET', '/stages/' + dossier.stage.id + '/visites');
+    if (dossier.convention !== null) {
+      convention = await appelerApi('GET', '/conventions/' + dossier.convention.id);
+    }
   } catch (err) {
     afficherErreur(alerteOnglet, err.message);
     return;
   }
   document.getElementById('titre-dossier').textContent = nomEtudiantDuStage(dossier.stage) + ' — Dossier stagiaire';
-  document.getElementById('dossier-convention').textContent = decrireConvention(dossier.convention);
-  afficherBoutonPdf(dossier.convention);
+  document.getElementById('sous-titre-dossier').textContent = dossier.stage.entreprise_raison_sociale + ' · ' + dossier.stage.annee_universitaire;
+  document.getElementById('dossier-convention').textContent = decrireConvention(convention);
+  afficherBoutonPdf(convention);
   afficherJalons(dossier.jalons);
-  afficherDocuments(dossier.detail);
+  afficherDocuments(detail);
   afficherVisites(visites);
   ouvrirFenetre('fenetre-dossier-stagiaire');
 }

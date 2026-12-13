@@ -80,8 +80,41 @@ async function retirerDocument(document, jalon, auteurId) {
   }
 }
 
+// Retirer une ANCIENNE version d'un jalon (pas la dernière) : seul l'admin le peut (document confidentiel,
+// mauvais fichier). Le jalon garde son statut, puisque son dernier fichier ne change pas.
+async function retirerAncienneVersion(document, jalon, auteurId) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `DELETE FROM documents
+       WHERE id = $1`,
+      [document.id],
+    );
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'jalon', $2, $3, $3, $4, $5)`,
+      [
+        jalon.stage_id,
+        jalon.id,
+        jalon.statut,
+        `Ancienne version retirée : ${document.nom_original}`,
+        auteurId,
+      ],
+    );
+    await client.query('COMMIT');
+    return true;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   lireDocument,
   trouverDernierDocumentDuJalon,
   retirerDocument,
+  retirerAncienneVersion,
 };

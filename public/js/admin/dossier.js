@@ -1,0 +1,211 @@
+// public/js/admin/dossier.js
+// Le tiroir « Dossier de stage » de l'admin : tout le dossier d'un stage sur un seul écran,
+// et toutes les actions que l'admin du département peut faire à la place des autres (décidé le 12 décembre).
+// Les parties du dossier sont dans plusieurs fichiers : dossier-suivi.js (jalons, visites),
+// dossier-notes.js (notes), dossier-personnes.js (encadrant, maître de stage), conventions.js (convention).
+// L'admin « ALL » voit le même dossier, sans aucun bouton (peutEcrire).
+
+import { appelerApi } from '../commun/api.js';
+import { creerElement, viderElement, formaterDate, formaterDateHeure, decrireLieu, ouvrirFenetre, fermerFenetre, cacherMessage, afficherErreur, raccourcirListe } from '../commun/outils.js';
+import { creerBadgeStatutStage, creerBadgeStatutConvention, creerPetitBouton, nomComplet } from './badges.js';
+import { peutEcrire } from './etat.js';
+import { demanderConfirmation } from './confirmation.js';
+import { ouvrirConvention, ouvrirContenuConvention } from './conventions.js';
+import { definirDossier } from './etat-dossier.js';
+import { afficherJalons, afficherVisites } from './dossier-suivi.js';
+import { afficherNotes } from './dossier-notes.js';
+import { ouvrirChoixEncadrant, ouvrirChoixMaitreStage } from './dossier-personnes.js';
+
+const alerte = document.getElementById('alerte-dossier-stage');
+const zoneInformations = document.getElementById('dossier-informations');
+const zoneConvention = document.getElementById('dossier-convention');
+const zoneHistorique = document.getElementById('dossier-historique');
+const zoneActions = document.getElementById('actions-dossier-stage');
+const boutonAjouterJalon = document.getElementById('bouton-dossier-ajouter-jalon');
+const boutonPlanifierVisite = document.getElementById('bouton-dossier-planifier-visite');
+
+// ===================== Les informations =====================
+
+// Une ligne « Nom : valeur », avec un petit bouton à droite si besoin
+function creerLigne(nom, valeur, bouton) {
+  const ligne = creerElement('div', 'flex flex-wrap items-center justify-between gap-2');
+  const texte = creerElement('p', 'font-body text-body-sm text-text-secondary', nom + ' : ');
+  texte.appendChild(creerElement('strong', 'text-text-primary', valeur));
+  ligne.appendChild(texte);
+  if (bouton) {
+    ligne.appendChild(bouton);
+  }
+  return ligne;
+}
+
+function creerBoutonEncadrant(dossier) {
+  if (!peutEcrire() || dossier.statut === 'cloture' || dossier.statut === 'annule') {
+    return null;
+  }
+  const texte = dossier.encadrant === null ? 'Affecter' : 'Changer';
+  return creerPetitBouton(texte, 'person_edit', 'secondaire', () => ouvrirChoixEncadrant(dossier));
+}
+
+function creerBoutonMaitreStage(dossier) {
+  if (!peutEcrire() || dossier.maitre_stage.a_un_compte || dossier.statut === 'cloture' || dossier.statut === 'annule') {
+    return null;
+  }
+  return creerPetitBouton('Rattacher un compte', 'link', 'secondaire', () => ouvrirChoixMaitreStage(dossier));
+}
+
+function afficherInformations(dossier) {
+  viderElement(zoneInformations);
+  const etudiant = dossier.etudiant;
+  const encadrant = dossier.encadrant === null ? 'Pas encore affecté' : nomComplet(dossier.encadrant.prenom, dossier.encadrant.nom, '');
+  const maitre = dossier.maitre_stage;
+  const nomMaitre = nomComplet(maitre.prenom, maitre.nom, 'Non renseigné') + (maitre.a_un_compte ? '' : ' (sans compte)');
+  zoneInformations.append(
+    creerLigne('Statut', '', creerBadgeStatutStage(dossier.statut)),
+    creerLigne('Étudiant', nomComplet(etudiant.prenom, etudiant.nom, '') + ' · ' + (etudiant.matricule || 'sans matricule')),
+    creerLigne('Formation', [etudiant.filiere, etudiant.niveau, etudiant.departement].filter(Boolean).join(' · ')),
+    creerLigne('Entreprise', dossier.entreprise.raison_sociale + ' · ' + decrireLieu(dossier.entreprise.ville, dossier.entreprise.pays)),
+    creerLigne('Poste', dossier.poste + ' · accepté le ' + formaterDate(dossier.date_acceptation)),
+    creerLigne('Encadrant', encadrant, creerBoutonEncadrant(dossier)),
+    creerLigne('Maître de stage', nomMaitre, creerBoutonMaitreStage(dossier))
+  );
+  if (dossier.motif_annulation) {
+    zoneInformations.appendChild(creerLigne('Motif de l\'annulation', dossier.motif_annulation));
+  }
+}
+
+// ===================== La convention =====================
+
+function afficherConvention(dossier, recharger) {
+  viderElement(zoneConvention);
+  const ligne = creerElement('div', 'flex flex-wrap items-center justify-between gap-2');
+  if (dossier.convention === null) {
+    ligne.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', 'Pas encore de convention.'));
+    if (peutEcrire() && dossier.statut === 'declare') {
+      ligne.appendChild(creerPetitBouton('Créer la convention', 'note_add', 'secondaire', () => ouvrirContenuConvention(null, dossier.id, recharger)));
+    }
+  } else {
+    ligne.appendChild(creerBadgeStatutConvention(dossier.convention.statut));
+    ligne.appendChild(creerPetitBouton('Ouvrir la convention', 'description', 'secondaire', () => ouvrirConvention(dossier.convention.id, recharger)));
+  }
+  zoneConvention.appendChild(ligne);
+}
+
+// ===================== L'historique =====================
+
+function afficherHistorique(lignes) {
+  viderElement(zoneHistorique);
+  if (lignes.length === 0) {
+    zoneHistorique.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', 'Rien pour l\'instant.'));
+  }
+  for (const ligne of lignes) {
+    const bloc = creerElement('div', 'border-l-2 border-border-subtle pl-3 flex flex-col gap-0.5');
+    const changement = ligne.objet + ' : ' + (ligne.ancien_statut || '—') + ' → ' + ligne.nouveau_statut;
+    bloc.appendChild(creerElement('p', 'font-label text-label-md text-text-primary', changement));
+    bloc.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary',
+      formaterDateHeure(ligne.fait_le) + ' · ' + nomComplet(ligne.fait_par_prenom, ligne.fait_par_nom, 'Système')));
+    if (ligne.commentaire) {
+      bloc.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', '« ' + ligne.commentaire + ' »'));
+    }
+    zoneHistorique.appendChild(bloc);
+  }
+  raccourcirListe(zoneHistorique, 5, 'Voir tout l\'historique');
+}
+
+// ===================== Les actions sur le stage =====================
+
+// action : appel au serveur ; le motif vient de la fenêtre de confirmation
+function creerBoutonStage(texte, icone, genre, options, chemin, recharger) {
+  return creerPetitBouton(texte, icone, genre, function () {
+    demanderConfirmation(options, async function (motif) {
+      await appelerApi('PUT', chemin, { motif: motif });
+      await recharger();
+    });
+  });
+}
+
+// Supprimer définitivement un stage annulé : le dossier n'existe plus, on ferme le tiroir
+// et on redessine seulement l'onglet qui l'avait ouvert.
+function creerBoutonSupprimer(dossier, apres) {
+  return creerPetitBouton('Supprimer définitivement', 'delete_forever', 'danger', function () {
+    const options = {
+      titre: 'Supprimer définitivement ce stage',
+      texte: 'Tout le dossier sera effacé : convention, jalons, fichiers, visites, notes, soutenances et historique. '
+        + 'Cette action est irréversible. L\'étudiant sera prévenu.',
+      bouton: 'Supprimer définitivement',
+      motif: 'aucun',
+    };
+    demanderConfirmation(options, async function () {
+      await appelerApi('DELETE', '/stages/' + dossier.id);
+      fermerFenetre('fenetre-dossier-stage');
+      await apres();
+    });
+  });
+}
+
+function afficherActions(dossier, recharger, apres) {
+  viderElement(zoneActions);
+  const chemin = '/stages/' + dossier.id;
+  // Un stage annulé : l'admin le rouvre (il revient à l'étape d'avant l'annulation) ou le supprime
+  if (dossier.statut === 'annule') {
+    zoneActions.appendChild(creerBoutonStage('Rouvrir le stage', 'restart_alt', 'principal',
+      { titre: 'Rouvrir le stage', texte: 'Le stage reviendra à l\'étape où il était avant l\'annulation. Une convention refusée repassera « à corriger ». L\'étudiant sera prévenu.', bouton: 'Rouvrir', motif: 'aucun' },
+      chemin + '/rouvrir', recharger));
+    zoneActions.appendChild(creerBoutonSupprimer(dossier, apres));
+  }
+  if (dossier.statut === 'declare' || dossier.statut === 'en_cours') {
+    zoneActions.appendChild(creerBoutonStage('Annuler le stage', 'cancel', 'danger',
+      { titre: 'Annuler le stage', texte: 'Le stage sera annulé (rupture, abandon…). Sa soutenance planifiée sera annulée aussi.', bouton: 'Annuler le stage', motif: 'obligatoire' },
+      chemin + '/annuler', recharger));
+  }
+  if (dossier.statut === 'en_cours') {
+    zoneActions.appendChild(creerBoutonStage('Clôturer le stage', 'lock', 'principal',
+      { titre: 'Clôturer le stage', texte: 'Le dossier sera figé. Le serveur vérifie qu\'il ne manque rien (rapport final, attestation, notes, soutenance).', bouton: 'Clôturer', motif: 'aucun' },
+      chemin + '/cloturer', recharger));
+  }
+  if (dossier.statut === 'cloture') {
+    zoneActions.appendChild(creerBoutonStage('Annuler la clôture', 'lock_open', 'secondaire',
+      { titre: 'Annuler la clôture', texte: 'Le stage redeviendra « en cours » et pourra de nouveau être modifié.', bouton: 'Annuler la clôture', motif: 'facultatif' },
+      chemin + '/decloturer', recharger));
+  }
+}
+
+// ===================== Ouvrir et redessiner le dossier =====================
+
+async function chargerDossier(stageId, apres) {
+  const recharger = async function () {
+    await chargerDossier(stageId, apres);
+    await apres();
+  };
+  definirDossier(stageId, recharger);
+  const dossier = await appelerApi('GET', '/stages/' + stageId);
+  const jalons = await appelerApi('GET', '/stages/' + stageId + '/jalons');
+  const visites = await appelerApi('GET', '/stages/' + stageId + '/visites');
+  const evaluation = await appelerApi('GET', '/evaluations/' + stageId);
+  const historique = await appelerApi('GET', '/stages/' + stageId + '/historique');
+
+  const nomEtudiant = nomComplet(dossier.etudiant.prenom, dossier.etudiant.nom, '');
+  document.getElementById('titre-dossier-stage').textContent = nomEtudiant;
+  document.getElementById('sous-titre-dossier-stage').textContent = dossier.entreprise.raison_sociale + ' · ' + dossier.annee_universitaire;
+  const enCours = dossier.statut === 'en_cours';
+  boutonAjouterJalon.classList.toggle('hidden', !enCours || !peutEcrire());
+  boutonPlanifierVisite.classList.toggle('hidden', !enCours || !peutEcrire());
+
+  afficherInformations(dossier);
+  afficherConvention(dossier, recharger);
+  afficherJalons(jalons);
+  afficherVisites(visites);
+  afficherNotes(stageId, evaluation, nomEtudiant, enCours, recharger);
+  afficherHistorique(historique);
+  afficherActions(dossier, recharger, apres);
+}
+
+// stageId : le stage à montrer ; apres : redessiner l'onglet qui a ouvert le dossier, après chaque action
+export async function ouvrirDossier(stageId, apres) {
+  cacherMessage(alerte);
+  ouvrirFenetre('fenetre-dossier-stage');
+  try {
+    await chargerDossier(stageId, apres);
+  } catch (err) {
+    afficherErreur(alerte, err.message);
+  }
+}

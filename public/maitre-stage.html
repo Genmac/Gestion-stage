@@ -220,6 +220,7 @@
       <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
         <div>
           <h2 id="titre-dossier" class="font-headline text-headline-md text-text-primary">Dossier stagiaire</h2>
+          <p id="sous-titre-dossier" class="font-body text-body-sm text-text-secondary"></p>
         </div>
         <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
           <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
@@ -231,7 +232,7 @@
           <h3 class="font-label text-label-md text-text-primary">Convention (lecture seule)</h3>
           <p id="dossier-convention" class="text-text-secondary whitespace-pre-line"></p>
           <!-- Le bouton « Télécharger le PDF », ajouté par stagiaires.js quand le PDF existe -->
-          <div id="dossier-convention-pdf" class="mt-2"></div>
+          <div id="dossier-convention-pdf" class="mt-2 flex flex-wrap gap-2"></div>
         </div>
         <div class="flex flex-col gap-2">
           <h3 class="font-label text-label-md text-text-primary">Jalons</h3>
@@ -251,7 +252,7 @@
 
   <!-- Confirmer une convention (maquette confirmer_conventionbymaitredestage) -->
   <div id="fenetre-confirmer-convention" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
-    <div role="dialog" aria-modal="true" aria-labelledby="titre-confirmer-convention" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-2xl overflow-hidden my-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-confirmer-convention" class="fenetre-centree bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-2xl overflow-hidden my-4">
       <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
         <div>
           <h2 id="titre-confirmer-convention" class="font-headline text-headline-md text-text-primary">Confirmer la convention</h2>
@@ -272,7 +273,8 @@
             <div class="sm:col-span-2"><span class="text-text-secondary">Sujet :</span> <strong id="convention-sujet" class="text-text-primary"></strong></div>
             <div class="sm:col-span-2"><span class="text-text-secondary">Missions :</span> <span id="convention-missions" class="whitespace-pre-line"></span></div>
           </div>
-          <label class="flex items-center gap-3 cursor-pointer">
+          <p id="texte-correction-convention" class="hidden px-4 py-3 rounded bg-status-pending-bg border border-status-pending text-status-pending-text font-label text-label-sm">Vous avez déjà confirmé cette convention. Tant que l'encadrant ne l'a pas validée, vous pouvez la renvoyer à l'étudiant pour correction : l'étudiant et l'encadrant seront prévenus.</p>
+          <label id="zone-case-confirmation" class="flex items-center gap-3 cursor-pointer">
             <input type="checkbox" id="case-confirmation" class="rounded border-border-strong text-primary focus:ring-primary">
             <span class="font-label text-label-md text-text-primary">Je confirme l'exactitude de ces informations</span>
           </label>
@@ -293,7 +295,7 @@
 
   <!-- Évaluation du stagiaire (maquette evaluationbymaitredestage) : les critères viennent du serveur, pas du HTML -->
   <div id="fenetre-evaluation-stage" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
-    <div role="dialog" aria-modal="true" aria-labelledby="titre-evaluation" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-3xl overflow-hidden my-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-evaluation" class="fenetre-centree bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-3xl overflow-hidden my-4">
       <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
         <div>
           <h2 id="titre-evaluation" class="font-headline text-headline-md text-text-primary">Évaluation du stagiaire</h2>
@@ -308,7 +310,7 @@
           <div id="alerte-evaluation-fenetre" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
           <div class="flex items-center gap-2.5 px-4 py-3 rounded bg-status-pending-bg border border-status-pending text-status-pending-text">
             <span class="material-symbols-outlined text-headline-sm shrink-0" aria-hidden="true">info</span>
-            <span class="font-label text-label-sm">Vous pourrez modifier cette évaluation jusqu'à la clôture du stage. L'étudiant la voit dès qu'elle est enregistrée.</span>
+            <span class="font-label text-label-sm">Vous pourrez modifier cette évaluation jusqu'à la clôture du stage. L'étudiant la voit dès qu'elle est enregistrée. L'enregistrement depuis votre compte vaut signature.</span>
           </div>
           <div id="zone-criteres" class="rounded-lg border border-border-subtle overflow-x-auto">
             <table class="w-full text-left border-collapse">
@@ -320,10 +322,21 @@
                   <th class="px-2 py-3 text-center font-label text-label-sm text-text-secondary">Assez bien</th>
                   <th class="px-2 py-3 text-center font-label text-label-sm text-text-secondary">Bien</th>
                   <th class="px-2 py-3 text-center font-label text-label-sm text-text-secondary">Très bien</th>
+                  <th class="px-2 py-3"><span class="sr-only">Retirer</span></th>
                 </tr>
               </thead>
               <tbody id="corps-criteres" class="divide-y divide-border-subtle text-body-sm"></tbody>
             </table>
+          </div>
+          <!-- Critères ajoutés par le maître de stage : pour cette fiche seulement (décision du 12 décembre) -->
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" id="bouton-ajouter-critere" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">add</span><span>Ajouter un critère</span></button>
+            <span class="font-body text-body-sm text-text-secondary">Pour cette évaluation seulement (10 au plus).</span>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="champ-missions-realisees" class="font-label text-label-md text-text-primary">Missions réalisées (facultatif)</label>
+            <textarea id="champ-missions-realisees" rows="4" maxlength="4000" placeholder="Les missions que le stagiaire a menées pendant le stage" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
           </div>
           <div class="flex flex-col gap-1.5">
             <label for="champ-note-stage" class="font-label text-label-md text-text-primary">Note sur 20</label>
@@ -331,7 +344,7 @@
           </div>
           <div class="flex flex-col gap-1.5">
             <label for="champ-appreciation-stage" class="font-label text-label-md text-text-primary">Appréciation du maître de stage (facultative)</label>
-            <textarea id="champ-appreciation-stage" rows="3" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
+            <textarea id="champ-appreciation-stage" rows="3" maxlength="2000" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
           </div>
         </div>
         <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
@@ -345,7 +358,7 @@
 
   <!-- Déposer l'attestation (maquette deposer_document : le type est fixé par le jalon, pas de glisser-déposer) -->
   <div id="fenetre-deposer-attestation" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
-    <div role="dialog" aria-modal="true" aria-labelledby="titre-deposer-attestation" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-xl overflow-hidden my-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-deposer-attestation" class="fenetre-centree bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-xl overflow-hidden my-4">
       <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
         <div>
           <h2 id="titre-deposer-attestation" class="font-headline text-headline-md text-text-primary">Déposer l'attestation</h2>
@@ -377,7 +390,7 @@
 
   <!-- Retirer l'attestation (même fenêtre que « Retirer ce fichier ? » de etudiant.html) -->
   <div id="fenetre-retirer-attestation" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4">
-    <div role="dialog" aria-modal="true" aria-labelledby="titre-retirer-attestation" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-md overflow-hidden">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-retirer-attestation" class="fenetre-centree bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-md overflow-hidden">
       <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
         <h2 id="titre-retirer-attestation" class="font-headline text-headline-md text-text-primary">Retirer l'attestation ?</h2>
         <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">

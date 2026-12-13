@@ -1,4 +1,4 @@
-// Requêtes SQL des stages : les listes (une requête écrite en entier par rôle),
+// Requêtes SQL des stages : les listes (une requête par rôle),
 // le détail d'un dossier, son historique, et les écritures (affecter l'encadrant,
 // rattacher le maître de stage, annuler), chacune dans une transaction.
 // Le service ne vérifie aucun droit : le contrôleur l'a déjà fait (voir services/acces.js).
@@ -6,24 +6,38 @@
 const db = require('../config/db');
 
 // ---------- Les listes de stages ----------
-// Les cinq requêtes ont les mêmes colonnes ; seule la ligne WHERE change.
-// On les répète volontairement plutôt que de fabriquer la requête morceau par morceau :
-// chacune se lit seule, du début à la fin.
-// LEFT JOIN : un stage peut n'avoir ni encadrant, ni convention (la ligne doit sortir quand même).
+// Les cinq requêtes (une par rôle) ont les mêmes colonnes et les mêmes jointures ; seule la ligne WHERE change.
+// Colonnes et jointures sont donc écrites une seule fois, dans deux textes fixes, jamais une donnée de
+// l'utilisateur (même exception que COLONNES_SOUTENANCE dans services/soutenances.js).
+// Elles donnent assez d'informations pour afficher une carte par stagiaire (filière, maître de stage,
+// dates et sujet de la convention) sans demander ensuite le détail de chaque stage.
+// « u » est l'étudiant, « ms » le maître de stage s'il a un compte (sinon s.ms_nom), « c » la convention.
+// LEFT JOIN : un stage peut n'avoir ni encadrant, ni maître de stage avec compte, ni convention
+// (la ligne doit sortir quand même).
 // Tri : les plus récents d'abord (l'id départage les stages créés à la même seconde).
+
+const COLONNES_LISTE_STAGES = `s.id, s.statut, s.annee_universitaire, s.departement_id, s.poste,
+            s.etudiant_id, u.nom AS etudiant_nom, u.prenom AS etudiant_prenom,
+            profil.filiere AS etudiant_filiere, profil.niveau AS etudiant_niveau,
+            s.entreprise_id, e.raison_sociale AS entreprise_raison_sociale,
+            s.encadrant_id, enc.nom AS encadrant_nom, enc.prenom AS encadrant_prenom,
+            s.maitre_stage_id, ms.nom AS maitre_stage_nom, ms.prenom AS maitre_stage_prenom, s.ms_nom,
+            c.id AS convention_id, c.statut AS convention_statut,
+            c.date_debut AS convention_date_debut, c.date_fin AS convention_date_fin,
+            c.sujet AS convention_sujet`;
+
+const JOINTURES_LISTE_STAGES = `FROM stages s
+     JOIN utilisateurs u ON u.id = s.etudiant_id
+     JOIN etudiants profil ON profil.utilisateur_id = s.etudiant_id
+     JOIN entreprises e ON e.id = s.entreprise_id
+     LEFT JOIN utilisateurs enc ON enc.id = s.encadrant_id
+     LEFT JOIN utilisateurs ms ON ms.id = s.maitre_stage_id
+     LEFT JOIN conventions c ON c.stage_id = s.id`;
 
 async function listerStagesEtudiant(etudiantId) {
   const resultat = await db.query(
-    `SELECT s.id, s.statut, s.annee_universitaire, s.poste,
-            s.etudiant_id, u.nom AS etudiant_nom, u.prenom AS etudiant_prenom,
-            s.entreprise_id, e.raison_sociale AS entreprise_raison_sociale,
-            s.encadrant_id, enc.nom AS encadrant_nom, enc.prenom AS encadrant_prenom,
-            c.statut AS convention_statut
-     FROM stages s
-     JOIN utilisateurs u ON u.id = s.etudiant_id
-     JOIN entreprises e ON e.id = s.entreprise_id
-     LEFT JOIN utilisateurs enc ON enc.id = s.encadrant_id
-     LEFT JOIN conventions c ON c.stage_id = s.id
+    `SELECT ${COLONNES_LISTE_STAGES}
+     ${JOINTURES_LISTE_STAGES}
      WHERE s.etudiant_id = $1
      ORDER BY s.created_at DESC, s.id DESC`,
     [etudiantId],
@@ -33,16 +47,8 @@ async function listerStagesEtudiant(etudiantId) {
 
 async function listerStagesMaitreStage(maitreStageId) {
   const resultat = await db.query(
-    `SELECT s.id, s.statut, s.annee_universitaire, s.poste,
-            s.etudiant_id, u.nom AS etudiant_nom, u.prenom AS etudiant_prenom,
-            s.entreprise_id, e.raison_sociale AS entreprise_raison_sociale,
-            s.encadrant_id, enc.nom AS encadrant_nom, enc.prenom AS encadrant_prenom,
-            c.statut AS convention_statut
-     FROM stages s
-     JOIN utilisateurs u ON u.id = s.etudiant_id
-     JOIN entreprises e ON e.id = s.entreprise_id
-     LEFT JOIN utilisateurs enc ON enc.id = s.encadrant_id
-     LEFT JOIN conventions c ON c.stage_id = s.id
+    `SELECT ${COLONNES_LISTE_STAGES}
+     ${JOINTURES_LISTE_STAGES}
      WHERE s.maitre_stage_id = $1
      ORDER BY s.created_at DESC, s.id DESC`,
     [maitreStageId],
@@ -52,16 +58,8 @@ async function listerStagesMaitreStage(maitreStageId) {
 
 async function listerStagesEncadrant(encadrantId) {
   const resultat = await db.query(
-    `SELECT s.id, s.statut, s.annee_universitaire, s.poste,
-            s.etudiant_id, u.nom AS etudiant_nom, u.prenom AS etudiant_prenom,
-            s.entreprise_id, e.raison_sociale AS entreprise_raison_sociale,
-            s.encadrant_id, enc.nom AS encadrant_nom, enc.prenom AS encadrant_prenom,
-            c.statut AS convention_statut
-     FROM stages s
-     JOIN utilisateurs u ON u.id = s.etudiant_id
-     JOIN entreprises e ON e.id = s.entreprise_id
-     LEFT JOIN utilisateurs enc ON enc.id = s.encadrant_id
-     LEFT JOIN conventions c ON c.stage_id = s.id
+    `SELECT ${COLONNES_LISTE_STAGES}
+     ${JOINTURES_LISTE_STAGES}
      WHERE s.encadrant_id = $1
      ORDER BY s.created_at DESC, s.id DESC`,
     [encadrantId],
@@ -73,16 +71,8 @@ async function listerStagesEncadrant(encadrantId) {
 // pas celui de l'étudiant aujourd'hui (« u » sert seulement à afficher son nom)
 async function listerStagesDepartement(departementId) {
   const resultat = await db.query(
-    `SELECT s.id, s.statut, s.annee_universitaire, s.poste,
-            s.etudiant_id, u.nom AS etudiant_nom, u.prenom AS etudiant_prenom,
-            s.entreprise_id, e.raison_sociale AS entreprise_raison_sociale,
-            s.encadrant_id, enc.nom AS encadrant_nom, enc.prenom AS encadrant_prenom,
-            c.statut AS convention_statut
-     FROM stages s
-     JOIN utilisateurs u ON u.id = s.etudiant_id
-     JOIN entreprises e ON e.id = s.entreprise_id
-     LEFT JOIN utilisateurs enc ON enc.id = s.encadrant_id
-     LEFT JOIN conventions c ON c.stage_id = s.id
+    `SELECT ${COLONNES_LISTE_STAGES}
+     ${JOINTURES_LISTE_STAGES}
      WHERE s.departement_id = $1
      ORDER BY s.created_at DESC, s.id DESC`,
     [departementId],
@@ -93,17 +83,37 @@ async function listerStagesDepartement(departementId) {
 // Admin « ALL » : aucun filtre
 async function listerTousLesStages() {
   const resultat = await db.query(
-    `SELECT s.id, s.statut, s.annee_universitaire, s.poste,
-            s.etudiant_id, u.nom AS etudiant_nom, u.prenom AS etudiant_prenom,
-            s.entreprise_id, e.raison_sociale AS entreprise_raison_sociale,
-            s.encadrant_id, enc.nom AS encadrant_nom, enc.prenom AS encadrant_prenom,
-            c.statut AS convention_statut
-     FROM stages s
-     JOIN utilisateurs u ON u.id = s.etudiant_id
-     JOIN entreprises e ON e.id = s.entreprise_id
-     LEFT JOIN utilisateurs enc ON enc.id = s.encadrant_id
-     LEFT JOIN conventions c ON c.stage_id = s.id
+    `SELECT ${COLONNES_LISTE_STAGES}
+     ${JOINTURES_LISTE_STAGES}
      ORDER BY s.created_at DESC, s.id DESC`,
+  );
+  return resultat.rows;
+}
+
+// ---------- Une page de stages (onglet Stages de l'admin) ----------
+// Comme pour les comptes : les conditions sont écrites une fois, en texte fixe, tout passe par $1…$3.
+//   $1 : le département (celui de l'admin, ou le filtre de l'administration générale ; null = toute l'école) ;
+//   $2 : le statut du stage ; $3 : la recherche sur le nom de l'étudiant ou de l'entreprise (null = pas de filtre).
+const CONDITIONS_PAGE_STAGES = `
+  WHERE ($1::int IS NULL OR s.departement_id = $1)
+    AND ($2::text IS NULL OR s.statut = $2)
+    AND ($3::text IS NULL OR u.nom ILIKE $3 OR u.prenom ILIKE $3 OR e.raison_sociale ILIKE $3)`;
+
+// recherche : { departementId, statut, recherche }
+async function compterStagesAdmin(recherche) {
+  const resultat = await db.query(
+    `SELECT COUNT(*)::int AS total ${JOINTURES_LISTE_STAGES} ${CONDITIONS_PAGE_STAGES}`,
+    [recherche.departementId, recherche.statut, recherche.recherche]
+  );
+  return resultat.rows[0].total;
+}
+
+async function listerPageDeStagesAdmin(recherche, nombre, decalage) {
+  const resultat = await db.query(
+    `SELECT ${COLONNES_LISTE_STAGES} ${JOINTURES_LISTE_STAGES} ${CONDITIONS_PAGE_STAGES}
+     ORDER BY s.created_at DESC, s.id DESC
+     LIMIT $4 OFFSET $5`,
+    [recherche.departementId, recherche.statut, recherche.recherche, nombre, decalage]
   );
   return resultat.rows;
 }
@@ -129,6 +139,16 @@ async function listerStages(utilisateur) {
   return [];
 }
 
+// Les identifiants des stages que l'utilisateur a le droit de voir, par exemple [9, 10, 11].
+// Les listes « tous les jalons », « toutes les visites » et « toutes les notes » s'en servent :
+// la règle d'accès reste écrite à un seul endroit (listerStages ci-dessus).
+async function listerIdentifiantsStagesVisibles(utilisateur) {
+  const stages = await listerStages(utilisateur);
+  return stages.map(function (stage) {
+    return stage.id;
+  });
+}
+
 // ---------- Le détail d'un dossier ----------
 
 // Le stage avec tout ce qui s'y rattache, en une seule requête.
@@ -146,7 +166,7 @@ async function lireDossierStage(stageId) {
             profil.niveau AS etudiant_niveau, dep.nom AS etudiant_departement,
             e.id AS entreprise_id, e.raison_sociale AS entreprise_raison_sociale,
             e.secteur_activite AS entreprise_secteur_activite, e.adresse AS entreprise_adresse,
-            e.ville AS entreprise_ville, e.email AS entreprise_email,
+            e.ville AS entreprise_ville, e.pays AS entreprise_pays, e.email AS entreprise_email,
             e.telephone AS entreprise_telephone, e.statut AS entreprise_statut,
             ms.id AS maitre_stage_id, ms.nom AS maitre_stage_nom, ms.prenom AS maitre_stage_prenom,
             ms.email AS maitre_stage_email, ms.telephone AS maitre_stage_telephone,
@@ -255,6 +275,7 @@ function construireDossier(ligne, documents) {
       secteur_activite: ligne.entreprise_secteur_activite,
       adresse: ligne.entreprise_adresse,
       ville: ligne.entreprise_ville,
+      pays: ligne.entreprise_pays,
       email: ligne.entreprise_email,
       telephone: ligne.entreprise_telephone,
       statut: ligne.entreprise_statut,
@@ -428,6 +449,8 @@ async function rattacherMaitreStageAuStage(
 
 // Annule le stage. Ici le statut CHANGE : ancien_statut vaut 'declare' ou 'en_cours' selon le cas.
 // On ne touche pas à la convention : un stage annulé suffit à tout bloquer.
+// Mais une soutenance planifiée est annulée dans la même transaction (conception 4.5) :
+// sinon elle continuerait d'occuper sa salle.
 async function annulerStage(stageId, statutActuel, motif, auteurId) {
   const client = await db.getTransactionClient();
   try {
@@ -446,6 +469,7 @@ async function annulerStage(stageId, statutActuel, motif, auteurId) {
        VALUES ($1, 'stage', $1, $2, 'annule', $3, $4)`,
       [stageId, statutActuel, motif, auteurId],
     );
+    await annulerSoutenancePlanifiee(client, stageId, auteurId);
     await client.query('COMMIT');
     return true;
   } catch (err) {
@@ -454,6 +478,25 @@ async function annulerStage(stageId, statutActuel, motif, auteurId) {
   } finally {
     client.release();
   }
+}
+
+// Dans la transaction de l'annulation du stage : sa soutenance « planifiee », s'il en a une, passe
+// « annulee », avec sa ligne d'historique. Une soutenance déjà réalisée ou annulée ne change pas.
+async function annulerSoutenancePlanifiee(client, stageId, auteurId) {
+  const resultat = await client.query(
+    `UPDATE soutenances SET statut = 'annulee'
+     WHERE stage_id = $1 AND statut = 'planifiee'
+     RETURNING id`,
+    [stageId],
+  );
+  if (resultat.rows.length === 0) {
+    return;
+  }
+  await client.query(
+    `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+     VALUES ($1, 'soutenance', $2, 'planifiee', 'annulee', 'Soutenance annulée avec le stage', $3)`,
+    [stageId, resultat.rows[0].id, auteurId],
+  );
 }
 
 // ---------- La déclaration ----------
@@ -478,7 +521,23 @@ async function trouverStageNonAnnule(etudiantId, anneeUniversitaire) {
 // departementId : celui de l'étudiant aujourd'hui. Il est recopié dans le stage, puis ne change plus.
 // donnees : { entrepriseId, poste, dateAcceptation, maitreStageId, msNom, msEmail, msTelephone, anneeUniversitaire }
 // fichier : req.file (rempli par multer). Renvoie l'id du stage créé.
-async function declarerStage(etudiantId, departementId, donnees, fichier) {
+// L'étudiant pour qui l'admin déclare un stage : un compte étudiant actif, avec son département. null sinon.
+async function trouverEtudiantActif(etudiantId) {
+  const resultat = await db.query(
+    `SELECT id, nom, prenom, departement_id
+     FROM utilisateurs
+     WHERE id = $1 AND role = 'etudiant' AND statut = 'actif'`,
+    [etudiantId],
+  );
+  if (resultat.rows.length === 0) {
+    return null;
+  }
+  return resultat.rows[0];
+}
+
+// auteurId : l'étudiant lui-même, ou l'admin qui déclare à sa place (décidé le 12 décembre).
+// La preuve et l'historique gardent le nom de celui qui a vraiment fait la déclaration.
+async function declarerStage(etudiantId, departementId, donnees, fichier, auteurId) {
   const client = await db.getTransactionClient();
   try {
     await client.query('BEGIN');
@@ -496,12 +555,12 @@ async function declarerStage(etudiantId, departementId, donnees, fichier) {
     await client.query(
       `INSERT INTO documents (stage_id, type, nom_original, chemin, mime_type, taille, depose_par)
        VALUES ($1, 'preuve_acceptation', $2, $3, $4, $5, $6)`,
-      [stageId, fichier.originalname.slice(0, 255), fichier.path, fichier.mimetype.slice(0, 100), fichier.size, etudiantId]
+      [stageId, fichier.originalname.slice(0, 255), fichier.path, fichier.mimetype.slice(0, 100), fichier.size, auteurId]
     );
     await client.query(
       `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
        VALUES ($1, 'stage', $1, NULL, 'declare', 'Stage déclaré', $2)`,
-      [stageId, etudiantId]
+      [stageId, auteurId]
     );
     await client.query('COMMIT');
     return stageId;
@@ -513,10 +572,111 @@ async function declarerStage(etudiantId, departementId, donnees, fichier) {
   }
 }
 
+// ---------- Un stage annulé : le rouvrir ou le supprimer (admin du département, décidé le 12 décembre) ----------
+
+// Le statut du stage juste avant son annulation (lu dans l'historique), ou 'declare' s'il n'est pas écrit
+async function lireStatutAvantAnnulation(stageId) {
+  const resultat = await db.query(
+    `SELECT ancien_statut
+     FROM historique
+     WHERE stage_id = $1 AND objet = 'stage' AND nouveau_statut = 'annule'
+     ORDER BY fait_le DESC, id DESC
+     LIMIT 1`,
+    [stageId],
+  );
+  if (resultat.rows.length === 0 || resultat.rows[0].ancien_statut === null) {
+    return 'declare';
+  }
+  return resultat.rows[0].ancien_statut;
+}
+
+// Dans la transaction de la réouverture : une convention refusée repasse « à corriger », pour que
+// l'étudiant la corrige et la soumette de nouveau (le motif du refus reste visible jusqu'à la validation).
+// Renvoie true si la convention a changé.
+async function rouvrirConventionRefusee(client, stageId, auteurId) {
+  const resultat = await client.query(
+    `UPDATE conventions SET statut = 'a_corriger'
+     WHERE stage_id = $1 AND statut = 'refusee'
+     RETURNING id`,
+    [stageId],
+  );
+  if (resultat.rows.length === 0) {
+    return false;
+  }
+  await client.query(
+    `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+     VALUES ($1, 'convention', $2, 'refusee', 'a_corriger', 'Convention rouverte avec le stage', $3)`,
+    [stageId, resultat.rows[0].id, auteurId],
+  );
+  return true;
+}
+
+// Le stage annulé reprend son statut d'avant (« declare » ou « en_cours »), en une transaction.
+// Renvoie { rouvert, conventionRouverte }. Lève l'erreur 23505 si l'étudiant a déjà un autre stage
+// non annulé cette année (index uq_stage_par_annee) : le contrôleur répond 409.
+async function rouvrirStage(stageId, statutRetour, auteurId) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+    const resultat = await client.query(
+      `UPDATE stages SET statut = $2, motif_annulation = NULL
+       WHERE id = $1 AND statut = 'annule'`,
+      [stageId, statutRetour],
+    );
+    if (resultat.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return { rouvert: false, conventionRouverte: false };
+    }
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'stage', $1, 'annule', $2, 'Stage rouvert par l''administration', $3)`,
+      [stageId, statutRetour, auteurId],
+    );
+    const conventionRouverte = await rouvrirConventionRefusee(client, stageId, auteurId);
+    await client.query('COMMIT');
+    return { rouvert: true, conventionRouverte: conventionRouverte };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Les fichiers du stage sur le disque : documents déposés et PDF de la convention.
+// Lus AVANT la suppression, pour les effacer du disque APRÈS (la base ne les connaîtra plus).
+async function listerFichiersDuStage(stageId) {
+  const documents = await db.query('SELECT chemin FROM documents WHERE stage_id = $1', [stageId]);
+  const conventions = await db.query(
+    'SELECT chemin_pdf FROM conventions WHERE stage_id = $1 AND chemin_pdf IS NOT NULL',
+    [stageId],
+  );
+  const chemins = [];
+  for (const ligne of documents.rows) {
+    chemins.push(ligne.chemin);
+  }
+  for (const ligne of conventions.rows) {
+    chemins.push(ligne.chemin_pdf);
+  }
+  return chemins;
+}
+
+// Supprime le stage annulé. Les tables qui dépendent du stage (convention, jalons, documents, visites,
+// notes, soutenance, historique) sont effacées avec lui : leurs clés étrangères ont ON DELETE CASCADE.
+// Renvoie true si le stage a été supprimé (false s'il n'est plus annulé : modifié entre-temps).
+async function supprimerStageAnnule(stageId) {
+  const resultat = await db.query(`DELETE FROM stages WHERE id = $1 AND statut = 'annule'`, [stageId]);
+  return resultat.rowCount === 1;
+}
+
 module.exports = {
+  compterStagesAdmin,
+  listerPageDeStagesAdmin,
   trouverStageNonAnnule,
+  trouverEtudiantActif,
   declarerStage,
   listerStages,
+  listerIdentifiantsStagesVisibles,
   lireDetailStage,
   listerHistoriqueStage,
   trouverIdentiteUtilisateur,
@@ -525,4 +685,8 @@ module.exports = {
   affecterEncadrantAuStage,
   rattacherMaitreStageAuStage,
   annulerStage,
+  lireStatutAvantAnnulation,
+  rouvrirStage,
+  listerFichiersDuStage,
+  supprimerStageAnnule,
 };

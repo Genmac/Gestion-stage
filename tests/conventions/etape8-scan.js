@@ -106,8 +106,8 @@ describe('Étape 8a : déposer le scan signé (POST /:id/scan)', () => {
     assert.equal(reponse.json.error.code, 'FICHIER_TROP_GROS');
   });
 
-  it('mauvais rôle (403) et sans jeton (401)', async () => {
-    for (const qui of ['babacar', 'mamadou', 'adminInformatique']) {
+  it('mauvais rôle (403) et sans jeton (401) ; l\'admin « ALL » consulte seulement', async () => {
+    for (const qui of ['babacar', 'mamadou', 'adminTous']) {
       const reponse = await deposerScan(6, qui);
       aide.verifierRefus(reponse, 403);
     }
@@ -157,7 +157,7 @@ describe('Étape 8a : déposer le scan signé (POST /:id/scan)', () => {
     assert.equal(ligne.fait_par, 6);
 
     const message = await aide.dernierMessage(11);
-    assert.match(message, /Fatou Ndiaye a déposé le scan signé/);
+    assert.match(message, /scan signé de la convention de Fatou Ndiaye est déposé/);
   });
 
   it('l\'admin Informatique voit maintenant les conventions 6 et 7 à traiter', async () => {
@@ -198,14 +198,14 @@ describe('Étape 8b : valider le scan (POST /:id/valider-scan) : le stage démar
 
   it('mauvais statut : générée (6), validée (9), refusée (8) (409)', async () => {
     for (const conventionId of [6, 9, 8]) {
-      const reponse = await aide.appeler('POST', '/api/conventions/' + conventionId + '/valider-scan', 'adminTous');
+      const reponse = await aide.appeler('POST', '/api/conventions/' + conventionId + '/valider-scan', 'adminInformatique');
       aide.verifierRefus(reponse, 409);
     }
   });
 
   it('identifiant invalide (400), inexistante (404), sans jeton (401)', async () => {
-    aide.verifierRefus(await aide.appeler('POST', '/api/conventions/abc/valider-scan', 'adminTous'), 400);
-    aide.verifierRefus(await aide.appeler('POST', '/api/conventions/999/valider-scan', 'adminTous'), 404);
+    aide.verifierRefus(await aide.appeler('POST', '/api/conventions/abc/valider-scan', 'adminInformatique'), 400);
+    aide.verifierRefus(await aide.appeler('POST', '/api/conventions/999/valider-scan', 'adminInformatique'), 404);
     aide.verifierRefus(await aide.appeler('POST', '/api/conventions/7/valider-scan', null), 401);
   });
 
@@ -297,13 +297,13 @@ describe('Étape 8c : refuser le scan (POST /:id/refuser-scan)', () => {
 
   it('mauvais département (404) et mauvais statut : générée (6), validée (9) (409)', async () => {
     aide.verifierRefus(await aide.appeler('POST', '/api/conventions/7/refuser-scan', 'adminGestion', { motif: 'Test.' }), 404);
-    aide.verifierRefus(await aide.appeler('POST', '/api/conventions/6/refuser-scan', 'adminTous', { motif: 'Test.' }), 409);
-    aide.verifierRefus(await aide.appeler('POST', '/api/conventions/9/refuser-scan', 'adminTous', { motif: 'Test.' }), 409);
+    aide.verifierRefus(await aide.appeler('POST', '/api/conventions/6/refuser-scan', 'adminInformatique', { motif: 'Test.' }), 409);
+    aide.verifierRefus(await aide.appeler('POST', '/api/conventions/9/refuser-scan', 'adminInformatique', { motif: 'Test.' }), 409);
   });
 
   it('identifiant invalide (400), inexistante (404), sans jeton (401)', async () => {
-    aide.verifierRefus(await aide.appeler('POST', '/api/conventions/abc/refuser-scan', 'adminTous', { motif: 'Test.' }), 400);
-    aide.verifierRefus(await aide.appeler('POST', '/api/conventions/999/refuser-scan', 'adminTous', { motif: 'Test.' }), 404);
+    aide.verifierRefus(await aide.appeler('POST', '/api/conventions/abc/refuser-scan', 'adminInformatique', { motif: 'Test.' }), 400);
+    aide.verifierRefus(await aide.appeler('POST', '/api/conventions/999/refuser-scan', 'adminInformatique', { motif: 'Test.' }), 404);
     aide.verifierRefus(await aide.appeler('POST', '/api/conventions/7/refuser-scan', null, { motif: 'Test.' }), 401);
   });
 
@@ -405,7 +405,7 @@ describe('Étape 8e : le circuit complet, de « soumise » au stage en cours', (
 
     const generation = await aide.appeler('POST', '/api/conventions/2/generer', 'adminInformatique');
     aide.verifierSucces(generation, 200);
-    assert.match(generation.json.data.numero, /^CONV-\d{4}-0006$/);
+    assert.match(generation.json.data.numero, /^CONV-\d{4}-0007$/);
 
     aide.verifierSucces(await deposerScan(2, 'mariama'), 200);
     aide.verifierSucces(await aide.appeler('POST', '/api/conventions/2/valider-scan', 'adminInformatique'), 200);

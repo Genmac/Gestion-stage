@@ -573,7 +573,7 @@
                   "const etat = {};",
                   "reponse.data.forEach((s) => { etat[s.id] = s.statut + \"/\" + s.encadrant_id; });",
                   "pm.test(\"BASE PAS NEUVE : faites npm run db:reset puis relancez toute la collection\", () => {",
-                  "  pm.expect(etat).to.eql({\"1\": \"declare/null\", \"2\": \"declare/2\", \"3\": \"declare/13\", \"4\": \"declare/2\", \"5\": \"declare/12\", \"6\": \"declare/13\", \"7\": \"declare/13\", \"8\": \"annule/13\", \"9\": \"en_cours/2\", \"10\": \"en_cours/2\", \"11\": \"cloture/2\", \"12\": \"declare/null\"});",
+                  "  pm.expect(etat).to.eql({\"1\": \"declare/null\", \"2\": \"declare/2\", \"3\": \"declare/13\", \"4\": \"declare/2\", \"5\": \"declare/12\", \"6\": \"declare/13\", \"7\": \"declare/13\", \"8\": \"annule/13\", \"9\": \"en_cours/2\", \"10\": \"en_cours/2\", \"11\": \"cloture/2\", \"12\": \"declare/null\", \"13\": \"en_cours/2\"});",
                   "});"
                 ]
               }
@@ -870,7 +870,7 @@
           }
         },
         {
-          "name": "Maître de stage Babacar Niang (10) : les stages 11, 8, 7, 5, 2",
+          "name": "Maître de stage Babacar Niang (10) : les stages 13, 11, 8, 7, 5, 2",
           "event": [
             {
               "listen": "test",
@@ -880,7 +880,7 @@
                   "const reponse = pm.response.json();",
                   "const ids = reponse.data.map((s) => s.id);",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
-                  "pm.test(\"Les stages [11, 8, 7, 5, 2], du plus récent au plus ancien\", () => pm.expect(ids).to.eql([11, 8, 7, 5, 2]));",
+                  "pm.test(\"Les stages [13, 11, 8, 7, 5, 2], du plus récent au plus ancien\", () => pm.expect(ids).to.eql([13, 11, 8, 7, 5, 2]));",
                   "pm.test(\"Aucun chemin de fichier ni mot de passe dans la réponse\", () => {",
                   "  pm.expect(JSON.stringify(reponse.data)).to.not.include(\"uploads/\");",
                   "  pm.expect(JSON.stringify(reponse.data)).to.not.include(\"mot_de_passe\");",
@@ -910,7 +910,7 @@
           }
         },
         {
-          "name": "Encadrant Mamadou Diagne (2) : les stages 11, 10, 9, 4, 2",
+          "name": "Encadrant Mamadou Diagne (2) : les stages 13, 11, 10, 9, 4, 2",
           "event": [
             {
               "listen": "test",
@@ -920,7 +920,7 @@
                   "const reponse = pm.response.json();",
                   "const ids = reponse.data.map((s) => s.id);",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
-                  "pm.test(\"Les stages [11, 10, 9, 4, 2], du plus récent au plus ancien\", () => pm.expect(ids).to.eql([11, 10, 9, 4, 2]));",
+                  "pm.test(\"Les stages [13, 11, 10, 9, 4, 2], du plus récent au plus ancien\", () => pm.expect(ids).to.eql([13, 11, 10, 9, 4, 2]));",
                   "pm.test(\"Aucun chemin de fichier ni mot de passe dans la réponse\", () => {",
                   "  pm.expect(JSON.stringify(reponse.data)).to.not.include(\"uploads/\");",
                   "  pm.expect(JSON.stringify(reponse.data)).to.not.include(\"mot_de_passe\");",
@@ -1080,7 +1080,7 @@
                   "const reponse = pm.response.json();",
                   "const ids = reponse.data.map((s) => s.id);",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
-                  "pm.test(\"Les stages [12, 11, 10, 9, 8, 7, 6, 4, 3, 2, 1], du plus récent au plus ancien\", () => pm.expect(ids).to.eql([12, 11, 10, 9, 8, 7, 6, 4, 3, 2, 1]));",
+                  "pm.test(\"Les stages [13, 12, 11, 10, 9, 8, 7, 6, 4, 3, 2, 1], du plus récent au plus ancien\", () => pm.expect(ids).to.eql([13, 12, 11, 10, 9, 8, 7, 6, 4, 3, 2, 1]));",
                   "pm.test(\"Aucun chemin de fichier ni mot de passe dans la réponse\", () => {",
                   "  pm.expect(JSON.stringify(reponse.data)).to.not.include(\"uploads/\");",
                   "  pm.expect(JSON.stringify(reponse.data)).to.not.include(\"mot_de_passe\");",
@@ -1110,7 +1110,7 @@
           }
         },
         {
-          "name": "Admin de toute l'école : les 12 stages",
+          "name": "Admin de toute l'école : les 13 stages",
           "event": [
             {
               "listen": "test",
@@ -1120,7 +1120,7 @@
                   "const reponse = pm.response.json();",
                   "const ids = reponse.data.map((s) => s.id);",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
-                  "pm.test(\"Les stages [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], du plus récent au plus ancien\", () => pm.expect(ids).to.eql([12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]));",
+                  "pm.test(\"Les stages [13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], du plus récent au plus ancien\", () => pm.expect(ids).to.eql([13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]));",
                   "pm.test(\"Aucun chemin de fichier ni mot de passe dans la réponse\", () => {",
                   "  pm.expect(JSON.stringify(reponse.data)).to.not.include(\"uploads/\");",
                   "  pm.expect(JSON.stringify(reponse.data)).to.not.include(\"mot_de_passe\");",
@@ -4132,7 +4132,7 @@
           }
         },
         {
-          "name": "L'admin de toute l'école affecte Aïssatou Kane au stage 12 (Aminata) : 200",
+          "name": "L'admin Informatique affecte Aïssatou Kane au stage 12 (Aminata) : 200",
           "event": [
             {
               "listen": "test",
@@ -4152,7 +4152,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_all}}",
+                  "value": "{{jeton_admin_info}}",
                   "type": "string"
                 }
               ]
@@ -4349,7 +4349,7 @@
           }
         },
         {
-          "name": "Mamadou Diagne n'encadre plus que 11, 9, 4, 2 (le 10 et le 1 sont partis chez Aïssatou)",
+          "name": "Mamadou Diagne n'encadre plus que 13, 11, 9, 4, 2 (le 10 et le 1 sont partis chez Aïssatou)",
           "event": [
             {
               "listen": "test",
@@ -4359,7 +4359,7 @@
                   "const reponse = pm.response.json();",
                   "const ids = reponse.data.map((s) => s.id);",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
-                  "pm.test(\"Les stages [11, 9, 4, 2], du plus récent au plus ancien\", () => pm.expect(ids).to.eql([11, 9, 4, 2]));",
+                  "pm.test(\"Les stages [13, 11, 9, 4, 2], du plus récent au plus ancien\", () => pm.expect(ids).to.eql([13, 11, 9, 4, 2]));",
                   "pm.test(\"Aucun chemin de fichier ni mot de passe dans la réponse\", () => {",
                   "  pm.expect(JSON.stringify(reponse.data)).to.not.include(\"uploads/\");",
                   "  pm.expect(JSON.stringify(reponse.data)).to.not.include(\"mot_de_passe\");",
@@ -6804,10 +6804,16 @@
                 "exec": [
                   "const reponse = pm.response.json();",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
-                  "pm.test(\"18 lignes\", () => pm.expect(reponse.data).to.have.lengthOf(18));",
+                  "pm.test(\"19 lignes (l'annulation du stage annule aussi sa soutenance planifiée)\", () => pm.expect(reponse.data).to.have.lengthOf(19));",
                   "const lignes = reponse.data;",
-                  "const derniere = lignes[lignes.length - 1];",
-                  "pm.test(\"Dernière ligne de l'historique : Rupture de stage : fin du contrat par l'entreprise.\", () => {",
+                  "const soutenance = lignes[lignes.length - 1];",
+                  "pm.test(\"Dernière ligne : la soutenance planifiée est annulée avec le stage\", () => {",
+                  "  pm.expect(soutenance.objet).to.equal(\"soutenance\");",
+                  "  pm.expect(soutenance.ancien_statut).to.equal(\"planifiee\");",
+                  "  pm.expect(soutenance.nouveau_statut).to.equal(\"annulee\");",
+                  "});",
+                  "const derniere = lignes[lignes.length - 2];",
+                  "pm.test(\"Avant-dernière ligne de l'historique : Rupture de stage : fin du contrat par l'entreprise.\", () => {",
                   "  pm.expect(derniere.objet).to.equal(\"stage\");",
                   "  pm.expect(derniere.ancien_statut).to.equal(\"en_cours\");",
                   "  pm.expect(derniere.nouveau_statut).to.equal(\"annule\");",
@@ -6839,7 +6845,7 @@
           }
         },
         {
-          "name": "Admin de toute l'école annule le stage 7 (declare, convention signée) : 200",
+          "name": "Admin Informatique annule le stage 7 (declare, convention signée) : 200",
           "event": [
             {
               "listen": "test",
@@ -6859,7 +6865,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_all}}",
+                  "value": "{{jeton_admin_info}}",
                   "type": "string"
                 }
               ]
@@ -7042,7 +7048,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_all}}",
+                  "value": "{{jeton_admin_info}}",
                   "type": "string"
                 }
               ]
@@ -7088,8 +7094,8 @@
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
                   "const etat = {};",
                   "reponse.data.forEach((s) => { etat[s.id] = s.statut + \"/\" + s.encadrant_id; });",
-                  "pm.test(\"Les 12 stages\", () => {",
-                  "  pm.expect(etat).to.eql({\"1\": \"declare/13\", \"2\": \"declare/2\", \"3\": \"declare/13\", \"4\": \"declare/2\", \"5\": \"annule/12\", \"6\": \"declare/13\", \"7\": \"annule/13\", \"8\": \"annule/13\", \"9\": \"en_cours/2\", \"10\": \"annule/13\", \"11\": \"cloture/2\", \"12\": \"annule/13\"});",
+                  "pm.test(\"Les 13 stages\", () => {",
+                  "  pm.expect(etat).to.eql({\"1\": \"declare/13\", \"2\": \"declare/2\", \"3\": \"declare/13\", \"4\": \"declare/2\", \"5\": \"annule/12\", \"6\": \"declare/13\", \"7\": \"annule/13\", \"8\": \"annule/13\", \"9\": \"en_cours/2\", \"10\": \"annule/13\", \"11\": \"cloture/2\", \"12\": \"annule/13\", \"13\": \"en_cours/2\"});",
                   "});"
                 ]
               }

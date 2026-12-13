@@ -1455,7 +1455,7 @@
           }
         },
         {
-          "name": "Admin Gestion : ne voit rien (Baobab est proposée par un étudiant d'Informatique)",
+          "name": "Admin Gestion : voit aussi Baobab BTP (les entreprises sont communes à l'école)",
           "event": [
             {
               "listen": "test",
@@ -1464,7 +1464,7 @@
                 "exec": [
                   "const reponse = pm.response.json();",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Liste vide', () => pm.expect(reponse.data).to.have.lengthOf(0));"
+                  "pm.test('Une entreprise : Baobab BTP', () => pm.expect(reponse.data.map((e) => e.raison_sociale)).to.eql(['Baobab BTP']));"
                 ]
               }
             }
@@ -1964,7 +1964,7 @@
           }
         },
         {
-          "name": "Admin : 403 (seul l'étudiant propose)",
+          "name": "Admin de toute l'école : 403 (il consulte seulement)",
           "event": [
             {
               "listen": "test",
@@ -1983,7 +1983,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_info}}",
+                  "value": "{{jeton_admin_all}}",
                   "type": "string"
                 }
               ]
@@ -2827,7 +2827,7 @@
       "name": "5. Entreprises à valider, après les propositions (partage par département)",
       "item": [
         {
-          "name": "Admin Informatique : Baobab BTP, Atlantique Logistique, TERANGA DIGITAL (pas Gestion Conseil)",
+          "name": "Admin Informatique : les 4 (les entreprises sont communes à l'école)",
           "event": [
             {
               "listen": "test",
@@ -2837,8 +2837,8 @@
                   "const reponse = pm.response.json();",
                   "const noms = reponse.data.map((e) => e.raison_sociale);",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
-                  "pm.test('3 entreprise(s) à valider', () => pm.expect(noms).to.have.lengthOf(3));",
-                  "pm.test('Les plus anciennes d\\'abord', () => pm.expect(noms).to.eql([\"Baobab BTP\", \"Atlantique Logistique\", \"TERANGA DIGITAL\"]));"
+                  "pm.test('4 entreprise(s) à valider', () => pm.expect(noms).to.have.lengthOf(4));",
+                  "pm.test('Les plus anciennes d\\'abord', () => pm.expect(noms).to.eql([\"Baobab BTP\", \"Atlantique Logistique\", \"TERANGA DIGITAL\", \"Gestion Conseil\"]));"
                 ]
               }
             }
@@ -2864,7 +2864,7 @@
           }
         },
         {
-          "name": "Admin Gestion : seulement Gestion Conseil",
+          "name": "Admin Gestion : les 4 aussi",
           "event": [
             {
               "listen": "test",
@@ -2874,8 +2874,8 @@
                   "const reponse = pm.response.json();",
                   "const noms = reponse.data.map((e) => e.raison_sociale);",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
-                  "pm.test('1 entreprise(s) à valider', () => pm.expect(noms).to.have.lengthOf(1));",
-                  "pm.test('Les bonnes entreprises', () => pm.expect([...noms].sort()).to.eql([\"Gestion Conseil\"].sort()));"
+                  "pm.test('4 entreprise(s) à valider', () => pm.expect(noms).to.have.lengthOf(4));",
+                  "pm.test('Les bonnes entreprises', () => pm.expect([...noms].sort()).to.eql([\"Baobab BTP\", \"Atlantique Logistique\", \"TERANGA DIGITAL\", \"Gestion Conseil\"].sort()));"
                 ]
               }
             }
@@ -3125,7 +3125,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_all}}",
+                  "value": "{{jeton_admin_info}}",
                   "type": "string"
                 }
               ]
@@ -3159,7 +3159,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_all}}",
+                  "value": "{{jeton_admin_info}}",
                   "type": "string"
                 }
               ]
@@ -3193,7 +3193,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_all}}",
+                  "value": "{{jeton_admin_info}}",
                   "type": "string"
                 }
               ]
@@ -3227,7 +3227,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_all}}",
+                  "value": "{{jeton_admin_info}}",
                   "type": "string"
                 }
               ]
@@ -3261,7 +3261,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_all}}",
+                  "value": "{{jeton_admin_info}}",
                   "type": "string"
                 }
               ]
@@ -3276,15 +3276,15 @@
           }
         },
         {
-          "name": "Admin Gestion valide Baobab BTP (proposée par l'Informatique) : 404",
+          "name": "Admin de toute l'école valide Baobab BTP : 403 (il consulte seulement)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
-                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
                 ]
               }
             }
@@ -3295,7 +3295,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_gestion}}",
+                  "value": "{{jeton_admin_all}}",
                   "type": "string"
                 }
               ]
@@ -3310,15 +3310,15 @@
           }
         },
         {
-          "name": "Admin Gestion rejette Baobab BTP : 404",
+          "name": "Admin de toute l'école rejette Baobab BTP : 403 (il consulte seulement)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
-                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
                 ]
               }
             }
@@ -3329,7 +3329,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_gestion}}",
+                  "value": "{{jeton_admin_all}}",
                   "type": "string"
                 }
               ]
@@ -3344,15 +3344,15 @@
           }
         },
         {
-          "name": "Admin Informatique valide Gestion Conseil (proposée par la Gestion) : 404",
+          "name": "Admin de toute l'école valide Gestion Conseil : 403 (il consulte seulement)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
-                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
                 ]
               }
             }
@@ -3363,7 +3363,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_info}}",
+                  "value": "{{jeton_admin_all}}",
                   "type": "string"
                 }
               ]
@@ -3378,15 +3378,15 @@
           }
         },
         {
-          "name": "Admin Informatique rejette Gestion Conseil : 404",
+          "name": "Admin de toute l'école rejette Gestion Conseil : 403 (il consulte seulement)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
-                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Code ACCES_REFUSE', () => pm.expect(pm.response.json().error.code).to.equal('ACCES_REFUSE'));"
                 ]
               }
             }
@@ -3397,7 +3397,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_info}}",
+                  "value": "{{jeton_admin_all}}",
                   "type": "string"
                 }
               ]
@@ -3412,15 +3412,15 @@
           }
         },
         {
-          "name": "Admin Informatique valide Teranga Digital (id 1, sans étudiant proposeur) : 404",
+          "name": "Admin Informatique valide Teranga Digital (id 1, déjà validée, sans étudiant proposeur) : 409",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
-                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));"
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));"
                 ]
               }
             }
@@ -3446,7 +3446,7 @@
           }
         },
         {
-          "name": "Admin ALL valide Teranga Digital (déjà validée) : 409",
+          "name": "Admin Informatique valide Teranga Digital (déjà validée) : 409",
           "event": [
             {
               "listen": "test",
@@ -3465,7 +3465,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_all}}",
+                  "value": "{{jeton_admin_info}}",
                   "type": "string"
                 }
               ]
@@ -3480,7 +3480,7 @@
           }
         },
         {
-          "name": "Admin ALL rejette Teranga Digital (déjà validée) : 409",
+          "name": "Admin Informatique rejette Teranga Digital (déjà validée) : 409",
           "event": [
             {
               "listen": "test",
@@ -3499,7 +3499,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_all}}",
+                  "value": "{{jeton_admin_info}}",
                   "type": "string"
                 }
               ]
@@ -3722,7 +3722,7 @@
           }
         },
         {
-          "name": "Admin ALL valide la fiche TERANGA DIGITAL du doublon : 200",
+          "name": "Admin Informatique valide la fiche TERANGA DIGITAL du doublon : 200",
           "event": [
             {
               "listen": "test",
@@ -3743,7 +3743,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_all}}",
+                  "value": "{{jeton_admin_info}}",
                   "type": "string"
                 }
               ]

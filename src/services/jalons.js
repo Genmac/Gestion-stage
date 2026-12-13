@@ -6,31 +6,39 @@ const db = require('../config/db');
 
 // ---------- Lecture ----------
 
-// Les jalons d'un stage, triés par date limite, chacun avec ses documents (sans la colonne chemin)
-async function listerJalonsDuStage(stageId) {
+// Les jalons de plusieurs stages, en deux requêtes quel que soit le nombre de stages.
+// stageIds est un tableau, par exemple [9, 10, 11] ; « stage_id = ANY($1) » veut dire
+// « stage_id est l'une des valeurs du tableau » (pg transforme lui-même le tableau JavaScript).
+// Triés par stage, puis par date limite ; chacun avec ses documents (sans la colonne chemin).
+async function listerJalonsDesStages(stageIds) {
   const resultat = await db.query(
     `SELECT j.id, j.stage_id, j.type, j.libelle, j.date_limite, j.statut, j.commentaire,
-            (j.date_limite < CURRENT_DATE AND j.statut <> 'valide') AS en_retard
+            (j.date_limite < CURRENT_DATE AND j.statut IN ('a_faire', 'a_revoir')) AS en_retard
      FROM jalons j
-     WHERE j.stage_id = $1
-     ORDER BY j.date_limite, j.id`,
-    [stageId],
+     WHERE j.stage_id = ANY($1)
+     ORDER BY j.stage_id, j.date_limite, j.id`,
+    [stageIds],
   );
   const documents = await db.query(
     `SELECT id, jalon_id, nom_original, created_at, depose_par
      FROM documents
-     WHERE stage_id = $1 AND jalon_id IS NOT NULL
+     WHERE stage_id = ANY($1) AND jalon_id IS NOT NULL
      ORDER BY created_at, id`,
-    [stageId],
+    [stageIds],
   );
   return rattacherDocuments(resultat.rows, documents.rows);
+}
+
+// Les jalons d'un seul stage : la même lecture, avec un tableau d'un seul identifiant
+async function listerJalonsDuStage(stageId) {
+  return listerJalonsDesStages([stageId]);
 }
 
 // Un jalon avec ses documents, ou null s'il n'existe pas
 async function lireJalonComplet(jalonId) {
   const resultat = await db.query(
     `SELECT j.id, j.stage_id, j.type, j.libelle, j.date_limite, j.statut, j.commentaire,
-            (j.date_limite < CURRENT_DATE AND j.statut <> 'valide') AS en_retard
+            (j.date_limite < CURRENT_DATE AND j.statut IN ('a_faire', 'a_revoir')) AS en_retard
      FROM jalons j
      WHERE j.id = $1`,
     [jalonId],
@@ -79,7 +87,7 @@ async function lireJalon(jalonId) {
 
 async function listerATraiterEncadrant(encadrantId) {
   const resultat = await db.query(
-    `SELECT j.id, j.type, j.libelle, j.date_limite, j.stage_id,
+    `SELECT j.id, j.type, j.libelle, j.date_limite, j.stage_id, s.departement_id,
             etu.nom AS etudiant_nom, etu.prenom AS etudiant_prenom,
             (SELECT MAX(d.created_at) FROM documents d WHERE d.jalon_id = j.id) AS dernier_depot
      FROM jalons j
@@ -95,7 +103,7 @@ async function listerATraiterEncadrant(encadrantId) {
 // « s » est le STAGE : c'est le département du stage qui décide, pas celui de l'étudiant
 async function listerATraiterAdminDepartement(departementId) {
   const resultat = await db.query(
-    `SELECT j.id, j.type, j.libelle, j.date_limite, j.stage_id,
+    `SELECT j.id, j.type, j.libelle, j.date_limite, j.stage_id, s.departement_id,
             etu.nom AS etudiant_nom, etu.prenom AS etudiant_prenom,
             (SELECT MAX(d.created_at) FROM documents d WHERE d.jalon_id = j.id) AS dernier_depot
      FROM jalons j
@@ -110,7 +118,7 @@ async function listerATraiterAdminDepartement(departementId) {
 
 async function listerATraiterAdminTous() {
   const resultat = await db.query(
-    `SELECT j.id, j.type, j.libelle, j.date_limite, j.stage_id,
+    `SELECT j.id, j.type, j.libelle, j.date_limite, j.stage_id, s.departement_id,
             etu.nom AS etudiant_nom, etu.prenom AS etudiant_prenom,
             (SELECT MAX(d.created_at) FROM documents d WHERE d.jalon_id = j.id) AS dernier_depot
      FROM jalons j
@@ -250,6 +258,7 @@ async function deciderJalon(jalon, nouveauStatut, commentaire, auteurId) {
 }
 
 module.exports = {
+  listerJalonsDesStages,
   listerJalonsDuStage,
   lireJalonComplet,
   lireJalon,

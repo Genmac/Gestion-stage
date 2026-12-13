@@ -2,7 +2,7 @@
 // L'attestation de fin de stage : la liste (onglet « evaluation ») et la fenêtre de dépôt.
 // Le maître de stage dépose, et c'est tout : il ne suit pas la décision de l'administration (décidé).
 // Il peut aussi retirer le fichier qu'il a déposé, s'il s'est trompé, puis en déposer un autre.
-// Routes : GET /stages/:id/jalons (déjà lus dans les dossiers), POST /jalons/:id/depot (multipart, champ « fichier »),
+// Routes : GET /jalons (déjà lus dans les dossiers, voir donnees.js), POST /jalons/:id/depot (multipart, champ « fichier »),
 // DELETE /documents/:id (retirer son fichier pour en déposer un autre, tant que le stage est en cours).
 
 import { appelerApi, envoyerFichier } from '../commun/api.js';

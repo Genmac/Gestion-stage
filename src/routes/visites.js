@@ -7,16 +7,19 @@ const visitesController = require('../controllers/visites');
 
 const router = express.Router();
 
+// GET / (chemin fixe, avant les routes en /:id) : toutes les visites des stages que l'utilisateur peut voir
+router.get('/', authentifier, visitesController.listerToutes);
+
 router.put(
   '/:id/realiser',
   authentifier,
-  exigerRole('encadrant'),
+  exigerRole('encadrant', 'admin'),
   visitesController.realiser,
 );
 router.put(
   '/:id/annuler',
   authentifier,
-  exigerRole('encadrant'),
+  exigerRole('encadrant', 'admin'),
   visitesController.annuler,
 );
 

@@ -1,5 +1,6 @@
-// Les entreprises : rechercher, proposer (étudiant), valider ou rejeter (admin),
+// Les entreprises : rechercher, proposer (étudiant), créer, modifier, valider ou rejeter (admin),
 // et lister les maîtres de stage d'une entreprise.
+// Les entreprises sont communes à l'école : tout admin de département les traite (décidé le 12 décembre).
 // Chaque fonction : lit la requête, vérifie, appelle le service, répond.
 
 const entreprisesService = require('../services/entreprises');
@@ -13,6 +14,8 @@ const LONGUEUR_MAX_RAISON_SOCIALE = 255;
 const LONGUEUR_MAX_SECTEUR = 100;
 const LONGUEUR_MAX_ADRESSE = 255;
 const LONGUEUR_MAX_VILLE = 255;
+const LONGUEUR_MAX_PAYS = 100;
+const PAYS_PAR_DEFAUT = 'Sénégal';    // décidé le 12 décembre : un pays vide veut dire « Sénégal »
 const LONGUEUR_MAX_EMAIL = 255;
 const LONGUEUR_MAX_TELEPHONE = 30;
 
@@ -80,6 +83,9 @@ function verifierChampsFacultatifs(corps) {
   if (champFacultatifInvalide(corps.ville, LONGUEUR_MAX_VILLE)) {
     return 'La ville doit être un texte de 255 caractères au maximum.';
   }
+  if (champFacultatifInvalide(corps.pays, LONGUEUR_MAX_PAYS)) {
+    return 'Le pays doit être un texte de 100 caractères au maximum.';
+  }
   if (champFacultatifInvalide(corps.email, LONGUEUR_MAX_EMAIL)) {
     return 'L\'email doit être un texte de 255 caractères au maximum.';
   }
@@ -137,27 +143,35 @@ async function lister(req, res, next) {
 }
 
 // GET /api/entreprises/a-valider   (admin)
-// L'admin « ALL » voit tout ; un admin de département voit les propositions de ses étudiants.
+// Tous les admins voient toutes les propositions : les entreprises sont communes à l'école.
 async function listerAValider(req, res, next) {
   try {
-    let entreprises;
-    if (req.utilisateur.departement === 'ALL') {
-      entreprises = await entreprisesService.listerEntreprisesAValider();
-    } else {
-      entreprises =
-        await entreprisesService.listerEntreprisesAValiderDuDepartement(
-          req.utilisateur.departement_id,
-        );
-    }
+    const entreprises = await entreprisesService.listerEntreprisesAValider();
     return res.json({ success: true, data: entreprises });
   } catch (err) {
     next(err);
   }
 }
 
-// POST /api/entreprises   (étudiant)
-// corps : { raison_sociale, secteur_activite, adresse, ville, email, telephone }
-// Doublon : on prévient l'étudiant mais on crée quand même l'entreprise (l'admin tranchera).
+// Les champs du corps, vérifiés puis nettoyés. Sert à la création et à la modification.
+function preparerDonnees(corps) {
+  return {
+    raisonSociale: corps.raison_sociale.trim(),
+    secteurActivite: corps.secteur_activite.trim(),
+    adresse: nettoyerTexteFacultatif(corps.adresse),
+    ville: nettoyerTexteFacultatif(corps.ville),
+    pays: nettoyerTexteFacultatif(corps.pays) || PAYS_PAR_DEFAUT,
+    email: nettoyerTexteFacultatif(corps.email),
+    telephone: nettoyerTexteFacultatif(corps.telephone),
+  };
+}
+
+// POST /api/entreprises   (étudiant, admin)
+// corps : { raison_sociale, secteur_activite, adresse, ville, pays, email, telephone }
+// Pays facultatif : « Sénégal » s'il est vide (stages à l'étranger, décidé le 12 décembre).
+// Étudiant : l'entreprise est « à valider » et les admins de son département sont prévenus.
+// Admin : il la crée directement validée (entreprise partenaire, par exemple).
+// Doublon : on prévient mais on crée quand même l'entreprise (l'admin tranchera).
 async function proposer(req, res, next) {
   try {
     const messageErreur =
@@ -169,15 +183,12 @@ async function proposer(req, res, next) {
         error: { code: 'VALIDATION_ERROR', message: messageErreur },
       });
     }
+    const donnees = preparerDonnees(req.body);
 
-    const donnees = {
-      raisonSociale: req.body.raison_sociale.trim(),
-      secteurActivite: req.body.secteur_activite.trim(),
-      adresse: nettoyerTexteFacultatif(req.body.adresse),
-      ville: nettoyerTexteFacultatif(req.body.ville),
-      email: nettoyerTexteFacultatif(req.body.email),
-      telephone: nettoyerTexteFacultatif(req.body.telephone),
-    };
+    let statut = 'a_valider';
+    if (req.utilisateur.role === 'admin') {
+      statut = 'validee';
+    }
 
     // On cherche les doublons AVANT d'insérer, sinon la nouvelle entreprise se trouverait elle-même
     const entreprisesSimilaires =
@@ -185,14 +196,17 @@ async function proposer(req, res, next) {
     const entreprise = await entreprisesService.creerEntreprise(
       donnees,
       req.utilisateur.id,
+      statut,
     );
 
-    const etudiant = req.utilisateur;
-    await notifierAdminsDuDepartement(
-      etudiant.departement_id,
-      `${etudiant.prenom} ${etudiant.nom} a proposé une nouvelle entreprise : ${entreprise.raison_sociale} (à valider).`,
-      'admin.html#entreprises',
-    );
+    if (statut === 'a_valider') {
+      const etudiant = req.utilisateur;
+      await notifierAdminsDuDepartement(
+        etudiant.departement_id,
+        `${etudiant.prenom} ${etudiant.nom} a proposé une nouvelle entreprise : ${entreprise.raison_sociale} (à valider).`,
+        'admin.html#entreprises',
+      );
+    }
 
     return res.status(201).json({
       success: true,
@@ -206,17 +220,42 @@ async function proposer(req, res, next) {
   }
 }
 
-// Trouve l'entreprise que cet admin a le droit de traiter.
-// Admin « ALL » : n'importe laquelle. Admin de département : seulement celles proposées par ses étudiants.
-// Renvoie null si elle n'existe pas ou si l'admin n'a pas le droit (le contrôleur répond 404).
-async function trouverEntrepriseTraitable(utilisateur, entrepriseId) {
-  if (utilisateur.departement === 'ALL') {
-    return entreprisesService.trouverEntrepriseParId(entrepriseId);
+// PUT /api/entreprises/:id   (admin)
+// Corrige les informations d'une entreprise, quel que soit son statut. Mêmes vérifications qu'à la création.
+// Doublon : on prévient (les autres entreprises du même nom), mais on enregistre quand même.
+async function modifier(req, res, next) {
+  try {
+    const entrepriseId = Number(req.params.id);
+    if (!Number.isInteger(entrepriseId) || entrepriseId <= 0) {
+      return repondreIdentifiantInvalide(res);
+    }
+    const messageErreur =
+      verifierChampsObligatoires(req.body) ||
+      verifierChampsFacultatifs(req.body);
+    if (messageErreur) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: messageErreur },
+      });
+    }
+    const donnees = preparerDonnees(req.body);
+
+    const entreprise = await entreprisesService.modifierEntreprise(entrepriseId, donnees);
+    if (!entreprise) {
+      return repondreEntrepriseIntrouvable(res);
+    }
+
+    // L'entreprise elle-même porte ce nom : on la retire de la liste des doublons
+    const memesNoms = await entreprisesService.trouverEntreprisesParNom(donnees.raisonSociale);
+    const entreprisesSimilaires = memesNoms.filter((autre) => autre.id !== entrepriseId);
+
+    return res.json({
+      success: true,
+      data: { entreprise: entreprise, entreprisesSimilaires: entreprisesSimilaires },
+    });
+  } catch (err) {
+    next(err);
   }
-  return entreprisesService.trouverEntrepriseProposeeDansDepartement(
-    entrepriseId,
-    utilisateur.departement_id,
-  );
 }
 
 // PUT /api/entreprises/:id/valider   (admin)
@@ -227,10 +266,8 @@ async function valider(req, res, next) {
       return repondreIdentifiantInvalide(res);
     }
 
-    const entreprise = await trouverEntrepriseTraitable(
-      req.utilisateur,
-      entrepriseId,
-    );
+    const entreprise =
+      await entreprisesService.trouverEntrepriseParId(entrepriseId);
     if (!entreprise) {
       return repondreEntrepriseIntrouvable(res);
     }
@@ -280,10 +317,8 @@ async function rejeter(req, res, next) {
       return repondreIdentifiantInvalide(res);
     }
 
-    const entreprise = await trouverEntrepriseTraitable(
-      req.utilisateur,
-      entrepriseId,
-    );
+    const entreprise =
+      await entreprisesService.trouverEntrepriseParId(entrepriseId);
     if (!entreprise) {
       return repondreEntrepriseIntrouvable(res);
     }
@@ -350,6 +385,7 @@ module.exports = {
   lister,
   listerAValider,
   proposer,
+  modifier,
   valider,
   rejeter,
   listerMaitresStage,

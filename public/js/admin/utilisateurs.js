@@ -1,0 +1,365 @@
+// public/js/admin/utilisateurs.js
+// L'onglet « Utilisateurs » : la liste des comptes que cet admin gère, et les actions sur un compte
+// (créer, modifier, changer le rôle, activer ou désactiver, réinitialiser le mot de passe).
+// L'admin « ALL » garde la gestion des comptes (décidé le 12 décembre) : cet onglet reste actif pour lui.
+// Les règles sont côté serveur (conception §4.7) : un admin de département gère ses étudiants et encadrants
+// et tous les maîtres de stage ; il crée un admin de son département mais ne le gère pas ensuite ;
+// seul l'admin « ALL » choisit le département et donne le rôle admin à un compte existant.
+
+import { appelerApi } from '../commun/api.js';
+import { lireUtilisateur } from '../commun/session.js';
+import { creerElement, viderElement, ouvrirFenetre, afficherErreur, cacherMessage } from '../commun/outils.js';
+import { creerBadge, creerPetitBouton, creerLigneDeListe, nomComplet, remplirListeDeroulante } from './badges.js';
+import { estAdministrationGenerale, lireDepartementFiltre } from './etat.js';
+import { afficherPagination } from './pagination.js';
+import { demanderConfirmation } from './confirmation.js';
+import { brancherFormulaire } from './formulaires.js';
+
+const liste = document.getElementById('liste-utilisateurs');
+const message = document.getElementById('message-utilisateurs');
+const compteur = document.getElementById('compteur-liste-utilisateurs');
+const alerteOnglet = document.getElementById('alerte-utilisateurs');
+const champRecherche = document.getElementById('recherche-utilisateur');
+const filtreRole = document.getElementById('filtre-role');
+const filtreStatut = document.getElementById('filtre-statut-compte');
+const zonePagination = document.getElementById('pagination-utilisateurs');
+
+let pageAffichee = 1;   // la liste est découpée en pages de 50 par le serveur
+
+const LIBELLES_ROLE = {
+  etudiant: 'Étudiant',
+  encadrant: 'Encadrant',
+  maitre_stage: 'Maître de stage',
+  admin: 'Administrateur',
+};
+
+let compteModifie = null;   // le compte du formulaire (null : création)
+let compteDuRole = null;    // le compte de la fenêtre « Changer le rôle »
+let departements = [];      // pour l'admin « ALL » seulement
+let entreprises = [];
+
+// ===================== La liste =====================
+
+function creerBoutonsCompte(compte) {
+  const boutons = creerElement('div', 'flex flex-wrap items-center gap-2');
+  // On ne se désactive pas soi-même, on ne change pas son propre rôle (le serveur refuse aussi)
+  if (compte.id === lireUtilisateur().id) {
+    boutons.appendChild(creerElement('span', 'font-body text-body-sm text-text-secondary', 'Votre compte'));
+    return boutons;
+  }
+  boutons.appendChild(creerPetitBouton('Modifier', 'edit', 'secondaire', () => ouvrirFormulaire(compte)));
+  boutons.appendChild(creerPetitBouton('Rôle', 'swap_horiz', 'secondaire', () => ouvrirChangementRole(compte)));
+  boutons.appendChild(creerPetitBouton('Mot de passe', 'key', 'secondaire', () => confirmerReinitialisation(compte)));
+  if (compte.statut === 'actif') {
+    boutons.appendChild(creerPetitBouton('Désactiver', 'block', 'danger', () => confirmerActivation(compte, 'desactiver')));
+  } else {
+    boutons.appendChild(creerPetitBouton('Activer', 'check_circle', 'principal', () => confirmerActivation(compte, 'activer')));
+  }
+  return boutons;
+}
+
+function creerLigneCompte(compte) {
+  const ligne = creerLigneDeListe();
+  const texte = creerElement('div', 'flex flex-col gap-1');
+  const haut = creerElement('div', 'flex flex-wrap items-center gap-2');
+  haut.appendChild(creerElement('span', 'font-label text-label-lg text-text-primary', nomComplet(compte.prenom, compte.nom, '')));
+  haut.appendChild(creerBadge(LIBELLES_ROLE[compte.role] || compte.role, 'enCours'));
+  if (compte.statut === 'desactive') {
+    haut.appendChild(creerBadge('Désactivé', 'refuse'));
+  }
+  const details = [compte.email, compte.departement, compte.matricule, compte.entreprise].filter(Boolean).join(' · ');
+  texte.append(haut, creerElement('span', 'font-body text-body-sm text-text-secondary', details));
+  ligne.append(texte, creerBoutonsCompte(compte));
+  return ligne;
+}
+
+// L'adresse de la liste, avec les filtres choisis (le serveur filtre)
+// Le département choisi dans le bandeau de l'administration générale est appliqué par le serveur
+function construireChemin(page) {
+  const parametres = new URLSearchParams();
+  parametres.append('page', String(page));
+  if (filtreRole.value !== '') {
+    parametres.append('role', filtreRole.value);
+  }
+  if (filtreStatut.value !== '') {
+    parametres.append('statut', filtreStatut.value);
+  }
+  if (champRecherche.value.trim() !== '') {
+    parametres.append('recherche', champRecherche.value.trim());
+  }
+  if (lireDepartementFiltre() !== '') {
+    parametres.append('departement_id', lireDepartementFiltre());
+  }
+  return '/utilisateurs?' + parametres.toString();
+}
+
+// Une page de comptes (50 au plus) ; le compteur montre le total, toutes pages comprises
+async function chargerPage(page) {
+  cacherMessage(alerteOnglet);
+  try {
+    const reponse = await appelerApi('GET', construireChemin(page));
+    // La page demandée n'existe plus (un filtre a changé, un élément a disparu) : on revient à la première
+    if (reponse.comptes.length === 0 && reponse.page > 1) {
+      await chargerPage(1);
+      return;
+    }
+    pageAffichee = reponse.page;
+    viderElement(liste);
+    compteur.textContent = reponse.total;
+    message.classList.toggle('hidden', reponse.total > 0);
+    for (const compte of reponse.comptes) {
+      liste.appendChild(creerLigneCompte(compte));
+    }
+    afficherPagination(zonePagination, reponse, chargerPage);
+  } catch (err) {
+    afficherErreur(alerteOnglet, err.message);
+  }
+}
+
+// Après une action sur un compte : on reste sur la même page
+export async function chargerUtilisateurs() {
+  await chargerPage(pageAffichee);
+}
+
+// Un filtre change : on repart de la première page
+function rechargerDepuisLaPremierePage() {
+  chargerPage(1);
+}
+
+// La recherche part 300 ms après la dernière touche, pour ne pas appeler le serveur à chaque lettre
+let minuterieRecherche = null;
+champRecherche.addEventListener('input', function () {
+  clearTimeout(minuterieRecherche);
+  minuterieRecherche = setTimeout(rechargerDepuisLaPremierePage, 300);
+});
+filtreRole.addEventListener('change', rechargerDepuisLaPremierePage);
+filtreStatut.addEventListener('change', rechargerDepuisLaPremierePage);
+
+// ===================== Activer, désactiver, mot de passe =====================
+
+function confirmerActivation(compte, action) {
+  const desactiver = action === 'desactiver';
+  demanderConfirmation({
+    titre: desactiver ? 'Désactiver le compte' : 'Activer le compte',
+    texte: nomComplet(compte.prenom, compte.nom, '') + (desactiver ? ' ne pourra plus se connecter.' : ' pourra de nouveau se connecter.'),
+    bouton: desactiver ? 'Désactiver' : 'Activer',
+    motif: 'aucun',
+  }, async function () {
+    await appelerApi('PUT', '/utilisateurs/' + compte.id + '/' + action, {});
+    await chargerUtilisateurs();
+  });
+}
+
+// Le mot de passe provisoire n'est montré qu'UNE fois : l'admin le transmet à la personne
+function montrerMotDePasse(compte, motDePasse) {
+  document.getElementById('texte-mot-de-passe').textContent =
+    'Transmettez ce mot de passe à ' + nomComplet(compte.prenom, compte.nom, '') + ' (' + compte.email + '). Il ne sera plus affiché : à la première connexion, la personne en choisira un nouveau.';
+  document.getElementById('valeur-mot-de-passe').textContent = motDePasse;
+  ouvrirFenetre('fenetre-mot-de-passe');
+}
+
+function confirmerReinitialisation(compte) {
+  demanderConfirmation({
+    titre: 'Réinitialiser le mot de passe',
+    texte: 'Un nouveau mot de passe provisoire sera créé pour ' + nomComplet(compte.prenom, compte.nom, '') + '. L\'ancien ne marchera plus.',
+    bouton: 'Réinitialiser',
+    motif: 'aucun',
+  }, async function () {
+    const resultat = await appelerApi('PUT', '/utilisateurs/' + compte.id + '/mot-de-passe', {});
+    montrerMotDePasse(compte, resultat.mot_de_passe_provisoire);
+  });
+}
+
+// ===================== Les listes des formulaires =====================
+
+async function chargerListesDesFormulaires() {
+  if (entreprises.length === 0) {
+    entreprises = await appelerApi('GET', '/entreprises');
+  }
+  if (estAdministrationGenerale() && departements.length === 0) {
+    departements = await appelerApi('GET', '/departements');
+  }
+}
+
+// Les départements proposés : « ALL » seulement pour un compte admin
+function remplirDepartements(select, role) {
+  const proposes = departements.filter((departement) => departement.nom !== 'ALL' || role === 'admin');
+  remplirListeDeroulante(select, 'Choisir le département', proposes, (departement) => departement.nom, (departement) => departement.id);
+}
+
+function remplirEntreprises(select) {
+  remplirListeDeroulante(select, 'Choisir l\'entreprise', entreprises, (entreprise) => entreprise.raison_sociale, (entreprise) => entreprise.id);
+}
+
+// ===================== Créer ou modifier un compte =====================
+
+const blocDepartement = document.getElementById('bloc-departement-utilisateur');
+const champDepartement = document.getElementById('champ-departement-utilisateur');
+const zoneRoles = document.getElementById('choix-roles');
+
+function roleChoisi() {
+  const caseCochee = zoneRoles.querySelector('input:checked');
+  return caseCochee === null ? '' : caseCochee.value;
+}
+
+// Montre le profil du rôle choisi (matricule pour un étudiant, entreprise pour un maître de stage…)
+function afficherProfil() {
+  const role = roleChoisi();
+  document.getElementById('profil-etudiant').classList.toggle('hidden', role !== 'etudiant');
+  document.getElementById('profil-encadrant').classList.toggle('hidden', role !== 'encadrant');
+  document.getElementById('profil-maitre-stage').classList.toggle('hidden', role !== 'maitre_stage');
+  const montrerDepartement = estAdministrationGenerale() && role !== '' && role !== 'maitre_stage';
+  blocDepartement.classList.toggle('hidden', !montrerDepartement);
+  if (montrerDepartement) {
+    const valeur = champDepartement.value;
+    remplirDepartements(champDepartement, role);
+    champDepartement.value = valeur;
+  }
+}
+
+// Une case à cocher ronde par rôle. Quand on modifie un compte, le rôle ne change pas ici (fenêtre « Rôle »).
+function remplirRoles(roleActuel) {
+  viderElement(zoneRoles);
+  for (const role of Object.keys(LIBELLES_ROLE)) {
+    const etiquette = creerElement('label', 'inline-flex items-center gap-2 font-body text-body-md text-text-primary');
+    const caseRole = creerElement('input', '');
+    caseRole.type = 'radio';
+    caseRole.name = 'role-utilisateur';
+    caseRole.value = role;
+    caseRole.checked = role === roleActuel;
+    caseRole.disabled = roleActuel !== '' && role !== roleActuel;
+    caseRole.addEventListener('change', afficherProfil);
+    etiquette.append(caseRole, creerElement('span', '', LIBELLES_ROLE[role]));
+    zoneRoles.appendChild(etiquette);
+  }
+}
+
+function remplirChamps(compte) {
+  document.getElementById('champ-nom-utilisateur').value = compte.nom;
+  document.getElementById('champ-prenom-utilisateur').value = compte.prenom;
+  document.getElementById('champ-email-utilisateur').value = compte.email;
+  document.getElementById('champ-telephone-utilisateur').value = compte.telephone || '';
+  document.getElementById('champ-matricule').value = compte.matricule || '';
+  document.getElementById('champ-filiere').value = compte.filiere || '';
+  document.getElementById('champ-niveau').value = compte.niveau || '';
+  document.getElementById('champ-specialite').value = compte.specialite || '';
+  document.getElementById('champ-entreprise-utilisateur').value = compte.entreprise_id || '';
+  document.getElementById('champ-fonction').value = compte.fonction || '';
+  champDepartement.value = compte.departement_id || '';
+}
+
+// compte : celui à modifier, ou null pour en créer un
+async function ouvrirFormulaire(compte) {
+  compteModifie = compte;
+  ouvrirFenetre('fenetre-utilisateur');
+  document.getElementById('titre-utilisateur').textContent = compte === null ? 'Nouvel utilisateur' : 'Modifier le compte';
+  try {
+    await chargerListesDesFormulaires();
+  } catch (err) {
+    afficherErreur(document.getElementById('alerte-utilisateur'), err.message);
+  }
+  remplirEntreprises(document.getElementById('champ-entreprise-utilisateur'));
+  remplirRoles(compte === null ? '' : compte.role);
+  if (estAdministrationGenerale()) {
+    remplirDepartements(champDepartement, compte === null ? 'admin' : compte.role);
+  }
+  if (compte !== null) {
+    remplirChamps(compte);
+  }
+  afficherProfil();
+}
+
+function lireTexte(id) {
+  return document.getElementById(id).value.trim();
+}
+
+function lireFormulaire() {
+  const corps = {
+    nom: lireTexte('champ-nom-utilisateur'),
+    prenom: lireTexte('champ-prenom-utilisateur'),
+    email: lireTexte('champ-email-utilisateur'),
+    telephone: lireTexte('champ-telephone-utilisateur'),
+    role: roleChoisi(),
+    matricule: lireTexte('champ-matricule'),
+    filiere: lireTexte('champ-filiere'),
+    niveau: lireTexte('champ-niveau'),
+    specialite: lireTexte('champ-specialite'),
+    fonction: lireTexte('champ-fonction'),
+  };
+  const entrepriseId = document.getElementById('champ-entreprise-utilisateur').value;
+  if (entrepriseId !== '') {
+    corps.entreprise_id = Number(entrepriseId);
+  }
+  if (estAdministrationGenerale() && champDepartement.value !== '') {
+    corps.departement_id = Number(champDepartement.value);
+  }
+  return corps;
+}
+
+brancherFormulaire('utilisateur', async function () {
+  const corps = lireFormulaire();
+  if (corps.role === '') {
+    throw new Error('Choisissez le rôle du compte.');
+  }
+  if (compteModifie !== null) {
+    await appelerApi('PUT', '/utilisateurs/' + compteModifie.id, corps);
+    await chargerUtilisateurs();
+    return;
+  }
+  const resultat = await appelerApi('POST', '/utilisateurs', corps);
+  await chargerUtilisateurs();
+  montrerMotDePasse(resultat.utilisateur, resultat.mot_de_passe_provisoire);
+});
+
+document.getElementById('bouton-nouvel-utilisateur').addEventListener('click', () => ouvrirFormulaire(null));
+
+// ===================== Changer le rôle =====================
+
+const champNouveauRole = document.getElementById('champ-nouveau-role');
+const champRoleDepartement = document.getElementById('champ-role-departement');
+
+// Les champs que le nouveau rôle demande au serveur
+function afficherChampsDuRole() {
+  const role = champNouveauRole.value;
+  document.getElementById('bloc-role-matricule').classList.toggle('hidden', role !== 'etudiant');
+  document.getElementById('bloc-role-entreprise').classList.toggle('hidden', role !== 'maitre_stage');
+  const montrerDepartement = estAdministrationGenerale() && role !== '' && role !== 'maitre_stage';
+  document.getElementById('bloc-role-departement').classList.toggle('hidden', !montrerDepartement);
+  if (montrerDepartement) {
+    remplirDepartements(champRoleDepartement, role);
+  }
+}
+
+async function ouvrirChangementRole(compte) {
+  compteDuRole = compte;
+  ouvrirFenetre('fenetre-role');
+  document.getElementById('sous-titre-role').textContent = nomComplet(compte.prenom, compte.nom, '') + ' · ' + LIBELLES_ROLE[compte.role];
+  // Seul l'admin « ALL » donne le rôle admin à un compte existant (le serveur refuse sinon)
+  const roles = Object.keys(LIBELLES_ROLE).filter((role) => role !== compte.role && (role !== 'admin' || estAdministrationGenerale()));
+  remplirListeDeroulante(champNouveauRole, 'Choisir le rôle', roles, (role) => LIBELLES_ROLE[role], (role) => role);
+  try {
+    await chargerListesDesFormulaires();
+  } catch (err) {
+    afficherErreur(document.getElementById('alerte-role'), err.message);
+  }
+  remplirEntreprises(document.getElementById('champ-role-entreprise'));
+  afficherChampsDuRole();
+}
+
+champNouveauRole.addEventListener('change', afficherChampsDuRole);
+
+brancherFormulaire('role', async function () {
+  const corps = { role: champNouveauRole.value, matricule: document.getElementById('champ-role-matricule').value.trim() };
+  if (corps.role === '') {
+    throw new Error('Choisissez le nouveau rôle.');
+  }
+  const entrepriseId = document.getElementById('champ-role-entreprise').value;
+  if (entrepriseId !== '') {
+    corps.entreprise_id = Number(entrepriseId);
+  }
+  if (champRoleDepartement.value !== '') {
+    corps.departement_id = Number(champRoleDepartement.value);
+  }
+  await appelerApi('PUT', '/utilisateurs/' + compteDuRole.id + '/role', corps);
+  await chargerUtilisateurs();
+});

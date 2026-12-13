@@ -78,6 +78,7 @@ CREATE TABLE entreprises (
     secteur_activite VARCHAR(100),                      -- sert à l'indicateur « secteurs d'accueil »
     adresse VARCHAR(255),
     ville VARCHAR(255),
+    pays VARCHAR(100) NOT NULL DEFAULT 'Sénégal',       -- stages à l'étranger (décidé le 12 décembre)
     email VARCHAR(255),
     telephone VARCHAR(30),
     statut VARCHAR(20) NOT NULL DEFAULT 'validee' CHECK (statut IN ('a_valider', 'validee', 'rejetee')),
@@ -233,19 +234,26 @@ CREATE TABLE criteres (
 CREATE TABLE evaluations (
     id SERIAL PRIMARY KEY,
     stage_id INT NOT NULL REFERENCES stages(id) ON DELETE CASCADE,
-    type VARCHAR(20) NOT NULL CHECK (type IN ('stage', 'rapport')),
+    -- 'stage' : note du maître de stage ; 'jury' : note du jury, saisie par l'encadrant après la soutenance.
+    -- La note de rapport a été supprimée le 12 décembre (la note du jury la remplace).
+    type VARCHAR(20) NOT NULL CHECK (type IN ('stage', 'jury')),
     saisie_par INT NOT NULL REFERENCES utilisateurs(id) ON DELETE RESTRICT,
     note NUMERIC(4, 2) NOT NULL CHECK (note BETWEEN 0 AND 20),   -- note globale, saisie à la main
     appreciation TEXT,
-    saisie_le TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,       -- mise à jour à chaque modification
+    missions_realisees TEXT,       -- note de stage seulement : les missions décrites par le maître de stage
+    titre_decerne TEXT,            -- note du jury seulement : texte libre. La mention n'est pas enregistrée : elle se calcule à partir de la note
+    saisie_le TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,       -- mise à jour à chaque modification ; « saisie par … le … » vaut signature
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (stage_id, type)
 );
 
 -- 14. Table Evaluation niveaux (une ligne par critère rempli par le maître de stage)
+-- Le libellé est recopié : il vient de la liste du département, ou d'un critère que le maître de stage
+-- a ajouté pour cette fiche seulement (décidé le 12 décembre). Pas besoin d'une autre table.
 CREATE TABLE evaluation_niveaux (
     evaluation_id INT NOT NULL REFERENCES evaluations(id) ON DELETE CASCADE,
     critere VARCHAR(100) NOT NULL,
+    ordre INT NOT NULL,            -- la place du critère sur la fiche (1, 2, 3…) : la fiche signée ne change plus d'ordre
     niveau VARCHAR(20) NOT NULL
         CHECK (niveau IN ('insuffisant', 'passable', 'assez_bien', 'bien', 'tres_bien')),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -267,6 +275,10 @@ CREATE TABLE soutenances (
     heure_debut TIME NOT NULL,
     heure_fin TIME NOT NULL CHECK (heure_fin > heure_debut),
     salle_id INT NOT NULL REFERENCES salles(id) ON DELETE RESTRICT,
+    -- Le jury (12 décembre) : président et rapporteur saisis par l'admin, sans compte sur la plateforme.
+    -- L'encadrant et le maître de stage font aussi partie du jury : on les connaît déjà par le stage.
+    president_nom VARCHAR(150) NOT NULL,
+    rapporteur_nom VARCHAR(150) NOT NULL,
     statut VARCHAR(20) NOT NULL DEFAULT 'planifiee' CHECK (statut IN ('planifiee', 'realisee', 'annulee')),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

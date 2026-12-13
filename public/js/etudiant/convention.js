@@ -13,6 +13,8 @@ import {
   cacherMessage,
   ouvrirFenetre,
   fermerFenetre,
+  decrireLieu,
+  raccourcirListe,
 } from '../commun/outils.js';
 import {
   LIBELLES_CONVENTION,
@@ -107,6 +109,7 @@ function afficherHistorique(ctx) {
     item.append(symbole, creerElement('span', '', texte));
     liste.append(item);
   }
+  raccourcirListe(liste, 5, "Voir tout l'historique");
 }
 
 function afficherResume(ctx) {
@@ -315,9 +318,12 @@ function remplirRecapitulatif() {
 
 // Étape 1 : tout est en lecture seule, ça vient de la déclaration du stage
 function remplirEtapeEntreprise(stage) {
-  element('convention-entreprise').textContent =
-    stage.entreprise.raison_sociale +
-    (stage.entreprise.ville ? ' — ' + stage.entreprise.ville : '');
+  let entreprise = stage.entreprise.raison_sociale;
+  const lieu = decrireLieu(stage.entreprise.ville, stage.entreprise.pays);
+  if (lieu !== '') {
+    entreprise += ' — ' + lieu;
+  }
+  element('convention-entreprise').textContent = entreprise;
   element('convention-maitre-nom').textContent =
     nomMaitreStage(stage.maitre_stage) || 'Non renseigné';
   element('convention-maitre-email').textContent =

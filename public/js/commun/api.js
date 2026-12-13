@@ -54,7 +54,12 @@ async function lireReponse(reponse, chemin) {
   }
 
   if (contenu.success !== true) {
-    throw creerErreur(contenu.error.code, contenu.error.message);
+    const erreur = creerErreur(contenu.error.code, contenu.error.message);
+    // Certaines réponses détaillent l'erreur ligne par ligne (import CSV) : err.details, une liste de textes
+    if (Array.isArray(contenu.error.details)) {
+      erreur.details = contenu.error.details;
+    }
+    throw erreur;
   }
   return contenu.data;
 }

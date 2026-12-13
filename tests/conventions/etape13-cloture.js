@@ -3,10 +3,11 @@
 //
 // Ce que le seed donne :
 //   stage 9  (Cheikh)  : en cours, rien de fait
-//   stage 10 (Awa)     : en cours, rapport final validé, attestation (jalon 7) « déposée », deux notes saisies,
-//                        soutenance 1 planifiée. Il lui manque donc : l'attestation validée et la soutenance réalisée.
+//   stage 10 (Awa)     : en cours, rapport final validé, attestation (jalon 7) « déposée », note de stage saisie,
+//                        soutenance 1 planifiée. Il lui manque donc : l'attestation validée, la soutenance réalisée
+//                        et la note du jury (conditions revues le 12 décembre).
 //   stage 11 (Moussa Camara, utilisateur 5) : clôturé
-// remplirConditionsStage10 règle les deux manques en SQL.
+// remplirConditionsStage10 règle les trois manques en SQL.
 
 const { describe, it, before } = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,10 +15,11 @@ const aide = require('./aide');
 
 // ===================== PETITES FONCTIONS DE CE FICHIER =====================
 
-// Valide l'attestation et marque la soutenance réalisée : le stage 10 devient clôturable.
+// Valide l'attestation, marque la soutenance réalisée et saisit la note du jury : le stage 10 devient clôturable.
 async function remplirConditionsStage10() {
   await aide.interrogerBase(`UPDATE jalons SET statut = 'valide' WHERE stage_id = 10 AND type = 'attestation'`);
   await aide.interrogerBase(`UPDATE soutenances SET statut = 'realisee' WHERE stage_id = 10`);
+  await aide.interrogerBase(`INSERT INTO evaluations (stage_id, type, saisie_par, note) VALUES (10, 'jury', 2, 15)`);
 }
 
 async function lireStatutStage(stageId) {
@@ -66,34 +68,40 @@ describe('Étape 13a : clôturer, ce qui manque (409)', () => {
     assert.match(message, /rapport final/);
     assert.match(message, /attestation/);
     assert.match(message, /note de stage/);
-    assert.match(message, /note de rapport/);
     assert.match(message, /soutenance/);
+    assert.match(message, /note du jury/);
+    assert.doesNotMatch(message, /note de rapport/);   // elle n'existe plus
     assert.doesNotMatch(message, /convention/);   // la convention du stage 9 est validée
     assert.equal(await lireStatutStage(9), 'en_cours');
   });
 
-  it('stage 10 : il manque l\'attestation ET la soutenance, rien d\'autre', async () => {
+  it('stage 10 : il manque l\'attestation, la soutenance et la note du jury, rien d\'autre', async () => {
     const reponse = await aide.appeler('PUT', '/api/stages/10/cloturer', 'adminInformatique');
     aide.verifierRefus(reponse, 409);
     const message = reponse.json.error.message;
     assert.match(message, /attestation/);
     assert.match(message, /soutenance/);
+    assert.match(message, /note du jury/);
     assert.doesNotMatch(message, /rapport final/);
-    assert.doesNotMatch(message, /note de/);
+    assert.doesNotMatch(message, /note de stage/);
     assert.doesNotMatch(message, /convention/);
     assert.equal(await lireStatutStage(10), 'en_cours');
     assert.equal(await compterLignesHistoriqueStage(10, 'cloture'), 0);   // rien n'est écrit
   });
 
-  it('une seule condition manquante : seule celle-là est citée (la soutenance)', async () => {
+  it('une seule condition manquante : seule celle-là est citée (la note du jury)', async () => {
     await aide.interrogerBase(`UPDATE jalons SET statut = 'valide' WHERE stage_id = 10 AND type = 'attestation'`);
+    await aide.interrogerBase(`UPDATE soutenances SET statut = 'realisee' WHERE stage_id = 10`);
     const reponse = await aide.appeler('PUT', '/api/stages/10/cloturer', 'adminInformatique');
     aide.verifierRefus(reponse, 409);
-    assert.match(reponse.json.error.message, /soutenance/);
+    assert.match(reponse.json.error.message, /note du jury/);
     assert.doesNotMatch(reponse.json.error.message, /attestation/);
+    assert.doesNotMatch(reponse.json.error.message, /soutenance n/);
   });
 
   it('une soutenance seulement planifiée ne suffit pas', async () => {
+    // le test précédent l'a marquée réalisée : on la remet comme dans le seed
+    await aide.interrogerBase(`UPDATE soutenances SET statut = 'planifiee' WHERE stage_id = 10`);
     const reponse = await aide.appeler('PUT', '/api/stages/10/cloturer', 'adminInformatique');
     aide.verifierRefus(reponse, 409);
     assert.match(reponse.json.error.message, /n'a pas encore eu lieu/);
@@ -110,7 +118,7 @@ describe('Étape 13a : clôturer, ce qui manque (409)', () => {
 
   it('un stage qui n\'est pas « en cours » : clôturé (11), déclaré (12), annulé (8) : 409', async () => {
     for (const stageId of [11, 12, 8]) {
-      const reponse = await aide.appeler('PUT', '/api/stages/' + stageId + '/cloturer', 'adminTous');
+      const reponse = await aide.appeler('PUT', '/api/stages/' + stageId + '/cloturer', 'adminInformatique');
       aide.verifierRefus(reponse, 409);
       assert.match(reponse.json.error.message, /en cours/);
     }
@@ -191,8 +199,8 @@ describe('Étape 13d : l\'admin ALL clôture ; deux clôtures en même temps', (
 
   it('une seule réussit (200), l\'autre est refusée (409), une seule ligne d\'historique', async () => {
     const reponses = await Promise.all([
-      aide.appeler('PUT', '/api/stages/10/cloturer', 'adminTous'),
-      aide.appeler('PUT', '/api/stages/10/cloturer', 'adminTous'),
+      aide.appeler('PUT', '/api/stages/10/cloturer', 'adminInformatique'),
+      aide.appeler('PUT', '/api/stages/10/cloturer', 'adminInformatique'),
     ]);
     const statuts = reponses.map((reponse) => reponse.statut).sort();
     assert.deepEqual(statuts, [200, 409]);
@@ -257,7 +265,7 @@ describe('Étape 13e : annuler la clôture (PUT /api/stages/:id/decloturer)', ()
   });
 
   it('le stage redevient modifiable : les notes sont à nouveau acceptées, et on peut le clôturer de nouveau', async () => {
-    const note = await aide.appeler('PUT', '/api/evaluations/10/note-rapport', 'mamadou', { note: 16 });
+    const note = await aide.appeler('PUT', '/api/evaluations/10/note-jury', 'mamadou', { note: 16 });
     aide.verifierSucces(note, 200);
 
     const cloture = await aide.appeler('PUT', '/api/stages/10/cloturer', 'adminInformatique');
@@ -270,7 +278,7 @@ describe('Étape 13f : annuler la clôture sans motif (stage 11 du seed)', () =>
   before(() => aide.reinitialiserBase());
 
   it('sans motif : 200, commentaire vide, notification sans « Motif »', async () => {
-    const reponse = await aide.appeler('PUT', '/api/stages/11/decloturer', 'adminTous', {});
+    const reponse = await aide.appeler('PUT', '/api/stages/11/decloturer', 'adminInformatique', {});
     aide.verifierSucces(reponse, 200);
     assert.equal(await lireStatutStage(11), 'en_cours');
 
@@ -284,7 +292,7 @@ describe('Étape 13f : annuler la clôture sans motif (stage 11 du seed)', () =>
 
   it('un motif de simples espaces compte pour « pas de motif »', async () => {
     await aide.interrogerBase(`UPDATE stages SET statut = 'cloture' WHERE id = 11`);
-    const reponse = await aide.appeler('PUT', '/api/stages/11/decloturer', 'adminTous', { motif: '   ' });
+    const reponse = await aide.appeler('PUT', '/api/stages/11/decloturer', 'adminInformatique', { motif: '   ' });
     aide.verifierSucces(reponse, 200);
     const ligne = await derniereLigneHistoriqueStage(11);
     assert.equal(ligne.commentaire, null);

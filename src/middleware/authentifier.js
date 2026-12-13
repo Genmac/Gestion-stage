@@ -1,10 +1,26 @@
 // src/middleware/authentifier.js
 // authentifier : vérifie le jeton, recharge l'utilisateur en base et le range dans req.utilisateur.
 // exigerRole   : laisse passer seulement certains rôles.
+// L'admin « ALL » (toute l'école) CONSULTE seulement, sauf pour les comptes : la règle est ici, dans authentifier,
+// pour qu'aucune route ne puisse l'oublier (décidé le 12 décembre, conception.md §11 point 14).
 // Ordre sur une route protégée : authentifier, puis exigerRole(...) si besoin.
 
 const jwt = require('jsonwebtoken');
 const authService = require('../services/auth');
+
+// Les seules parties de l'API où l'admin « ALL » peut écrire : son propre compte (mot de passe),
+// ses notifications (marquer lues), la gestion des comptes, qu'il garde entière,
+// et les salles de soutenance, communes à toute l'école (décidé le 12 décembre).
+const ECRITURES_PERMISES_ADMIN_TOUS = ['/api/auth', '/api/notifications', '/api/utilisateurs', '/api/salles'];
+
+// GET lit, les autres méthodes (POST, PUT, DELETE) écrivent
+function estUneEcriture(req) {
+  return req.method !== 'GET';
+}
+
+function estAdminTous(utilisateur) {
+  return utilisateur.role === 'admin' && utilisateur.departement === 'ALL';
+}
 
 function repondreNonAuthentifie(res, message) {
   return res.status(401).json({ success: false, error: { code: 'NON_AUTHENTIFIE', message: message } });
@@ -44,6 +60,11 @@ async function authentifier(req, res, next) {
     // seules les routes de son propre compte (/api/auth/...) restent ouvertes
     if (utilisateur.premiere_connexion && req.baseUrl !== '/api/auth') {
       return res.status(403).json({ success: false, error: { code: 'ACCES_REFUSE', message: 'Vous devez d\'abord changer votre mot de passe.' } });
+    }
+
+    // req.baseUrl est le début de l'adresse sous lequel la route est branchée (ex. '/api/stages')
+    if (estAdminTous(utilisateur) && estUneEcriture(req) && !ECRITURES_PERMISES_ADMIN_TOUS.includes(req.baseUrl)) {
+      return res.status(403).json({ success: false, error: { code: 'ACCES_REFUSE', message: 'L\'administration générale consulte seulement : cette action revient à l\'administration du département.' } });
     }
 
     next();

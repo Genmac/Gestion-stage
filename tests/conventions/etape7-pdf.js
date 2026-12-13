@@ -43,7 +43,7 @@ describe('Étape 7a : la génération crée le PDF, le téléchargement le sert'
   });
 
   it('l\'admin ALL génère la convention 5 : le PDF existe sur le disque', async () => {
-    const reponse = await aide.appeler('POST', '/api/conventions/5/generer', 'adminTous');
+    const reponse = await aide.appeler('POST', '/api/conventions/5/generer', 'adminGestion');
     aide.verifierSucces(reponse, 200);
     assert.equal(reponse.json.data.pdf_disponible, true);
     assert.equal('chemin_pdf' in reponse.json.data, false);   // le chemin ne sort jamais
@@ -57,7 +57,7 @@ describe('Étape 7a : la génération crée le PDF, le téléchargement le sert'
     const reponse = await aide.appelerFichier('/api/conventions/5/pdf', 'ibrahima');
     assert.equal(reponse.statut, 200);
     assert.match(reponse.typeContenu, /application\/pdf/);
-    assert.match(reponse.disposition, new RegExp('CONV-' + ANNEE + '-0006\\.pdf'));
+    assert.match(reponse.disposition, new RegExp('CONV-' + ANNEE + '-0007\\.pdf'));
     assert.equal(reponse.octets.toString('latin1', 0, 4), '%PDF');
 
     const document = await PDFDocument.load(reponse.octets);
@@ -111,14 +111,14 @@ describe('Étape 7b : régénération (le numéro est conservé, l\'ancien fichi
   after(() => viderDossierPdf());
 
   it('la deuxième génération garde le numéro, change de fichier et supprime l\'ancien', async () => {
-    const premiere = await aide.appeler('POST', '/api/conventions/5/generer', 'adminTous');
+    const premiere = await aide.appeler('POST', '/api/conventions/5/generer', 'adminGestion');
     aide.verifierSucces(premiere, 200);
     const avant = await aide.interrogerBase('SELECT numero, chemin_pdf FROM conventions WHERE id = 5');
 
     // On simule le retour à « validée par l'encadrant » (ce que fait le circuit après une correction)
     await aide.interrogerBase(`UPDATE conventions SET statut = 'validee_encadrant' WHERE id = 5`);
 
-    const seconde = await aide.appeler('POST', '/api/conventions/5/generer', 'adminTous');
+    const seconde = await aide.appeler('POST', '/api/conventions/5/generer', 'adminGestion');
     aide.verifierSucces(seconde, 200);
     const apres = await aide.interrogerBase('SELECT numero, chemin_pdf FROM conventions WHERE id = 5');
 
@@ -144,7 +144,7 @@ describe('Étape 7c : si la création du PDF échoue, rien ne change', () => {
     fs.renameSync(MODELE, modeleCache);
     let reponse;
     try {
-      reponse = await aide.appeler('POST', '/api/conventions/5/generer', 'adminTous');
+      reponse = await aide.appeler('POST', '/api/conventions/5/generer', 'adminGestion');
     } finally {
       fs.renameSync(modeleCache, MODELE);
     }
@@ -164,9 +164,9 @@ describe('Étape 7c : si la création du PDF échoue, rien ne change', () => {
     assert.equal(compterFichiersPdf(), 0);
   });
 
-  it('la génération suivante réussit : le numéro 0006 est perdu, elle reçoit 0007', async () => {
-    const reponse = await aide.appeler('POST', '/api/conventions/5/generer', 'adminTous');
+  it('la génération suivante réussit : le numéro 0007 est perdu, elle reçoit 0008', async () => {
+    const reponse = await aide.appeler('POST', '/api/conventions/5/generer', 'adminGestion');
     aide.verifierSucces(reponse, 200);
-    assert.equal(reponse.json.data.numero, 'CONV-' + ANNEE + '-0007');
+    assert.equal(reponse.json.data.numero, 'CONV-' + ANNEE + '-0008');
   });
 });

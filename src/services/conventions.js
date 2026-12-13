@@ -48,7 +48,7 @@ async function lireConventionComplete(conventionId) {
             et.matricule AS etudiant_matricule, et.filiere AS etudiant_filiere,
             et.niveau AS etudiant_niveau,
             en.id AS entreprise_id, en.raison_sociale AS entreprise_raison_sociale,
-            en.ville AS entreprise_ville,
+            en.ville AS entreprise_ville, en.pays AS entreprise_pays,
             um.id AS maitre_stage_id, um.nom AS maitre_stage_nom,
             um.prenom AS maitre_stage_prenom, ms.fonction AS maitre_stage_fonction,
             ua.id AS encadrant_id, ua.nom AS encadrant_nom, ua.prenom AS encadrant_prenom
@@ -111,7 +111,7 @@ async function listerATraiterMaitreStage(maitreStageId) {
   const resultat = await db.query(
     `SELECT c.id, c.statut, c.created_at,
             ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom,
-            en.raison_sociale AS entreprise
+            en.raison_sociale AS entreprise, s.annee_universitaire
      FROM conventions c
      JOIN stages s ON s.id = c.stage_id
      JOIN utilisateurs ue ON ue.id = s.etudiant_id
@@ -128,7 +128,7 @@ async function listerATraiterEncadrant(encadrantId) {
   const resultat = await db.query(
     `SELECT c.id, c.statut, c.created_at,
             ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom,
-            en.raison_sociale AS entreprise
+            en.raison_sociale AS entreprise, s.annee_universitaire
      FROM conventions c
      JOIN stages s ON s.id = c.stage_id
      JOIN utilisateurs ue ON ue.id = s.etudiant_id
@@ -146,7 +146,7 @@ async function listerATraiterAdminDepartement(departementId) {
   const resultat = await db.query(
     `SELECT c.id, c.statut, c.created_at,
             ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom,
-            en.raison_sociale AS entreprise
+            en.raison_sociale AS entreprise, s.annee_universitaire
      FROM conventions c
      JOIN stages s ON s.id = c.stage_id
      JOIN utilisateurs ue ON ue.id = s.etudiant_id
@@ -163,7 +163,7 @@ async function listerATraiterAdminTous() {
   const resultat = await db.query(
     `SELECT c.id, c.statut, c.created_at,
             ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom,
-            en.raison_sociale AS entreprise
+            en.raison_sociale AS entreprise, s.annee_universitaire
      FROM conventions c
      JOIN stages s ON s.id = c.stage_id
      JOIN utilisateurs ue ON ue.id = s.etudiant_id
@@ -282,12 +282,13 @@ async function confirmerConvention(conventionId, stageId, utilisateurId) {
 
 // confirmee → validee_encadrant (par l'encadrant).
 // Renvoie true si c'est fait, false si le statut a changé entre-temps.
+// Le motif d'une correction ou d'un refus passé disparaît : la convention est maintenant jugée conforme.
 async function validerConvention(conventionId, stageId, utilisateurId) {
   const client = await db.getTransactionClient();
   try {
     await client.query('BEGIN');
     const resultat = await client.query(
-      `UPDATE conventions SET statut = 'validee_encadrant' WHERE id = $1 AND statut = 'confirmee'`,
+      `UPDATE conventions SET statut = 'validee_encadrant', motif = NULL WHERE id = $1 AND statut = 'confirmee'`,
       [conventionId]
     );
     if (resultat.rowCount === 0) {
@@ -409,7 +410,7 @@ async function lireDonneesPourPdf(client, conventionId) {
             ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom, ue.telephone AS etudiant_telephone,
             et.matricule AS etudiant_matricule, et.filiere AS etudiant_filiere, et.niveau AS etudiant_niveau,
             en.raison_sociale AS entreprise_raison_sociale, en.adresse AS entreprise_adresse,
-            en.ville AS entreprise_ville, en.telephone AS entreprise_telephone,
+            en.ville AS entreprise_ville, en.pays AS entreprise_pays, en.telephone AS entreprise_telephone,
             en.secteur_activite AS entreprise_secteur,
             um.nom AS maitre_stage_nom, um.prenom AS maitre_stage_prenom,
             um.telephone AS maitre_stage_telephone, ms.fonction AS maitre_stage_fonction,

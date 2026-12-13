@@ -3,10 +3,11 @@
 // les rapports et jalons à relire (valider / à revoir, télécharger), l'ajout d'un jalon,
 // et les visites de suivi (planifier, compte rendu, annuler).
 // Routes de B : /jalons/a-traiter, /jalons/:id/valider, /jalons/:id/a-revoir, /stages/:id/jalons,
-// /stages/:id/visites, /visites/:id/realiser, /visites/:id/annuler, /documents/:id.
+// /visites (toutes les visites en un seul appel), /stages/:id/visites, /visites/:id/realiser, /visites/:id/annuler,
+// /documents/:id.
 
 import { appelerApi, telechargerFichier } from '../commun/api.js';
-import { creerElement, creerBouton, viderElement, formaterDate, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
+import { creerElement, creerBouton, viderElement, garderLesElementsDuStage, formaterDate, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerBadge, creerBadgeVisite, libelleMode } from './badges.js';
 import { chargerStagesSuivis, dateDuJourADakar, nomEtudiantDuStage } from './donnees.js';
 import { chargerCompteurs } from './compteurs.js';
@@ -193,15 +194,14 @@ function creerLigneVisite(element, aujourdhui) {
 
 // ===================== LE CHARGEMENT DE L'ONGLET =====================
 
-// Les visites de chaque stage suivi, chacune avec son stage : [ { visite, stage }, … ]
+// Les visites de chaque stage suivi, chacune avec son stage : [ { visite, stage }, … ].
+// Un seul appel (GET /visites) ; les visites d'un stage annulé ne sont pas gardées (stage absent de « stages »).
 async function chargerVisites(stages) {
-  const visitesParStage = await Promise.all(stages.map(function (stage) {
-    return appelerApi('GET', '/stages/' + stage.id + '/visites');
-  }));
+  const toutesLesVisites = await appelerApi('GET', '/visites');
   const resultat = [];
-  for (let i = 0; i < stages.length; i = i + 1) {
-    for (const visite of visitesParStage[i]) {
-      resultat.push({ visite: visite, stage: stages[i] });
+  for (const stage of stages) {
+    for (const visite of garderLesElementsDuStage(toutesLesVisites, stage.id)) {
+      resultat.push({ visite: visite, stage: stage });
     }
   }
   return resultat;

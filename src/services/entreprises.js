@@ -9,7 +9,7 @@ const db = require('../config/db');
 // Toutes les entreprises validées, par ordre alphabétique
 async function listerEntreprisesValidees() {
   const resultat = await db.query(
-    `SELECT id, raison_sociale, secteur_activite, adresse, ville, email, telephone
+    `SELECT id, raison_sociale, secteur_activite, adresse, ville, pays, email, telephone
      FROM entreprises
      WHERE statut = 'validee'
      ORDER BY raison_sociale`,
@@ -21,7 +21,7 @@ async function listerEntreprisesValidees() {
 // Le texte est passé en paramètre ($1), jamais collé dans la requête : pas d'injection SQL possible.
 async function rechercherEntreprisesValidees(texte) {
   const resultat = await db.query(
-    `SELECT id, raison_sociale, secteur_activite, adresse, ville, email, telephone
+    `SELECT id, raison_sociale, secteur_activite, adresse, ville, pays, email, telephone
      FROM entreprises
      WHERE statut = 'validee' AND raison_sociale ILIKE $1
      ORDER BY raison_sociale`,
@@ -30,33 +30,17 @@ async function rechercherEntreprisesValidees(texte) {
   return resultat.rows;
 }
 
-// Pour l'admin « ALL » : toutes les entreprises à valider.
+// Toutes les entreprises à valider : elles sont communes à l'école, tout admin les voit (décidé le 12 décembre).
 // LEFT JOIN : l'étudiant qui l'a proposée a pu être supprimé (proposee_par vaut alors NULL).
 async function listerEntreprisesAValider() {
   const resultat = await db.query(
-    `SELECT e.id, e.raison_sociale, e.secteur_activite, e.adresse, e.ville, e.email, e.telephone,
+    `SELECT e.id, e.raison_sociale, e.secteur_activite, e.adresse, e.ville, e.pays, e.email, e.telephone,
             e.created_at, e.proposee_par,
             u.prenom AS proposee_par_prenom, u.nom AS proposee_par_nom
      FROM entreprises e
      LEFT JOIN utilisateurs u ON u.id = e.proposee_par
      WHERE e.statut = 'a_valider'
      ORDER BY e.created_at, e.id`,
-  );
-  return resultat.rows;
-}
-
-// Pour l'admin d'un département : seulement les entreprises proposées par un étudiant de son département.
-// JOIN (et pas LEFT JOIN) : sans étudiant proposeur, on ne peut pas savoir de quel département elle vient.
-async function listerEntreprisesAValiderDuDepartement(departementId) {
-  const resultat = await db.query(
-    `SELECT e.id, e.raison_sociale, e.secteur_activite, e.adresse, e.ville, e.email, e.telephone,
-            e.created_at, e.proposee_par,
-            u.prenom AS proposee_par_prenom, u.nom AS proposee_par_nom
-     FROM entreprises e
-     JOIN utilisateurs u ON u.id = e.proposee_par
-     WHERE e.statut = 'a_valider' AND u.departement_id = $1
-     ORDER BY e.created_at, e.id`,
-    [departementId],
   );
   return resultat.rows;
 }
@@ -88,25 +72,6 @@ async function trouverEntrepriseParId(entrepriseId) {
   return resultat.rows[0];
 }
 
-// Une entreprise, mais seulement si elle a été proposée par un étudiant de ce département.
-// Renvoie null si elle n'existe pas OU si elle vient d'un autre département.
-async function trouverEntrepriseProposeeDansDepartement(
-  entrepriseId,
-  departementId,
-) {
-  const resultat = await db.query(
-    `SELECT e.id, e.raison_sociale, e.statut, e.proposee_par
-     FROM entreprises e
-     JOIN utilisateurs u ON u.id = e.proposee_par
-     WHERE e.id = $1 AND u.departement_id = $2`,
-    [entrepriseId, departementId],
-  );
-  if (resultat.rows.length === 0) {
-    return null;
-  }
-  return resultat.rows[0];
-}
-
 // Les comptes de maîtres de stage actifs d'une entreprise.
 // Pas d'email ni de téléphone : l'étudiant n'en a pas besoin pour choisir.
 async function listerMaitresStageActifs(entrepriseId) {
@@ -123,23 +88,51 @@ async function listerMaitresStageActifs(entrepriseId) {
 
 // ---------- Écriture ----------
 
-// Enregistre une entreprise proposée par un étudiant : elle attend la validation d'un admin.
-// donnees : { raisonSociale, secteurActivite, adresse, ville, email, telephone } déjà vérifiées et nettoyées.
-async function creerEntreprise(donnees, etudiantId) {
+// Enregistre une entreprise. Proposée par un étudiant : statut 'a_valider' (un admin doit la valider) ;
+// créée par un admin : statut 'validee' tout de suite (décidé le 12 décembre).
+// donnees : { raisonSociale, secteurActivite, adresse, ville, pays, email, telephone } déjà vérifiées et nettoyées.
+async function creerEntreprise(donnees, auteurId, statut) {
   const resultat = await db.query(
-    `INSERT INTO entreprises (raison_sociale, secteur_activite, adresse, ville, email, telephone, statut, proposee_par)
-     VALUES ($1, $2, $3, $4, $5, $6, 'a_valider', $7)
-     RETURNING id, raison_sociale, secteur_activite, adresse, ville, email, telephone, statut, proposee_par, created_at`,
+    `INSERT INTO entreprises (raison_sociale, secteur_activite, adresse, ville, pays, email, telephone, statut, proposee_par)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     RETURNING id, raison_sociale, secteur_activite, adresse, ville, pays, email, telephone, statut, proposee_par, created_at`,
     [
       donnees.raisonSociale,
       donnees.secteurActivite,
       donnees.adresse,
       donnees.ville,
+      donnees.pays,
       donnees.email,
       donnees.telephone,
-      etudiantId,
+      statut,
+      auteurId,
     ],
   );
+  return resultat.rows[0];
+}
+
+// L'admin corrige les informations d'une entreprise (faute, déménagement). Le statut ne change pas.
+// Renvoie l'entreprise modifiée, ou null si elle n'existe pas.
+async function modifierEntreprise(entrepriseId, donnees) {
+  const resultat = await db.query(
+    `UPDATE entreprises
+     SET raison_sociale = $2, secteur_activite = $3, adresse = $4, ville = $5, pays = $6, email = $7, telephone = $8
+     WHERE id = $1
+     RETURNING id, raison_sociale, secteur_activite, adresse, ville, pays, email, telephone, statut, proposee_par, created_at`,
+    [
+      entrepriseId,
+      donnees.raisonSociale,
+      donnees.secteurActivite,
+      donnees.adresse,
+      donnees.ville,
+      donnees.pays,
+      donnees.email,
+      donnees.telephone,
+    ],
+  );
+  if (resultat.rows.length === 0) {
+    return null;
+  }
   return resultat.rows[0];
 }
 
@@ -180,12 +173,11 @@ module.exports = {
   listerEntreprisesValidees,
   rechercherEntreprisesValidees,
   listerEntreprisesAValider,
-  listerEntreprisesAValiderDuDepartement,
   trouverEntreprisesParNom,
   trouverEntrepriseParId,
-  trouverEntrepriseProposeeDansDepartement,
   listerMaitresStageActifs,
   creerEntreprise,
+  modifierEntreprise,
   validerEntreprise,
   rejeterEntreprise,
 };

@@ -37,14 +37,16 @@ describe('Étape 10a : les liens de la notification « stage démarré »', () =
 describe('Étape 10b : lister les critères (GET /api/criteres)', () => {
   before(() => aide.reinitialiserBase());
 
-  it('l\'admin Informatique voit les 4 critères de son département, dans l\'ordre', async () => {
+  it('l\'admin Informatique voit les 6 critères de son département, dans l\'ordre', async () => {
     const reponse = await aide.appeler('GET', '/api/criteres', 'adminInformatique');
     aide.verifierSucces(reponse, 200);
     assert.deepEqual(lireLibelles(reponse), [
       'Assiduité et ponctualité',
+      'Comportement',
+      'Intégration dans le milieu professionnel',
+      'Relations avec les collègues',
       'Compétences techniques',
       'Autonomie et initiative',
-      'Intégration et communication',
     ]);
     const premier = reponse.json.data[0];
     assert.equal(premier.id, 1);
@@ -62,7 +64,7 @@ describe('Étape 10b : lister les critères (GET /api/criteres)', () => {
   it('l\'admin ALL voit tous les critères, avec le nom du département', async () => {
     const reponse = await aide.appeler('GET', '/api/criteres', 'adminTous');
     aide.verifierSucces(reponse, 200);
-    assert.equal(reponse.json.data.length, 4);
+    assert.equal(reponse.json.data.length, 6);
     for (const critere of reponse.json.data) {
       assert.equal(critere.departement, 'Informatique');
     }
@@ -129,24 +131,16 @@ describe('Étape 10c : créer un critère (POST /api/criteres)', () => {
     }
   });
 
-  it('l\'admin ALL sans departement_id : 400', async () => {
-    const reponse = await aide.appeler('POST', '/api/criteres', 'adminTous', { libelle: 'Sans département' });
-    aide.verifierRefus(reponse, 400);
-    assert.match(reponse.json.error.message, /département/);
-  });
-
-  it('l\'admin ALL avec le département « ALL », un département inconnu ou du texte : 400', async () => {
-    const reponseAll = await aide.appeler('POST', '/api/criteres', 'adminTous', { libelle: 'Test', departement_id: 1 });
-    aide.verifierRefus(reponseAll, 400);
-    assert.match(reponseAll.json.error.message, /ALL/);
-    aide.verifierRefus(await aide.appeler('POST', '/api/criteres', 'adminTous', { libelle: 'Test', departement_id: 999 }), 400);
-    aide.verifierRefus(await aide.appeler('POST', '/api/criteres', 'adminTous', { libelle: 'Test', departement_id: 'abc' }), 400);
-  });
-
-  it('l\'admin ALL crée dans le département de son choix (201)', async () => {
-    const reponse = await aide.appeler('POST', '/api/criteres', 'adminTous', { libelle: 'Créé par ALL', departement_id: 3 });
-    aide.verifierSucces(reponse, 201);
-    assert.equal(reponse.json.data.departement, 'Gestion');
+  it('l\'admin ALL consulte seulement : créer, modifier, supprimer lui sont refusés (403), rien ne change', async () => {
+    const avant = await aide.interrogerBase('SELECT COUNT(*)::int AS nombre FROM criteres');
+    const creation = await aide.appeler('POST', '/api/criteres', 'adminTous', { libelle: 'Créé par ALL', departement_id: 3 });
+    aide.verifierRefus(creation, 403);
+    assert.match(creation.json.error.message, /consulte seulement/);
+    aide.verifierRefus(await aide.appeler('PUT', '/api/criteres/2', 'adminTous', { libelle: 'Comportement (ALL)' }), 403);
+    aide.verifierRefus(await aide.appeler('DELETE', '/api/criteres/2', 'adminTous'), 403);
+    const apres = await aide.interrogerBase('SELECT COUNT(*)::int AS nombre FROM criteres');
+    assert.equal(apres[0].nombre, avant[0].nombre);
+    aide.verifierSucces(await aide.appeler('GET', '/api/criteres', 'adminTous'), 200);
   });
 
   it('étudiant : 403 ; sans jeton : 401', async () => {
@@ -205,11 +199,6 @@ describe('Étape 10d : modifier un critère (PUT /api/criteres/:id)', () => {
     aide.verifierRefus(await aide.appeler('PUT', '/api/criteres/999', 'adminInformatique', { libelle: 'Ok' }), 404);
   });
 
-  it('l\'admin ALL peut modifier n\'importe quel critère (200)', async () => {
-    const reponse = await aide.appeler('PUT', '/api/criteres/2', 'adminTous', { libelle: 'Compétences techniques (ALL)', ordre: 2 });
-    aide.verifierSucces(reponse, 200);
-  });
-
   it('étudiant : 403 ; sans jeton : 401', async () => {
     aide.verifierRefus(await aide.appeler('PUT', '/api/criteres/1', 'cheikh', { libelle: 'x' }), 403);
     aide.verifierRefus(await aide.appeler('PUT', '/api/criteres/1', null, { libelle: 'x' }), 401);
@@ -239,16 +228,16 @@ describe('Étape 10e : supprimer un critère (DELETE /api/criteres/:id)', () => 
     aide.verifierRefus(await aide.appeler('DELETE', '/api/criteres/2', 'adminInformatique'), 404);
 
     const liste = await aide.appeler('GET', '/api/criteres', 'adminInformatique');
-    assert.equal(liste.json.data.length, 3);
+    assert.equal(liste.json.data.length, 5);
   });
 
   it('les évaluations déjà faites ne changent pas : le libellé est recopié', async () => {
     // Le critère 2 vient d'être supprimé : l'évaluation 1 (Awa) garde pourtant son niveau
     const lignes = await aide.interrogerBase(
       `SELECT niveau FROM evaluation_niveaux
-       WHERE evaluation_id = 1 AND critere = 'Compétences techniques'`
+       WHERE evaluation_id = 1 AND critere = 'Comportement'`
     );
     assert.equal(lignes.length, 1);
-    assert.equal(lignes[0].niveau, 'bien');
+    assert.equal(lignes[0].niveau, 'tres_bien');
   });
 });

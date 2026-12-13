@@ -5,18 +5,6 @@
 
 const db = require('../config/db');
 
-// Renvoie { id, nom } du département, ou null s'il n'existe pas.
-async function trouverDepartement(departementId) {
-  const resultat = await db.query(
-    'SELECT id, nom FROM departements WHERE id = $1',
-    [departementId]
-  );
-  if (resultat.rows.length === 0) {
-    return null;
-  }
-  return resultat.rows[0];
-}
-
 // Les critères d'UN département, dans l'ordre d'affichage du formulaire.
 // Les deux listes (un département / tous) renvoient les mêmes colonnes : la page n'a qu'une forme à gérer.
 async function listerCriteresDuDepartement(departementId) {
@@ -92,7 +80,6 @@ async function supprimerCritere(critereId) {
 }
 
 module.exports = {
-  trouverDepartement,
   listerCriteresDuDepartement,
   listerTousLesCriteres,
   lireCritere,
