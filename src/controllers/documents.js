@@ -10,6 +10,7 @@ const { trouverStageAccessible } = require('../services/acces');
 const {
   notifier,
   notifierAdminsDuDepartement,
+  decrireAuteur,
 } = require('../services/notifications');
 
 function repondreErreur(res, statut, code, message) {
@@ -127,7 +128,7 @@ async function notifierRetrait(stage, jalon, auteur) {
   if (jalon.statut !== 'depose' && jalon.statut !== 'valide') {
     return;
   }
-  const message = `${auteur.prenom} ${auteur.nom} a retiré le fichier de « ${jalon.libelle} » : un nouveau dépôt suivra.`;
+  const message = `${decrireAuteur(auteur)} a retiré le fichier de « ${jalon.libelle} » : un nouveau dépôt suivra.`;
   if (jalon.type === 'attestation') {
     await notifierAdminsDuDepartement(
       stage.etudiant_departement_id,
@@ -141,7 +142,24 @@ async function notifierRetrait(stage, jalon, auteur) {
   }
 }
 
-// DELETE /api/documents/:id   (la personne qui a déposé le fichier)
+// L'admin retire le fichier de quelqu'un d'autre : la personne qui l'avait déposé est prévenue.
+async function prevenirDeposant(document, jalon, auteur) {
+  if (document.depose_par === auteur.id) {
+    return;
+  }
+  await notifier(
+    document.depose_par,
+    `${decrireAuteur(auteur)} a retiré votre fichier « ${document.nom_original} » de « ${jalon.libelle} ».`,
+    null,
+  );
+}
+
+// Qui peut retirer ce fichier : celui qui l'a déposé, ou l'admin (à la place de n'importe qui, décidé le 12 décembre)
+function peutRetirer(utilisateur, document) {
+  return utilisateur.role === 'admin' || document.depose_par === utilisateur.id;
+}
+
+// DELETE /api/documents/:id   (la personne qui a déposé le fichier, ou l'admin)
 // Permet de REMPLACER un fichier : on le retire, puis on dépose à nouveau sur le jalon.
 // Même un jalon déjà validé peut perdre son fichier ; il revient alors à « a_faire » et attend une nouvelle décision.
 async function retirer(req, res, next) {
@@ -168,12 +186,12 @@ async function retirer(req, res, next) {
       return repondreDocumentIntrouvable(res);
     }
 
-    if (document.depose_par !== req.utilisateur.id) {
+    if (!peutRetirer(req.utilisateur, document)) {
       return repondreErreur(
         res,
         403,
         'ACCES_REFUSE',
-        'Seule la personne qui a déposé ce fichier peut le retirer.',
+        'Seule la personne qui a déposé ce fichier (ou l\'administration) peut le retirer.',
       );
     }
     if (stage.statut !== 'en_cours') {
@@ -194,9 +212,11 @@ async function retirer(req, res, next) {
       );
     }
     // Les versions plus anciennes (avant un « à revoir ») font partie de l'histoire du dossier
+    // L'admin, lui, peut aussi retirer une ancienne version (document confidentiel, mauvais fichier)
     const dernierDocumentId =
       await documentsService.trouverDernierDocumentDuJalon(document.jalon_id);
-    if (dernierDocumentId !== document.id) {
+    const estLeDernier = dernierDocumentId === document.id;
+    if (!estLeDernier && req.utilisateur.role !== 'admin') {
       return repondreErreur(
         res,
         409,
@@ -206,11 +226,12 @@ async function retirer(req, res, next) {
     }
 
     const jalon = await jalonsService.lireJalon(document.jalon_id);
-    const retire = await documentsService.retirerDocument(
-      document,
-      jalon,
-      req.utilisateur.id,
-    );
+    let retire;
+    if (estLeDernier) {
+      retire = await documentsService.retirerDocument(document, jalon, req.utilisateur.id);
+    } else {
+      retire = await documentsService.retirerAncienneVersion(document, jalon, req.utilisateur.id);
+    }
     if (!retire) {
       return repondreErreur(
         res,
@@ -222,7 +243,10 @@ async function retirer(req, res, next) {
 
     // Après le COMMIT seulement : si la base avait refusé, le fichier serait encore référencé par « documents »
     await supprimerFichierDuDisque(document.chemin);
-    await notifierRetrait(stage, jalon, req.utilisateur);
+    if (estLeDernier) {
+      await notifierRetrait(stage, jalon, req.utilisateur);
+    }
+    await prevenirDeposant(document, jalon, req.utilisateur);
 
     const jalonMisAJour = await jalonsService.lireJalonComplet(jalon.id);
     return res.json({ success: true, data: jalonMisAJour });
@@ -234,4 +258,5 @@ async function retirer(req, res, next) {
 module.exports = {
   telecharger,
   retirer,
+  supprimerFichierDuDisque,   // aussi utilisée par controllers/stages-annules.js
 };

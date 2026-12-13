@@ -18,6 +18,7 @@ import {
   cacherMessage,
   ouvrirFenetre,
   fermerFenetre,
+  decrireLieu,
 } from '../commun/outils.js';
 import {
   LIBELLES_STAGE,
@@ -54,8 +55,9 @@ function creerOption(valeur, texte) {
 
 function libelleEntreprise(entreprise) {
   let libelle = entreprise.raison_sociale;
-  if (entreprise.ville) {
-    libelle += ' — ' + entreprise.ville;
+  const lieu = decrireLieu(entreprise.ville, entreprise.pays);
+  if (lieu !== '') {
+    libelle += ' — ' + lieu;
   }
   if (entreprise.statut === 'a_valider') {
     libelle += ' (à valider)';
@@ -258,6 +260,7 @@ function lireFormulairePropositon() {
   const facultatifs = [
     ['adresse', 'proposer-adresse'],
     ['ville', 'proposer-ville'],
+    ['pays', 'proposer-pays'],
     ['email', 'proposer-email'],
     ['telephone', 'proposer-telephone'],
   ];
@@ -309,6 +312,7 @@ async function envoyerProposition(evenement) {
       id: nouvelle.id,
       raison_sociale: nouvelle.raison_sociale,
       ville: nouvelle.ville,
+      pays: nouvelle.pays,
       statut: 'a_valider',
     });
     fermerFenetre(ID_PROPOSER);
@@ -338,7 +342,7 @@ function creerCarteEntreprise(entreprise) {
       entreprise.raison_sociale,
     ),
   );
-  const details = [entreprise.secteur_activite, entreprise.ville]
+  const details = [entreprise.secteur_activite, decrireLieu(entreprise.ville, entreprise.pays)]
     .filter(Boolean)
     .join(' · ');
   if (details !== '') {

@@ -10,6 +10,7 @@ const { trouverStageAccessible } = require('../services/acces');
 const {
   notifier,
   notifierAdminsDuDepartement,
+  decrireAuteur,
 } = require('../services/notifications');
 const { supprimerFichierDepose } = require('../middleware/upload');
 const { dateDuJour, verifierDate, formaterDate } = require('../services/dates');
@@ -58,6 +59,15 @@ function lireIdentifiantDeLUrl(req) {
 
 function nomComplet(utilisateur) {
   return `${utilisateur.prenom} ${utilisateur.nom}`;
+}
+
+// L'admin peut organiser les jalons à la place de l'encadrant (décidé le 12 décembre) :
+// l'encadrant du stage est alors prévenu, pour ne pas découvrir le changement par hasard.
+async function prevenirEncadrantSiAdmin(auteur, stage, message) {
+  if (auteur.role !== 'admin' || stage.encadrant_id === null) {
+    return;
+  }
+  await notifier(stage.encadrant_id, message, 'encadrant.html#etudiants');
 }
 
 // Lit le jalon, puis vérifie que l'utilisateur a le droit de voir son stage.
@@ -124,6 +134,19 @@ async function lister(req, res, next) {
   }
 }
 
+// GET /api/jalons   (tous les rôles)
+// Tous les jalons des stages que l'utilisateur peut voir, en une seule réponse :
+// les pages encadrant et maître de stage n'ont plus à demander les jalons stage par stage.
+async function listerTous(req, res, next) {
+  try {
+    const stageIds = await stagesService.listerIdentifiantsStagesVisibles(req.utilisateur);
+    const jalons = await jalonsService.listerJalonsDesStages(stageIds);
+    return res.json({ success: true, data: jalons });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // GET /api/jalons/a-traiter   (encadrant, admin)
 // Les jalons déposés qui attendent SA décision. L'encadrant : rapports et jalons « autre » de ses stages.
 // L'admin : les attestations (de son département, ou de toute l'école pour l'admin « ALL »).
@@ -183,11 +206,9 @@ async function ajouter(req, res, next) {
       req.utilisateur.id,
     );
 
-    await notifier(
-      stage.etudiant_id,
-      `${nomComplet(req.utilisateur)} a ajouté un jalon à votre stage : « ${libelle} », à rendre avant le ${formaterDate(dateLimite)}.`,
-      'etudiant.html#mon-stage',
-    );
+    const message = `${decrireAuteur(req.utilisateur)} a ajouté un jalon au stage : « ${libelle} », à rendre avant le ${formaterDate(dateLimite)}.`;
+    await notifier(stage.etudiant_id, message, 'etudiant.html#mon-stage');
+    await prevenirEncadrantSiAdmin(req.utilisateur, stage, message);
 
     const jalon = await jalonsService.lireJalonComplet(jalonId);
     return res.status(201).json({ success: true, data: jalon });
@@ -237,11 +258,9 @@ async function changerDateLimite(req, res, next) {
       return repondreJalonModifieEntreTemps(res);
     }
 
-    await notifier(
-      stage.etudiant_id,
-      `${nomComplet(req.utilisateur)} a changé la date limite de « ${jalon.libelle} » : ${formaterDate(dateLimite)}.`,
-      'etudiant.html#mon-stage',
-    );
+    const message = `${decrireAuteur(req.utilisateur)} a changé la date limite de « ${jalon.libelle} » : ${formaterDate(dateLimite)}.`;
+    await notifier(stage.etudiant_id, message, 'etudiant.html#mon-stage');
+    await prevenirEncadrantSiAdmin(req.utilisateur, stage, message);
 
     const jalonMisAJour = await jalonsService.lireJalonComplet(jalonId);
     return res.json({ success: true, data: jalonMisAJour });
@@ -272,8 +291,16 @@ async function refuserDepot(req, res, statut, code, message) {
 
 // Les notifications d'un dépôt (après le COMMIT).
 // Attestation : les admins du département du stage. Rapport ou jalon « autre » : l'encadrant du stage.
-async function notifierDepot(stage, jalon, etudiant) {
+async function notifierDepot(stage, jalon, etudiant, auteur) {
   const nomEtudiant = nomComplet(etudiant);
+  // Un dépôt fait par l'admin à la place de quelqu'un : l'étudiant est prévenu (décidé le 12 décembre)
+  if (auteur.role === 'admin') {
+    await notifier(
+      stage.etudiant_id,
+      `${decrireAuteur(auteur)} a déposé « ${jalon.libelle} » sur votre stage.`,
+      'etudiant.html#mon-stage',
+    );
+  }
   if (jalon.type === 'attestation') {
     await notifierAdminsDuDepartement(
       stage.etudiant_departement_id,
@@ -381,7 +408,7 @@ async function deposer(req, res, next) {
     // gererErreurUpload ne doit surtout plus le supprimer.
     req.file = null;
 
-    await notifierDepot(stage, jalon, etudiant);
+    await notifierDepot(stage, jalon, etudiant, req.utilisateur);
 
     const jalonMisAJour = await jalonsService.lireJalonComplet(jalonId);
     return res.json({ success: true, data: jalonMisAJour });
@@ -394,11 +421,13 @@ async function deposer(req, res, next) {
 
 // Qui décide : l'admin pour l'attestation, l'encadrant du stage pour tout le reste
 // (la règle d'accès garantit déjà que c'est SON stage).
+// L'attestation est décidée par l'admin ; les autres jalons par l'encadrant, ou par l'admin à sa place
+// (décidé le 12 décembre : l'admin peut tout faire à la place des autres).
 function peutDecider(utilisateur, jalon) {
-  if (jalon.type === 'attestation') {
-    return utilisateur.role === 'admin';
+  if (utilisateur.role === 'admin') {
+    return true;
   }
-  return utilisateur.role === 'encadrant';
+  return jalon.type !== 'attestation' && utilisateur.role === 'encadrant';
 }
 
 // Le texte du commentaire sans espaces autour, ou null s'il est absent ou vide
@@ -417,11 +446,15 @@ async function notifierDecision(
   nouveauStatut,
   commentaire,
 ) {
-  let message = `${nomComplet(auteur)} a validé « ${jalon.libelle} ».`;
+  let message = `${decrireAuteur(auteur)} a validé « ${jalon.libelle} ».`;
   if (nouveauStatut === 'a_revoir') {
-    message = `${nomComplet(auteur)} a demandé de revoir « ${jalon.libelle} » : ${commentaire}`;
+    message = `${decrireAuteur(auteur)} a demandé de revoir « ${jalon.libelle} » : ${commentaire}`;
   }
   await notifier(stage.etudiant_id, message, 'etudiant.html#mon-stage');
+  // Un rapport décidé par l'admin à la place de l'encadrant : l'encadrant est prévenu aussi
+  if (jalon.type !== 'attestation') {
+    await prevenirEncadrantSiAdmin(auteur, stage, message);
+  }
 }
 
 // Le travail commun de « valider » et « à revoir » : seul le nouveau statut et l'obligation du commentaire changent.
@@ -530,6 +563,7 @@ async function aRevoir(req, res, next) {
 
 module.exports = {
   lister,
+  listerTous,
   listerATraiter,
   ajouter,
   changerDateLimite,

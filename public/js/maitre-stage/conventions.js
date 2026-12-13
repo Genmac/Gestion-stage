@@ -5,7 +5,7 @@
 // La case « Je confirme l'exactitude de ces informations » est une aide dans la page : le serveur ne la contrôle pas.
 
 import { appelerApi } from '../commun/api.js';
-import { creerElement, creerBouton, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
+import { creerElement, creerBouton, viderElement, formaterDate, decrireLieu, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerBadge, afficherCompteurOnglet } from './badges.js';
 
 const listeConventions = document.getElementById('liste-conventions');
@@ -50,7 +50,7 @@ function creerLigneConvention(convention) {
   const gauche = creerElement('div', 'flex items-center gap-4');
   gauche.appendChild(creerBadge('À confirmer', 'attente'));
   const textes = creerElement('div');
-  textes.appendChild(creerElement('p', 'font-label text-label-lg text-text-primary', convention.etudiant_prenom + ' ' + convention.etudiant_nom + ' — ' + convention.entreprise));
+  textes.appendChild(creerElement('p', 'font-label text-label-lg text-text-primary', convention.etudiant_prenom + ' ' + convention.etudiant_nom + ' — ' + convention.entreprise + ' · ' + convention.annee_universitaire));
   textes.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', 'Convention soumise, en attente de votre confirmation'));
   gauche.appendChild(textes);
   ligne.appendChild(gauche);
@@ -96,8 +96,9 @@ function remplirFenetre(convention) {
   document.getElementById('sous-titre-confirmer-convention').textContent = nomComplet(etudiant) + ' · Polytech Diamniadio';
   document.getElementById('convention-etudiant').textContent = stagiaire;
   let entreprise = convention.entreprise.raison_sociale;
-  if (convention.entreprise.ville) {
-    entreprise = entreprise + ' — ' + convention.entreprise.ville;
+  const lieu = decrireLieu(convention.entreprise.ville, convention.entreprise.pays);
+  if (lieu !== '') {
+    entreprise = entreprise + ' — ' + lieu;
   }
   document.getElementById('convention-entreprise').textContent = entreprise;
   document.getElementById('convention-dates').textContent = formaterDate(convention.date_debut) + ' — ' + formaterDate(convention.date_fin);
@@ -106,8 +107,26 @@ function remplirFenetre(convention) {
   document.getElementById('convention-missions').textContent = convention.missions;
 }
 
+// Deux façons d'ouvrir la fenêtre :
+// - « confirmer » (convention soumise) : la case, « Confirmer » et « Demander une correction » ;
+// - « corriger » (convention déjà confirmée, pas encore validée par l'encadrant, décision du 12 décembre) :
+//   seulement le motif et « Demander une correction ».
+function preparerFenetre(facon) {
+  const pourCorriger = facon === 'corriger';
+  let titre = 'Confirmer la convention';
+  if (pourCorriger) {
+    titre = 'Renvoyer la convention en correction';
+  }
+  document.getElementById('titre-confirmer-convention').textContent = titre;
+  document.getElementById('texte-correction-convention').classList.toggle('hidden', !pourCorriger);
+  document.getElementById('zone-case-confirmation').classList.toggle('hidden', pourCorriger);
+  boutonConfirmer.classList.toggle('hidden', pourCorriger);
+  zoneMotif.classList.toggle('hidden', !pourCorriger);
+}
+
 // apresSucces : la fonction qui redessine l'onglet d'où la fenêtre a été ouverte
-export async function ouvrirConvention(conventionId, apresSucces) {
+// facon : 'confirmer' (par défaut) ou 'corriger'
+export async function ouvrirConvention(conventionId, apresSucces, facon = 'confirmer') {
   cacherMessage(alerteListe);
   let convention;
   try {
@@ -120,11 +139,14 @@ export async function ouvrirConvention(conventionId, apresSucces) {
   apresDecision = apresSucces;
   remplirFenetre(convention);
 
-  // Fenêtre propre : « Confirmer » grisé tant que la case n'est pas cochée, motif caché
+  // Fenêtre propre : « Confirmer » grisé tant que la case n'est pas cochée
   caseConfirmation.checked = false;
   boutonConfirmer.disabled = true;
-  zoneMotif.classList.add('hidden');
+  preparerFenetre(facon);
   ouvrirFenetre('fenetre-confirmer-convention');
+  if (facon === 'corriger') {
+    champMotif.focus();
+  }
 }
 
 function verrouillerBoutons(verrouille) {

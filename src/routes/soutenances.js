@@ -19,7 +19,9 @@ router.get('/a-planifier', authentifier, exigerRole('admin'), soutenancesControl
 router.post('/', authentifier, exigerRole('admin'), soutenancesController.planifier);
 router.put('/:id', authentifier, exigerRole('admin'), soutenancesController.modifier);
 router.put('/:id/annuler', authentifier, exigerRole('admin'), soutenancesController.annuler);
-router.put('/:id/realiser', authentifier, exigerRole('admin'), soutenancesController.realiser);
-router.put('/:id/annuler-realisation', authentifier, exigerRole('admin'), soutenancesController.annulerRealisation);
+// L'encadrant du stage peut aussi marquer la soutenance réalisée, et revenir en arrière (décision du 12 décembre) ;
+// trouverStageAccessible, dans le contrôleur, limite l'encadrant aux stages de ses étudiants.
+router.put('/:id/realiser', authentifier, exigerRole('admin', 'encadrant'), soutenancesController.realiser);
+router.put('/:id/annuler-realisation', authentifier, exigerRole('admin', 'encadrant'), soutenancesController.annulerRealisation);
 
 module.exports = router;

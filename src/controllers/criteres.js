@@ -48,11 +48,9 @@ function lireIdentifiantCritere(req) {
   return critereId;
 }
 
-// L'admin « ALL » gère tous les critères ; un admin de département, ceux du sien seulement.
+// Un admin de département gère les critères du sien seulement.
+// (L'admin « ALL » ne fait que lire : ses écritures sont refusées dans authentifier, avant d'arriver ici.)
 function peutGererCritere(utilisateur, critere) {
-  if (utilisateur.departement === 'ALL') {
-    return true;
-  }
   return critere.departement_id === utilisateur.departement_id;
 }
 
@@ -107,9 +105,8 @@ async function lister(req, res, next) {
   }
 }
 
-// POST /api/criteres   corps : { libelle, ordre?, departement_id? }
-// Un admin de département crée TOUJOURS dans le sien : son departement_id n'est jamais lu dans le corps.
-// L'admin « ALL » doit dire dans quel département, et ce doit être un vrai département.
+// POST /api/criteres   corps : { libelle, ordre? }
+// Un admin de département crée TOUJOURS dans le sien : aucun département n'est lu dans le corps.
 async function creer(req, res, next) {
   try {
     const corps = req.body;
@@ -119,21 +116,7 @@ async function creer(req, res, next) {
       return repondreErreurValidation(res, messageErreur);
     }
 
-    let departementId = req.utilisateur.departement_id;
-    if (req.utilisateur.departement === 'ALL') {
-      const departementDemande = corps.departement_id;
-      if (typeof departementDemande !== 'number' || !Number.isInteger(departementDemande) || departementDemande <= 0) {
-        return repondreErreurValidation(res, 'Précisez le département du critère (departement_id).');
-      }
-      const departement = await criteresService.trouverDepartement(departementDemande);
-      if (departement === null) {
-        return repondreErreurValidation(res, 'Ce département n\'existe pas.');
-      }
-      if (departement.nom === 'ALL') {
-        return repondreErreurValidation(res, 'Choisissez un département précis : « ALL » désigne toute l\'école.');
-      }
-      departementId = departement.id;
-    }
+    const departementId = req.utilisateur.departement_id;
 
     let ordre = 0;
     if (corps.ordre !== undefined) {

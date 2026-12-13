@@ -5671,7 +5671,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -5727,7 +5727,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -5783,7 +5783,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -6049,7 +6049,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -6317,7 +6317,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -6359,7 +6359,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -6401,7 +6401,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -6409,7 +6409,7 @@
           }
         },
         {
-          "name": "L'admin Informatique génère la convention 2 : numéro CONV-AAAA-0006 et PDF",
+          "name": "L'admin Informatique génère la convention 2 : numéro CONV-AAAA-0007 et PDF",
           "event": [
             {
               "listen": "test",
@@ -6419,7 +6419,7 @@
                   "const reponse = pm.response.json();",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
                   "pm.test('success vaut true', () => pm.expect(reponse.success).to.equal(true));",
-                  "pm.test('Statut generee, numéro 0006, PDF disponible', () => { pm.expect(reponse.data.statut).to.equal('generee'); pm.expect(reponse.data.numero).to.match(/^CONV-\\d{4}-0006$/); pm.expect(reponse.data.pdf_disponible).to.equal(true); });",
+                  "pm.test('Statut generee, numéro 0007, PDF disponible', () => { pm.expect(reponse.data.statut).to.equal('generee'); pm.expect(reponse.data.numero).to.match(/^CONV-\\d{4}-0007$/); pm.expect(reponse.data.pdf_disponible).to.equal(true); });",
                   "pm.test('chemin_pdf ne sort jamais', () => pm.expect(reponse.data).to.not.have.property('chemin_pdf'));"
                 ]
               }
@@ -6528,7 +6528,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -6570,7 +6570,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -6628,7 +6628,7 @@
                 "exec": [
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
                   "pm.test('Un vrai PDF', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().startsWith('%PDF')).to.equal(true); });",
-                  "pm.test('Nommé d\\'après le numéro', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/CONV-\\d{4}-0006\\.pdf/));"
+                  "pm.test('Nommé d\\'après le numéro', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/CONV-\\d{4}-0007\\.pdf/));"
                 ]
               }
             }
@@ -6669,7 +6669,7 @@
                 "exec": [
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
                   "pm.test('Un vrai PDF', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().startsWith('%PDF')).to.equal(true); });",
-                  "pm.test('Nommé d\\'après le numéro', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/CONV-\\d{4}-0006\\.pdf/));"
+                  "pm.test('Nommé d\\'après le numéro', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/CONV-\\d{4}-0007\\.pdf/));"
                 ]
               }
             }
@@ -6710,7 +6710,7 @@
                 "exec": [
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
                   "pm.test('Un vrai PDF', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().startsWith('%PDF')).to.equal(true); });",
-                  "pm.test('Nommé d\\'après le numéro', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/CONV-\\d{4}-0006\\.pdf/));"
+                  "pm.test('Nommé d\\'après le numéro', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/CONV-\\d{4}-0007\\.pdf/));"
                 ]
               }
             }
@@ -7356,7 +7356,7 @@
           }
         },
         {
-          "name": "Mauvais rôle : admin",
+          "name": "Mauvais rôle : admin de toute l'école (il consulte seulement)",
           "event": [
             {
               "listen": "test",
@@ -7400,7 +7400,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_informatique}}",
+                  "value": "{{jeton_admin_tous}}",
                   "type": "string"
                 }
               ]
@@ -8358,7 +8358,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -8414,7 +8414,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_gestion}}",
                   "type": "string"
                 }
               ]
@@ -8470,7 +8470,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -8902,7 +8902,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -8944,7 +8944,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -8986,7 +8986,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -9028,7 +9028,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]
@@ -9070,7 +9070,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{jeton_admin_tous}}",
+                  "value": "{{jeton_admin_informatique}}",
                   "type": "string"
                 }
               ]

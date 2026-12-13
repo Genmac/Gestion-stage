@@ -5,11 +5,14 @@
 const express = require('express');
 const { authentifier, exigerRole } = require('../middleware/authentifier');
 const utilisateursController = require('../controllers/utilisateurs');
+const importController = require('../controllers/import-etudiants');
 
 const router = express.Router();
 
 router.get('/', authentifier, exigerRole('admin'), utilisateursController.lister);
 router.post('/', authentifier, exigerRole('admin'), utilisateursController.creer);
+// Chemin fixe AVANT les chemins en /:id
+router.post('/import', authentifier, exigerRole('admin'), importController.importer);
 router.get('/:id', authentifier, exigerRole('admin'), utilisateursController.detail);
 router.put('/:id', authentifier, exigerRole('admin'), utilisateursController.modifier);
 router.put('/:id/role', authentifier, exigerRole('admin'), utilisateursController.changerRole);

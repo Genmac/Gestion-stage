@@ -1,5 +1,5 @@
 // src/controllers/soutenances.js
-// Les salles et les soutenances (date, horaires, salle : pas de jury dans la plateforme).
+// Les salles et les soutenances (date, horaires, salle et jury : président et rapporteur, sans compte).
 // Chaque fonction : lit la requête, vérifie, appelle le service, répond. Aucun SQL ici.
 
 const soutenancesService = require('../services/soutenances');
@@ -106,6 +106,26 @@ function verifierHoraires(corps) {
   return null;
 }
 
+// Le jury (décidé le 12 décembre) : le nom du président et celui du rapporteur, obligatoires.
+// Ce ne sont pas des comptes : on garde seulement le texte, par exemple « Pr Abdou Karim Ndoye ».
+function verifierNomMembreJury(valeur, role) {
+  if (typeof valeur !== 'string' || valeur.trim() === '') {
+    return 'Indiquez le nom du ' + role + ' du jury.';
+  }
+  if (valeur.trim().length > 150) {
+    return 'Le nom du ' + role + ' ne doit pas dépasser 150 caractères.';
+  }
+  return null;
+}
+
+function verifierJury(corps) {
+  const erreurPresident = verifierNomMembreJury(corps.president_nom, 'président');
+  if (erreurPresident !== null) {
+    return erreurPresident;
+  }
+  return verifierNomMembreJury(corps.rapporteur_nom, 'rapporteur');
+}
+
 function verifierSalleId(corps) {
   if (typeof corps.salle_id !== 'number' || !Number.isInteger(corps.salle_id) || corps.salle_id <= 0) {
     return 'Précisez la salle (salle_id).';
@@ -113,7 +133,7 @@ function verifierSalleId(corps) {
   return null;
 }
 
-// Date, horaires et salle (format seulement : l'existence de la salle est vérifiée ensuite)
+// Date, horaires, salle et jury (format seulement : l'existence de la salle est vérifiée ensuite)
 async function verifierCreneau(corps) {
   const dateDuJour = await soutenancesService.lireDateDuJour();
   const erreurDate = verifierDate(corps, dateDuJour);
@@ -124,7 +144,11 @@ async function verifierCreneau(corps) {
   if (erreurHoraires !== null) {
     return erreurHoraires;
   }
-  return verifierSalleId(corps);
+  const erreurSalle = verifierSalleId(corps);
+  if (erreurSalle !== null) {
+    return erreurSalle;
+  }
+  return verifierJury(corps);
 }
 
 // Le motif est facultatif : absent, null ou vide veut dire « pas de motif »
@@ -154,28 +178,24 @@ function preparerCreneau(corps) {
     heureDebut: corps.heure_debut,
     heureFin: corps.heure_fin,
     salleId: corps.salle_id,
+    presidentNom: corps.president_nom.trim(),
+    rapporteurNom: corps.rapporteur_nom.trim(),
   };
 }
 
 // ===================== LES CONDITIONS POUR PLANIFIER =====================
 
-// Un seul message qui dit TOUT ce qui manque. Renvoie null si le stage peut avoir sa soutenance.
+// Renvoie le message qui explique ce qui manque, ou null si le stage peut avoir sa soutenance.
+// Depuis le 12 décembre, seul le rapport final validé est demandé (la note de rapport n'existe plus).
 async function verifierConditionsPlanification(stage) {
   if (stage.statut !== 'en_cours') {
     return 'Le stage n\'est pas en cours : la soutenance ne peut pas être planifiée.';
   }
   const conditions = await soutenancesService.lireConditionsPlanification(stage.id);
-  const manques = [];
   if (!conditions.rapport_final_valide) {
-    manques.push('le rapport final n\'est pas validé');
+    return 'Impossible de planifier : le rapport final n\'est pas validé.';
   }
-  if (!conditions.note_rapport_saisie) {
-    manques.push('la note de rapport n\'est pas saisie');
-  }
-  if (manques.length === 0) {
-    return null;
-  }
-  return 'Impossible de planifier : ' + manques.join(' ; ') + '.';
+  return null;
 }
 
 // Les messages des résultats négatifs du service (conflit de salle, stage plus en cours…)
@@ -208,16 +228,6 @@ async function prevenirEtudiantEtEncadrant(stage, soutenance, verbe) {
 }
 
 // ===================== LES ROUTES : LECTURE =====================
-
-// GET /api/salles   (admin)
-async function listerSalles(req, res, next) {
-  try {
-    const salles = await soutenancesService.listerSalles();
-    return res.json({ success: true, data: salles });
-  } catch (err) {
-    next(err);
-  }
-}
 
 // GET /api/soutenances
 // Chacun voit les siennes : une requête par rôle dans le service (même logique que GET /api/stages).
@@ -259,7 +269,7 @@ async function listerAPlanifier(req, res, next) {
 
 // ===================== LES ROUTES : ÉCRITURE =====================
 
-// POST /api/soutenances   corps : { stage_id, date, heure_debut, heure_fin, salle_id }
+// POST /api/soutenances   corps : { stage_id, date, heure_debut, heure_fin, salle_id, president_nom, rapporteur_nom }
 // Les vérifications, dans cet ordre : stage_id (400), accès (404), conditions (409),
 // déjà planifiée (409), champs (400), salle (400), puis la transaction (conflit de salle : 409).
 async function planifier(req, res, next) {
@@ -338,7 +348,7 @@ async function trouverSoutenanceAccessible(utilisateur, soutenanceId) {
   return { soutenance: soutenance, stage: stage };
 }
 
-// PUT /api/soutenances/:id   corps : { date, heure_debut, heure_fin, salle_id }
+// PUT /api/soutenances/:id   corps : { date, heure_debut, heure_fin, salle_id, president_nom, rapporteur_nom }
 // Seulement si la soutenance est « planifiee ».
 async function modifier(req, res, next) {
   try {
@@ -499,7 +509,6 @@ async function annulerRealisation(req, res, next) {
 }
 
 module.exports = {
-  listerSalles,
   lister,
   listerAPlanifier,
   planifier,

@@ -6,8 +6,9 @@
 const stagesService = require('../services/stages');
 const entreprisesService = require('../services/entreprises');
 const { trouverStageAccessible } = require('../services/acces');
-const { notifier, notifierAdminsDuDepartement } = require('../services/notifications');
+const { notifier, notifierAdminsDuDepartement, decrireAuteur } = require('../services/notifications');
 const { supprimerFichierDepose } = require('../middleware/upload');
+const pages = require('../services/pages');
 
 function repondreIdentifiantInvalide(res) {
   return res.status(400).json({
@@ -30,8 +31,50 @@ function repondreStageIntrouvable(res) {
 
 // GET /api/stages
 // Les stages visibles par l'utilisateur connecté (le service choisit la requête selon son rôle).
+const STATUTS_STAGE = ['declare', 'en_cours', 'cloture', 'annule'];
+
+function repondreValidation(res, message) {
+  return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: message } });
+}
+
+// GET /api/stages?page=2&statut=en_cours&recherche=faye&departement_id=2   (admin seulement)
+// Une page de stages pour l'onglet « Stages » : { stages, total, page, par_page }.
+async function listerUnePage(req, res) {
+  const choixPage = pages.lireNumeroDePage(req.query.page);
+  if (choixPage.message !== undefined) {
+    return repondreValidation(res, choixPage.message);
+  }
+  const choixDepartement = await pages.choisirDepartementDuFiltre(req.utilisateur, req.query.departement_id);
+  if (choixDepartement.message !== undefined) {
+    return repondreValidation(res, choixDepartement.message);
+  }
+  let statut = null;
+  if (typeof req.query.statut === 'string' && req.query.statut !== '') {
+    statut = req.query.statut;
+  }
+  if (statut !== null && !STATUTS_STAGE.includes(statut)) {
+    return repondreValidation(res, 'Statut de stage inconnu.');
+  }
+  // ILIKE '%faye%' : contient « faye », sans tenir compte des majuscules
+  let recherche = null;
+  if (typeof req.query.recherche === 'string' && req.query.recherche.trim() !== '') {
+    recherche = '%' + req.query.recherche.trim() + '%';
+  }
+  const filtres = { departementId: choixDepartement.departementId, statut: statut, recherche: recherche };
+  const total = await stagesService.compterStagesAdmin(filtres);
+  const stages = await stagesService.listerPageDeStagesAdmin(filtres, pages.ELEMENTS_PAR_PAGE, pages.calculerDecalage(choixPage.page));
+  return res.json({
+    success: true,
+    data: { stages: stages, total: total, page: choixPage.page, par_page: pages.ELEMENTS_PAR_PAGE },
+  });
+}
+
 async function lister(req, res, next) {
   try {
+    // Avec ?page= : l'onglet « Stages » de l'admin, découpé en pages de 50
+    if (req.query.page !== undefined && req.utilisateur.role === 'admin') {
+      return await listerUnePage(req, res);
+    }
     const stages = await stagesService.listerStages(req.utilisateur);
     return res.json({ success: true, data: stages });
   } catch (err) {
@@ -143,6 +186,8 @@ function verifierMaitreStage(maitreStage, stage) {
 
 // PUT /api/stages/:id/encadrant   (admin)
 // corps : { encadrant_id }
+// Sert aussi à CHANGER d'encadrant, tant que le stage n'est pas clôturé (décidé le 12 décembre) :
+// l'ancien encadrant est alors prévenu. Ses visites déjà faites gardent leur auteur.
 async function affecterEncadrant(req, res, next) {
   try {
     const stageId = Number(req.params.id);
@@ -183,6 +228,13 @@ async function affecterEncadrant(req, res, next) {
         error: { code: 'VALIDATION_ERROR', message: messageErreur },
       });
     }
+    if (stage.encadrant_id === encadrant.id) {
+      return res.status(409).json({
+        success: false,
+        error: { code: 'CONFLIT', message: 'Cet encadrant suit déjà ce stage.' },
+      });
+    }
+    const ancienEncadrantId = stage.encadrant_id;
 
     // On lit le nom de l'étudiant AVANT la transaction : une erreur de lecture ne doit pas arriver après le COMMIT
     const etudiant = await stagesService.trouverIdentiteUtilisateur(
@@ -209,6 +261,13 @@ async function affecterEncadrant(req, res, next) {
       `${encadrant.prenom} ${encadrant.nom} a été affecté(e) comme encadrant de votre stage.`,
       'etudiant.html#mon-stage',
     );
+    if (ancienEncadrantId !== null) {
+      await notifier(
+        ancienEncadrantId,
+        `L'administration vous a retiré l'encadrement du stage de ${etudiant.prenom} ${etudiant.nom} : ${encadrant.prenom} ${encadrant.nom} le suit désormais.`,
+        'encadrant.html#etudiants',
+      );
+    }
 
     const dossier = await stagesService.lireDetailStage(stageId);
     return res.json({ success: true, data: dossier });
@@ -518,13 +577,21 @@ async function verifierCompteMaitreStage(donnees) {
 
 // Les notifications de la déclaration (après le COMMIT). Elles ne bloquent jamais : la liste des stages
 // sans encadrant, côté admin, montre de toute façon ce qu'il reste à faire.
-async function notifierDeclaration(etudiant, donnees, entreprise) {
+async function notifierDeclaration(etudiant, donnees, entreprise, auteur) {
   const nomEtudiant = `${etudiant.prenom} ${etudiant.nom}`;
   await notifierAdminsDuDepartement(
     etudiant.departement_id,
-    `${nomEtudiant} a déclaré un stage : un encadrant est à affecter.`,
+    `Le stage de ${nomEtudiant} est déclaré : un encadrant est à affecter.`,
     'admin.html#stages'
   );
+  // Déclaré par l'admin à la place de l'étudiant : l'étudiant est prévenu
+  if (auteur.role === 'admin') {
+    await notifier(
+      etudiant.id,
+      `${decrireAuteur(auteur)} a déclaré votre stage chez ${entreprise.raison_sociale}.`,
+      'etudiant.html#mon-stage'
+    );
+  }
   // Sans compte, le maître de stage ne pourra pas confirmer la convention : l'admin doit le créer
   if (donnees.maitreStageId === null) {
     await notifierAdminsDuDepartement(
@@ -535,13 +602,33 @@ async function notifierDeclaration(etudiant, donnees, entreprise) {
   }
 }
 
-function messageStageDejaDeclare(anneeUniversitaire) {
+function messageStageDejaDeclare(anneeUniversitaire, auteur) {
+  if (auteur.role === 'admin') {
+    return `Cet étudiant a déjà un stage déclaré pour l'année ${anneeUniversitaire}.`;
+  }
   return `Vous avez déjà un stage déclaré pour l'année ${anneeUniversitaire}.`;
 }
 
-// POST /api/stages   (étudiant)
+// Pour qui est la déclaration ? L'étudiant connecté, ou, si c'est l'admin, l'étudiant choisi dans etudiant_id :
+// un étudiant actif de SON département (décidé le 12 décembre). Renvoie { etudiant } ou { statut, code, message }.
+async function trouverEtudiantDeLaDeclaration(utilisateur, corps) {
+  if (utilisateur.role !== 'admin') {
+    return { etudiant: utilisateur };
+  }
+  const etudiantId = lireIdentifiantDuCorps(corps.etudiant_id);
+  if (!etudiantId) {
+    return { statut: 400, code: 'VALIDATION_ERROR', message: 'Choisissez l\'étudiant pour qui vous déclarez le stage.' };
+  }
+  const etudiant = await stagesService.trouverEtudiantActif(etudiantId);
+  if (!etudiant || etudiant.departement_id !== utilisateur.departement_id) {
+    return { statut: 404, code: 'INTROUVABLE', message: 'Cet étudiant est introuvable dans votre département, ou son compte n\'est pas actif.' };
+  }
+  return { etudiant: etudiant };
+}
+
+// POST /api/stages   (étudiant, ou l'admin à sa place)
 // multipart/form-data : entreprise_id, poste, date_acceptation, maitre_stage_id OU (ms_nom, ms_email, ms_telephone),
-// et « fichier » = la preuve d'acceptation (obligatoire).
+// et « fichier » = la preuve d'acceptation (obligatoire). L'admin envoie aussi etudiant_id.
 async function declarer(req, res, next) {
   try {
     if (!req.file) {
@@ -556,7 +643,11 @@ async function declarer(req, res, next) {
       return refuserDeclaration(req, res, 400, 'VALIDATION_ERROR', erreurChoix);
     }
 
-    const etudiant = req.utilisateur;
+    const recherche = await trouverEtudiantDeLaDeclaration(req.utilisateur, req.body);
+    if (recherche.etudiant === undefined) {
+      return refuserDeclaration(req, res, recherche.statut, recherche.code, recherche.message);
+    }
+    const etudiant = recherche.etudiant;
     const donnees = lireDonneesDeclaration(req.body, calculerAnneeUniversitaire(new Date()));
 
     // Une entreprise encore « à valider » est acceptée : l'étudiant vient peut-être de la proposer
@@ -570,17 +661,17 @@ async function declarer(req, res, next) {
     }
     const stageExistant = await stagesService.trouverStageNonAnnule(etudiant.id, donnees.anneeUniversitaire);
     if (stageExistant) {
-      return refuserDeclaration(req, res, 409, 'CONFLIT', messageStageDejaDeclare(donnees.anneeUniversitaire));
+      return refuserDeclaration(req, res, 409, 'CONFLIT', messageStageDejaDeclare(donnees.anneeUniversitaire, req.utilisateur));
     }
 
     let stageId;
     try {
-      stageId = await stagesService.declarerStage(etudiant.id, etudiant.departement_id, donnees, req.file);
+      stageId = await stagesService.declarerStage(etudiant.id, etudiant.departement_id, donnees, req.file, req.utilisateur.id);
     } catch (err) {
       // 23505 = l'index unique uq_stage_par_annee : deux déclarations envoyées en même temps (double clic),
       // la seconde passe la vérification ci-dessus mais la base la refuse
       if (err.code === '23505') {
-        return refuserDeclaration(req, res, 409, 'CONFLIT', messageStageDejaDeclare(donnees.anneeUniversitaire));
+        return refuserDeclaration(req, res, 409, 'CONFLIT', messageStageDejaDeclare(donnees.anneeUniversitaire, req.utilisateur));
       }
       throw err;
     }
@@ -588,7 +679,7 @@ async function declarer(req, res, next) {
     // gererErreurUpload ne doit surtout plus le supprimer (même règle que deposerScan, dans conventions).
     req.file = null;
 
-    await notifierDeclaration(etudiant, donnees, entreprise);
+    await notifierDeclaration(etudiant, donnees, entreprise, req.utilisateur);
     const dossier = await stagesService.lireDetailStage(stageId);
     return res.status(201).json({ success: true, data: dossier });
   } catch (err) {

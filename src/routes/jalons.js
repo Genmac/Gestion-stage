@@ -13,7 +13,10 @@ const jalonsController = require('../controllers/jalons');
 
 const router = express.Router();
 
-// GET /a-traiter AVANT toute route en /:id, sinon Express prendrait « a-traiter » pour un identifiant
+// Les chemins fixes (/ et /a-traiter) AVANT toute route en /:id, sinon Express prendrait « a-traiter » pour un identifiant.
+// GET / : tous les jalons des stages que l'utilisateur peut voir (chaque rôle ne reçoit que les siens).
+router.get('/', authentifier, jalonsController.listerTous);
+
 router.get(
   '/a-traiter',
   authentifier,
@@ -24,7 +27,7 @@ router.get(
 router.put(
   '/:id/date-limite',
   authentifier,
-  exigerRole('encadrant'),
+  exigerRole('encadrant', 'admin'),
   jalonsController.changerDateLimite,
 );
 
@@ -33,7 +36,7 @@ router.put(
 router.post(
   '/:id/depot',
   authentifier,
-  exigerRole('etudiant', 'maitre_stage'),
+  exigerRole('etudiant', 'maitre_stage', 'admin'),
   upload.single('fichier'),
   validerContenuFichier,
   jalonsController.deposer,

@@ -11,7 +11,7 @@
 -- Mot de passe de tous les comptes : password123
 -- Les fichiers cités dans « documents » (uploads/demo/...) n'existent pas encore sur le disque.
 --
--- Les 12 stages (id = numéro du stage ; la convention a le même id que son stage) :
+-- Les 13 stages (id = numéro du stage ; la convention a le même id que son stage) :
 --   1  Ousmane Diallo     convention en brouillon, pas encore d'encadrant
 --   2  Mariama Fall       convention soumise           → au maître de stage de confirmer
 --   3  Abdoulaye Gueye    convention à corriger        → motif donné par le maître de stage
@@ -21,9 +21,11 @@
 --   7  Pape Diouf         convention signée            → à l'admin de valider le scan
 --   8  Aminata Sow        convention refusée, stage annulé (preuve non valable)
 --   9  Cheikh Faye        stage en cours, un jalon EN RETARD, un jalon à J-3, visites
---   10 Awa Diop           stage en cours, rapports validés et notés, soutenance planifiée
---   11 Moussa Camara      stage clôturé (2025-2026) : soutenance réalisée, deux notes
+--   10 Awa Diop           stage en cours, rapports validés, note de stage saisie, soutenance planifiée
+--   11 Moussa Camara      stage clôturé (2025-2026) : soutenance réalisée, note de stage et note du jury
 --   12 Aminata Sow        stage déclaré sans convention, entreprise à valider, maître de stage sans compte
+--   13 Astou Mbodj        stage en cours, soutenance PASSÉE (hier) restée planifiée → à l'encadrant de la marquer
+--                         réalisée, puis de saisir la note du jury (ajouté le 12 décembre)
 
 
 -- ===================== DÉPARTEMENTS =====================
@@ -74,7 +76,9 @@ INSERT INTO utilisateurs (nom, prenom, email, telephone, mot_de_passe, role, dep
 -- 21 : compte désactivé par l'admin donc la connexion doit être refusée
 ('Sarr', 'Modou', 'modou.sarr@ecole.test', '77 200 00 21', '$2a$10$g4Fj/6CHLOFH/mPxkSgJEu2mRwqpLXHCo58WtLFEs6VWdJACePxwC', 'etudiant', 2, 'desactive', FALSE),
 -- 22 : compte qui vient d'être créé donc on doit changer son mot de passe avant tout le reste
-('Ndour', 'Binta', 'binta.ndour@ecole.test', '77 200 00 22', '$2a$10$g4Fj/6CHLOFH/mPxkSgJEu2mRwqpLXHCo58WtLFEs6VWdJACePxwC', 'etudiant', 2, 'actif', TRUE);
+('Ndour', 'Binta', 'binta.ndour@ecole.test', '77 200 00 22', '$2a$10$g4Fj/6CHLOFH/mPxkSgJEu2mRwqpLXHCo58WtLFEs6VWdJACePxwC', 'etudiant', 2, 'actif', TRUE),
+-- 23 : étudiante du stage 13 (soutenance passée, à marquer réalisée par l'encadrant)
+('Mbodj', 'Astou', 'astou.mbodj@ecole.test', '77 200 00 23', '$2a$10$g4Fj/6CHLOFH/mPxkSgJEu2mRwqpLXHCo58WtLFEs6VWdJACePxwC', 'etudiant', 2, 'actif', FALSE);
 
 
 -- ===================== PROFILS =====================
@@ -92,7 +96,8 @@ INSERT INTO etudiants (utilisateur_id, matricule, filiere, niveau) VALUES
 (18, 'PD-2024-0018', 'Ingénierie informatique', 'L3'),
 (19, 'PD-2024-0019', 'Ingénierie informatique', 'L3'),
 (21, 'PD-2024-0021', 'Ingénierie informatique', 'L3'),
-(22, 'PD-2025-0022', 'Ingénierie informatique', 'L3');
+(22, 'PD-2025-0022', 'Ingénierie informatique', 'L3'),
+(23, 'PD-2024-0023', 'Ingénierie informatique', 'L3');
 
 INSERT INTO encadrants (utilisateur_id, specialite) VALUES
 (2,  'Génie logiciel'),
@@ -147,12 +152,15 @@ INSERT INTO stages (etudiant_id, annee_universitaire, departement_id, entreprise
 -- 12 : Aminata, nouveau stage après l'annulation du n° 8 (autorisé car le n° 8 est annulé)
 --      Le maître de stage n'a pas de compte : ses coordonnées sont gardées en attendant que l'admin le crée
 (14, '2026-2027', 2, 3, 'Assistante bureau d''études (outils numériques)', CURRENT_DATE - 3, NULL,
-     'Alioune Dieng', 'alioune.dieng@baobab-btp.test', '77 456 12 34', NULL, 'declare', NULL);
+     'Alioune Dieng', 'alioune.dieng@baobab-btp.test', '77 456 12 34', NULL, 'declare', NULL),
+-- 13 : Astou, stage en cours, soutenance passée hier, pas encore marquée réalisée
+(23, '2025-2026', 2, 2, 'Développeuse data', CURRENT_DATE - 160, 10, NULL, NULL, NULL, 2, 'en_cours', NULL);
 
 
 -- ===================== CONVENTIONS =====================
--- Même ordre que les stages : la convention n° X appartient au stage n° X (le stage 12 n'en a pas encore).
--- Numéros attribués dans l'ordre de génération : 0001 Moussa, 0002 Awa, 0003 Cheikh, 0004 Pape, 0005 Fatou.
+-- Même ordre que les stages : la convention n° X appartient au stage n° X (le stage 12 n'en a pas encore),
+-- SAUF la dernière : la convention n° 12 appartient au stage 13 (ajouté le 12 décembre, après le stage 12 sans convention).
+-- Numéros attribués dans l'ordre de génération : 0001 Moussa, 0002 Awa, 0003 Cheikh, 0004 Pape, 0005 Fatou, 0006 Astou.
 
 INSERT INTO conventions (stage_id, sujet, missions, date_debut, date_fin, gratification, statut, motif, numero, chemin_pdf) VALUES
 -- 1 : brouillon (les champs peuvent être incomplets)
@@ -188,10 +196,13 @@ INSERT INTO conventions (stage_id, sujet, missions, date_debut, date_fin, gratif
     CURRENT_DATE - 120, CURRENT_DATE - 10, 100000, 'validee', NULL, 'CONV-2026-0002', 'uploads/demo/CONV-2026-0002.pdf'),
 -- 11 : validée, stage clôturé de Moussa
 (11, 'Automatisation des rapports mensuels', 'Extraire les données, générer les rapports, documenter les traitements.',
-    '2026-02-02', '2026-05-29', 75000, 'validee', NULL, 'CONV-2026-0001', 'uploads/demo/CONV-2026-0001.pdf');
+    '2026-02-02', '2026-05-29', 75000, 'validee', NULL, 'CONV-2026-0001', 'uploads/demo/CONV-2026-0001.pdf'),
+-- convention n° 12, stage 13 : validée, stage d'Astou (période terminée, soutenance passée)
+(13, 'Tableaux de bord de suivi des crédits', 'Modéliser les données, construire les tableaux de bord, former les analystes.',
+    CURRENT_DATE - 130, CURRENT_DATE - 20, 90000, 'validee', NULL, 'CONV-2026-0006', 'uploads/demo/CONV-2026-0006.pdf');
 
--- Cinq numéros ont déjà été attribués : la prochaine génération donnera CONV-…-0006
-SELECT setval('seq_numero_convention', 5);
+-- Six numéros ont déjà été attribués : la prochaine génération donnera CONV-…-0007
+SELECT setval('seq_numero_convention', 6);
 
 
 -- ===================== JALONS =====================
@@ -211,7 +222,11 @@ INSERT INTO jalons (stage_id, type, libelle, date_limite, statut, commentaire, r
 -- Stage 11 (Moussa) : du 2 février au 29 mai 2026
 (11, 'rapport_intermediaire', 'Rapport intermédiaire', '2026-04-15', 'valide', NULL, TRUE),               -- 8
 (11, 'rapport_final', 'Rapport final', '2026-06-05', 'valide', NULL, TRUE),                               -- 9
-(11, 'attestation', 'Attestation de fin de stage', '2026-06-12', 'valide', NULL, TRUE);                   -- 10
+(11, 'attestation', 'Attestation de fin de stage', '2026-06-12', 'valide', NULL, TRUE),                   -- 10
+-- Stage 13 (Astou) : du jour -130 au jour -20
+(13, 'rapport_intermediaire', 'Rapport intermédiaire', CURRENT_DATE - 75, 'valide', NULL, TRUE),          -- 11
+(13, 'rapport_final', 'Rapport final', CURRENT_DATE - 13, 'valide', 'Bon rapport.', TRUE),               -- 12
+(13, 'attestation', 'Attestation de fin de stage', CURRENT_DATE - 6, 'valide', NULL, TRUE);               -- 13
 
 
 -- ===================== DOCUMENTS =====================
@@ -242,7 +257,13 @@ INSERT INTO documents (stage_id, jalon_id, type, nom_original, chemin, mime_type
 -- 20 à 22 : livrables de Moussa
 (11, 8, 'rapport_intermediaire', 'rapport_intermediaire_moussa_camara.pdf', 'uploads/demo/rapport_intermediaire_11.pdf', 'application/pdf', 760000, 5),
 (11, 9, 'rapport_final', 'rapport_final_moussa_camara.pdf', 'uploads/demo/rapport_final_11.pdf', 'application/pdf', 2100000, 5),
-(11, 10, 'attestation', 'attestation_moussa_camara.pdf', 'uploads/demo/attestation_11.pdf', 'application/pdf', 290000, 10);
+(11, 10, 'attestation', 'attestation_moussa_camara.pdf', 'uploads/demo/attestation_11.pdf', 'application/pdf', 290000, 10),
+-- 23 à 27 : stage 13 (Astou) : preuve, convention signée, puis ses trois livrables
+(13, NULL, 'preuve_acceptation', 'lettre_acceptation.pdf', 'uploads/demo/preuve_stage_13.pdf', 'application/pdf', 199000, 23),
+(13, NULL, 'convention_signee', 'convention_signee.pdf', 'uploads/demo/convention_signee_13.pdf', 'application/pdf', 1260000, 23),
+(13, 11, 'rapport_intermediaire', 'rapport_intermediaire_astou_mbodj.pdf', 'uploads/demo/rapport_intermediaire_13.pdf', 'application/pdf', 810000, 23),
+(13, 12, 'rapport_final', 'rapport_final_astou_mbodj.pdf', 'uploads/demo/rapport_final_13.pdf', 'application/pdf', 2300000, 23),
+(13, 13, 'attestation', 'attestation_astou_mbodj.pdf', 'uploads/demo/attestation_13.pdf', 'application/pdf', 300000, 10);
 
 
 -- ===================== VISITES =====================
@@ -258,35 +279,60 @@ INSERT INTO visites (stage_id, encadrant_id, date_visite, mode, statut, compte_r
 -- ===================== CRITÈRES D'ÉVALUATION =====================
 -- Seul le département Informatique a des critères : Gestion n'en a aucun, pour montrer
 -- que l'évaluation reste possible (note sur 20 + appréciation seulement).
+-- La liste mélange nos critères de départ et ceux de la fiche du PV (décidé le 12 décembre).
 
 INSERT INTO criteres (departement_id, libelle, ordre) VALUES
 (2, 'Assiduité et ponctualité', 1),
-(2, 'Compétences techniques', 2),
-(2, 'Autonomie et initiative', 3),
-(2, 'Intégration et communication', 4);
+(2, 'Comportement', 2),
+(2, 'Intégration dans le milieu professionnel', 3),
+(2, 'Relations avec les collègues', 4),
+(2, 'Compétences techniques', 5),
+(2, 'Autonomie et initiative', 6);
 
 
 -- ===================== ÉVALUATIONS =====================
--- Deux notes par stage : note de stage (maître de stage) et note de rapport (encadrant).
+-- Deux notes par stage (décidé le 12 décembre) :
+--   'stage' : la note du maître de stage, avec les missions réalisées ;
+--   'jury'  : la note du jury, saisie par l'encadrant après la soutenance, avec le titre décerné.
 
-INSERT INTO evaluations (stage_id, type, saisie_par, note, appreciation, saisie_le) VALUES
--- Awa : ses deux notes sont saisies, c'est ce qui a permis de planifier sa soutenance
-(10, 'stage', 9, 16.00, 'Stagiaire sérieuse et rapide, à l''aise avec les outils de l''équipe.', CURRENT_TIMESTAMP - INTERVAL '8 days'),  -- 1
-(10, 'rapport', 2, 14.50, 'Rapport bien structuré ; la partie tests mérite d''être développée.', CURRENT_TIMESTAMP - INTERVAL '2 days'),  -- 2
--- Moussa
-(11, 'stage', 10, 15.00, 'Travail fiable, bonne communication avec les équipes métier.', '2026-06-02 10:00'),                            -- 3
-(11, 'rapport', 2, 13.00, 'Contenu solide, forme à soigner.', '2026-06-20 15:00');                                                       -- 4
+INSERT INTO evaluations (stage_id, type, saisie_par, note, appreciation, missions_realisees, titre_decerne, saisie_le) VALUES
+-- Awa : note de stage saisie ; la note du jury viendra après sa soutenance
+(10, 'stage', 9, 16.00, 'Stagiaire sérieuse et rapide, à l''aise avec les outils de l''équipe.',
+ 'Développement de l''application mobile de suivi des commandes ; écriture des tests ; rédaction de la documentation technique.',
+ NULL, CURRENT_TIMESTAMP - INTERVAL '8 days'),                                                                       -- 1
+-- Moussa : stage clôturé, ses deux notes sont saisies
+(11, 'stage', 10, 15.00, 'Travail fiable, bonne communication avec les équipes métier.',
+ 'Automatisation des tableaux de bord financiers ; migration des fichiers Excel vers une base de données.',
+ NULL, '2026-06-02 10:00'),                                                                                          -- 2
+(11, 'jury', 2, 14.50, 'Présentation claire, bonne maîtrise du sujet ; les réponses aux questions sur la sécurité étaient hésitantes.',
+ NULL, 'Licence en informatique, parcours génie logiciel', '2026-07-08 12:00'),                                    -- 3 (mention : Bien)
+-- Astou : note de stage saisie ; la note du jury attend que l'encadrant marque la soutenance réalisée
+(13, 'stage', 10, 17.00, 'Très bonne stagiaire, autonome et rigoureuse.',
+ 'Modélisation des données de crédit ; tableaux de bord pour la direction ; formation de deux analystes.',
+ NULL, CURRENT_TIMESTAMP - INTERVAL '15 days');                                                                      -- 4
 
--- Niveaux par critère (libellés RECOPIÉS depuis « criteres »)
-INSERT INTO evaluation_niveaux (evaluation_id, critere, niveau) VALUES
-(1, 'Assiduité et ponctualité', 'tres_bien'),
-(1, 'Compétences techniques', 'bien'),
-(1, 'Autonomie et initiative', 'tres_bien'),
-(1, 'Intégration et communication', 'bien'),
-(3, 'Assiduité et ponctualité', 'bien'),
-(3, 'Compétences techniques', 'bien'),
-(3, 'Autonomie et initiative', 'assez_bien'),
-(3, 'Intégration et communication', 'tres_bien');
+-- Niveaux par critère (libellés RECOPIÉS depuis « criteres »).
+-- La fiche d'Awa (1) a aussi un critère ajouté par son maître de stage pour elle seule : « Rigueur de la documentation ».
+INSERT INTO evaluation_niveaux (evaluation_id, critere, ordre, niveau) VALUES
+(1, 'Assiduité et ponctualité', 1, 'tres_bien'),
+(1, 'Comportement', 2, 'tres_bien'),
+(1, 'Intégration dans le milieu professionnel', 3, 'bien'),
+(1, 'Relations avec les collègues', 4, 'bien'),
+(1, 'Compétences techniques', 5, 'bien'),
+(1, 'Autonomie et initiative', 6, 'tres_bien'),
+(1, 'Rigueur de la documentation', 7, 'assez_bien'),
+(2, 'Assiduité et ponctualité', 1, 'bien'),
+(2, 'Comportement', 2, 'bien'),
+(2, 'Intégration dans le milieu professionnel', 3, 'tres_bien'),
+(2, 'Relations avec les collègues', 4, 'tres_bien'),
+(2, 'Compétences techniques', 5, 'bien'),
+(2, 'Autonomie et initiative', 6, 'assez_bien'),
+(4, 'Assiduité et ponctualité', 1, 'tres_bien'),
+(4, 'Comportement', 2, 'tres_bien'),
+(4, 'Intégration dans le milieu professionnel', 3, 'bien'),
+(4, 'Relations avec les collègues', 4, 'tres_bien'),
+(4, 'Compétences techniques', 5, 'bien'),
+(4, 'Autonomie et initiative', 6, 'tres_bien');
 
 
 -- ===================== SALLES ET SOUTENANCES =====================
@@ -296,10 +342,11 @@ INSERT INTO salles (nom) VALUES
 ('Salle A102'),   -- 2
 ('Amphi B');      -- 3
 
--- la date, les horaires et la salle
-INSERT INTO soutenances (stage_id, date, heure_debut, heure_fin, salle_id, statut) VALUES
-(10, CURRENT_DATE + 7, '09:00', '10:00', 1, 'planifiee'),   -- 1 : Awa, à venir
-(11, '2026-07-08', '10:00', '11:00', 1, 'realisee');        -- 2 : Moussa, passée
+-- la date, les horaires, la salle et le jury (président et rapporteur, sans compte)
+INSERT INTO soutenances (stage_id, date, heure_debut, heure_fin, salle_id, president_nom, rapporteur_nom, statut) VALUES
+(10, CURRENT_DATE + 7, '09:00', '10:00', 1, 'Pr Abdou Karim Ndoye', 'Dr Coumba Sarr', 'planifiee'),   -- 1 : Awa, à venir
+(11, '2026-07-08', '10:00', '11:00', 1, 'Pr Abdou Karim Ndoye', 'Dr Ousseynou Fall', 'realisee'),     -- 2 : Moussa, passée
+(13, CURRENT_DATE - 1, '14:00', '15:00', 2, 'Pr Fatou Bintou Diallo', 'Dr Ousseynou Fall', 'planifiee');  -- 3 : Astou, hier, à marquer réalisée
 
 
 -- ===================== HISTORIQUE =====================
@@ -397,7 +444,15 @@ INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut
 (11, 'soutenance', 2, 'planifiee', 'realisee', NULL, 11, '2026-07-08 11:10'),
 (11, 'stage', 11, 'en_cours', 'cloture', NULL, 11, '2026-07-15 09:00'),
 -- Stage 12 (Aminata, nouvelle déclaration)
-(12, 'stage', 12, NULL, 'declare', NULL, 14, CURRENT_TIMESTAMP - INTERVAL '3 days');
+(12, 'stage', 12, NULL, 'declare', NULL, 14, CURRENT_TIMESTAMP - INTERVAL '3 days'),
+-- Stage 13 (Astou) : l'essentiel du parcours, jusqu'à la soutenance planifiée
+(13, 'stage', 13, NULL, 'declare', NULL, 23, CURRENT_TIMESTAMP - INTERVAL '160 days'),
+(13, 'stage', 13, 'declare', 'declare', 'Encadrant affecté : Mamadou Diagne', 11, CURRENT_TIMESTAMP - INTERVAL '158 days'),
+(13, 'convention', 12, 'validee_encadrant', 'generee', 'Convention CONV-2026-0006', 11, CURRENT_TIMESTAMP - INTERVAL '140 days'),
+(13, 'convention', 12, 'signee', 'validee', NULL, 11, CURRENT_TIMESTAMP - INTERVAL '132 days'),
+(13, 'stage', 13, 'declare', 'en_cours', NULL, 11, CURRENT_TIMESTAMP - INTERVAL '132 days'),
+(13, 'jalon', 12, 'depose', 'valide', 'Bon rapport.', 2, CURRENT_TIMESTAMP - INTERVAL '10 days'),
+(13, 'soutenance', 3, NULL, 'planifiee', NULL, 11, CURRENT_TIMESTAMP - INTERVAL '8 days');
 
 
 -- ===================== NOTIFICATIONS =====================

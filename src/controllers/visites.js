@@ -3,8 +3,9 @@
 // Chaque fonction : lit la requête, vérifie, appelle le service, notifie APRÈS le COMMIT, répond.
 
 const visitesService = require('../services/visites');
+const stagesService = require('../services/stages');
 const { trouverStageAccessible } = require('../services/acces');
-const { notifier } = require('../services/notifications');
+const { notifier, decrireAuteur } = require('../services/notifications');
 const { dateDuJour, verifierDate, formaterDate } = require('../services/dates');
 
 function repondreErreur(res, statut, code, message) {
@@ -48,10 +49,6 @@ function lireIdentifiantDeLUrl(req) {
   return identifiant;
 }
 
-function nomComplet(utilisateur) {
-  return `${utilisateur.prenom} ${utilisateur.nom}`;
-}
-
 // « sur place » ou « à distance », pour les messages
 function libelleDuMode(mode) {
   if (mode === 'sur_place') {
@@ -76,6 +73,14 @@ async function chargerVisiteEtStage(utilisateur, visiteId) {
 
 // Prévient l'étudiant ET le maître de stage. Le stage peut ne pas avoir encore de maître de stage avec un compte
 // (maitre_stage_id à NULL) : dans ce cas on ne le prévient pas, sans erreur.
+// L'admin peut gérer les visites à la place de l'encadrant (décidé le 12 décembre) : l'encadrant est alors prévenu
+async function prevenirEncadrantSiAdmin(auteur, stage, message) {
+  if (auteur.role !== 'admin' || stage.encadrant_id === null) {
+    return;
+  }
+  await notifier(stage.encadrant_id, message, 'encadrant.html#suivi');
+}
+
 async function notifierEtudiantEtMaitreStage(stage, message) {
   await notifier(stage.etudiant_id, message, 'etudiant.html#mon-stage');
   if (stage.maitre_stage_id !== null) {
@@ -88,6 +93,18 @@ async function notifierEtudiantEtMaitreStage(stage, message) {
 }
 
 // ---------- La lecture ----------
+
+// GET /api/visites   (tous les rôles)
+// Toutes les visites des stages que l'utilisateur peut voir, en une seule réponse.
+async function listerToutes(req, res, next) {
+  try {
+    const stageIds = await stagesService.listerIdentifiantsStagesVisibles(req.utilisateur);
+    const visites = await visitesService.listerVisitesDesStages(stageIds);
+    return res.json({ success: true, data: visites });
+  } catch (err) {
+    next(err);
+  }
+}
 
 // GET /api/stages/:id/visites   (tout rôle qui a le droit de voir le stage)
 async function lister(req, res, next) {
@@ -153,19 +170,28 @@ async function planifier(req, res, next) {
     if (stage.statut !== 'en_cours') {
       return repondreStagePasEnCours(res);
     }
+    // La visite est faite par l'encadrant du stage : sans encadrant, pas de visite
+    if (stage.encadrant_id === null) {
+      return repondreErreur(
+        res,
+        409,
+        'CONFLIT',
+        'Ce stage n\'a pas encore d\'encadrant : affectez-en un avant de planifier une visite.',
+      );
+    }
 
     const dateVisite = req.body.date_visite.trim();
     const visiteId = await visitesService.planifierVisite(
       stageId,
       dateVisite,
       req.body.mode,
+      stage.encadrant_id,
       req.utilisateur.id,
     );
 
-    await notifierEtudiantEtMaitreStage(
-      stage,
-      `${nomComplet(req.utilisateur)} a planifié une visite de suivi le ${formaterDate(dateVisite)} (${libelleDuMode(req.body.mode)}).`,
-    );
+    const message = `${decrireAuteur(req.utilisateur)} a planifié une visite de suivi le ${formaterDate(dateVisite)} (${libelleDuMode(req.body.mode)}).`;
+    await notifierEtudiantEtMaitreStage(stage, message);
+    await prevenirEncadrantSiAdmin(req.utilisateur, stage, message);
 
     const visite = await visitesService.lireVisite(visiteId);
     return res.status(201).json({ success: true, data: visite });
@@ -233,6 +259,11 @@ async function realiser(req, res, next) {
     if (!realisee) {
       return repondreVisiteModifieeEntreTemps(res);
     }
+    await prevenirEncadrantSiAdmin(
+      req.utilisateur,
+      stage,
+      `${decrireAuteur(req.utilisateur)} a enregistré le compte rendu de la visite du ${formaterDate(visite.date_visite)}.`,
+    );
 
     const visiteMiseAJour = await visitesService.lireVisite(visiteId);
     return res.json({ success: true, data: visiteMiseAJour });
@@ -297,11 +328,12 @@ async function annuler(req, res, next) {
       return repondreVisiteModifieeEntreTemps(res);
     }
 
-    let message = `${nomComplet(req.utilisateur)} a annulé la visite de suivi du ${formaterDate(visite.date_visite)}.`;
+    let message = `${decrireAuteur(req.utilisateur)} a annulé la visite de suivi du ${formaterDate(visite.date_visite)}.`;
     if (motif !== null) {
       message = `${message} Motif : ${motif}`;
     }
     await notifierEtudiantEtMaitreStage(stage, message);
+    await prevenirEncadrantSiAdmin(req.utilisateur, stage, message);
 
     const visiteMiseAJour = await visitesService.lireVisite(visiteId);
     return res.json({ success: true, data: visiteMiseAJour });
@@ -311,6 +343,7 @@ async function annuler(req, res, next) {
 }
 
 module.exports = {
+  listerToutes,
   lister,
   planifier,
   realiser,

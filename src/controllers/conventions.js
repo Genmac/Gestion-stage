@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const conventionsService = require('../services/conventions');
 const { trouverStageAccessible } = require('../services/acces');
-const { notifier, notifierAdminsDuDepartement } = require('../services/notifications');
+const { notifier, notifierAdminsDuDepartement, decrireAuteur } = require('../services/notifications');
 const { supprimerFichierDepose } = require('../middleware/upload');
 
 // ===================== PETITES FONCTIONS COMMUNES =====================
@@ -134,6 +134,7 @@ function presenterConvention(ligne) {
       id: ligne.entreprise_id,
       raison_sociale: ligne.entreprise_raison_sociale,
       ville: ligne.entreprise_ville,
+      pays: ligne.entreprise_pays,
     },
     maitre_stage: maitreStage,
     encadrant: encadrant,
@@ -404,6 +405,20 @@ async function telechargerPdf(req, res, next) {
 }
 
 // ===================== PARTIE DE L'ÉTUDIANT =====================
+// L'admin peut faire chaque étape à la place de l'étudiant (décidé le 12 décembre) : l'étudiant est alors prévenu.
+
+// L'étudiant du stage, ou l'admin à sa place (trouverStageAccessible a déjà vérifié que c'est son département)
+function agitPourLEtudiant(utilisateur, stage) {
+  return utilisateur.role === 'admin' || stage.etudiant_id === utilisateur.id;
+}
+
+// Quand l'admin agit à la place de l'étudiant, l'étudiant reçoit un mot (« L'administration (…) a … »)
+async function prevenirEtudiantSiAdmin(auteur, stage, ceQuiAEteFait) {
+  if (auteur.role !== 'admin') {
+    return;
+  }
+  await notifier(stage.etudiant_id, decrireAuteur(auteur) + ' ' + ceQuiAEteFait, 'etudiant.html#convention');
+}
 
 // POST /api/conventions   corps : { stage_id, sujet?, missions?, date_debut?, date_fin?, gratification? }
 async function creer(req, res, next) {
@@ -426,7 +441,7 @@ async function creer(req, res, next) {
         error: { code: 'INTROUVABLE', message: 'Ce stage est introuvable.' },
       });
     }
-    if (stage.etudiant_id !== req.utilisateur.id) {
+    if (!agitPourLEtudiant(req.utilisateur, stage)) {
       return repondreAccesRefuse(res, 'Vous ne pouvez créer une convention que pour votre propre stage.');
     }
     if (stage.statut !== 'declare') {
@@ -437,6 +452,7 @@ async function creer(req, res, next) {
     }
 
     const conventionId = await conventionsService.creerBrouillon(stage.id, preparerChamps(corps));
+    await prevenirEtudiantSiAdmin(req.utilisateur, stage, 'a commencé votre convention à votre place.');
     const ligne = await conventionsService.lireConventionComplete(conventionId);
     return res.status(201).json({ success: true, data: presenterConvention(ligne) });
   } catch (err) {
@@ -464,7 +480,7 @@ async function modifier(req, res, next) {
     const convention = chargement.convention;
     const stage = chargement.stage;
 
-    if (stage.etudiant_id !== req.utilisateur.id) {
+    if (!agitPourLEtudiant(req.utilisateur, stage)) {
       return repondreAccesRefuse(res, 'Seul l\'étudiant du stage peut modifier sa convention.');
     }
     // Après la génération, le contenu est figé : seul l'admin peut la renvoyer en « à corriger »
@@ -485,6 +501,7 @@ async function modifier(req, res, next) {
     if (!modifiee) {
       return repondreConflit(res, 'La convention ne peut plus être modifiée.');
     }
+    await prevenirEtudiantSiAdmin(req.utilisateur, stage, 'a modifié votre convention.');
 
     const ligne = await conventionsService.lireConventionComplete(conventionId);
     return res.json({ success: true, data: presenterConvention(ligne) });
@@ -508,7 +525,7 @@ async function soumettre(req, res, next) {
     const convention = chargement.convention;
     const stage = chargement.stage;
 
-    if (stage.etudiant_id !== req.utilisateur.id) {
+    if (!agitPourLEtudiant(req.utilisateur, stage)) {
       return repondreAccesRefuse(res, 'Seul l\'étudiant du stage peut soumettre sa convention.');
     }
     if (convention.statut !== 'brouillon' && convention.statut !== 'a_corriger') {
@@ -533,14 +550,15 @@ async function soumettre(req, res, next) {
     }
 
     // Après le COMMIT : une notification ratée n'annule jamais la soumission
-    const nomEtudiant = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    const nomEtudiant = nomComplet(ligne.etudiant_prenom, ligne.etudiant_nom);
     await notifier(
       stage.maitre_stage_id,
-      nomEtudiant + ' a soumis sa convention : elle est à confirmer.',
+      'La convention de ' + nomEtudiant + ' est soumise : elle est à confirmer.',
       'maitre-stage.html#conventions'
     );
+    await prevenirEtudiantSiAdmin(req.utilisateur, stage, 'a soumis votre convention à votre maître de stage.');
 
-    const ligne = await conventionsService.lireConventionComplete(conventionId);
     return res.json({ success: true, data: presenterConvention(ligne) });
   } catch (err) {
     next(err);
@@ -549,7 +567,7 @@ async function soumettre(req, res, next) {
 
 // ===================== LE CIRCUIT DES VALIDATEURS =====================
 
-// POST /api/conventions/:id/confirmer   (maître de stage du stage)
+// POST /api/conventions/:id/confirmer   (maître de stage du stage, ou l'admin à sa place)
 // Pas de test « est-ce bien SON stage ? » : trouverStageAccessible renvoie déjà null
 // pour un maître de stage qui n'est pas celui du stage, donc la réponse est un 404.
 async function confirmer(req, res, next) {
@@ -577,8 +595,16 @@ async function confirmer(req, res, next) {
 
     // Après le COMMIT : on relit la convention pour avoir le nom de l'étudiant
     const ligne = await conventionsService.lireConventionComplete(conventionId);
-    const nomMaitreStage = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    const nomMaitreStage = decrireAuteur(req.utilisateur);
     const nomEtudiant = nomComplet(ligne.etudiant_prenom, ligne.etudiant_nom);
+    // Confirmée par l'admin à la place du maître de stage : le maître de stage est prévenu
+    if (req.utilisateur.role === 'admin') {
+      await notifier(
+        stage.maitre_stage_id,
+        nomMaitreStage + ' a confirmé à votre place la convention de ' + nomEtudiant + '.',
+        'maitre-stage.html#conventions'
+      );
+    }
 
     if (stage.encadrant_id !== null) {
       await notifier(
@@ -601,7 +627,7 @@ async function confirmer(req, res, next) {
   }
 }
 
-// POST /api/conventions/:id/valider   (encadrant du stage)
+// POST /api/conventions/:id/valider   (encadrant du stage, ou l'admin à sa place)
 // Même remarque que pour confirmer : un encadrant qui n'encadre pas ce stage reçoit un 404.
 async function valider(req, res, next) {
   try {
@@ -627,8 +653,16 @@ async function valider(req, res, next) {
     }
 
     const ligne = await conventionsService.lireConventionComplete(conventionId);
-    const nomEncadrant = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    const nomEncadrant = decrireAuteur(req.utilisateur);
     const nomEtudiant = nomComplet(ligne.etudiant_prenom, ligne.etudiant_nom);
+    // Validée par l'admin à la place de l'encadrant : l'encadrant est prévenu
+    if (req.utilisateur.role === 'admin' && stage.encadrant_id !== null) {
+      await notifier(
+        stage.encadrant_id,
+        nomEncadrant + ' a validé à votre place la convention de ' + nomEtudiant + '.',
+        'encadrant.html#conventions'
+      );
+    }
     await notifierAdminsDuDepartement(
       stage.etudiant_departement_id,
       nomEncadrant + ' a validé la convention de ' + nomEtudiant + ' : elle est à générer.',
@@ -642,18 +676,39 @@ async function valider(req, res, next) {
 }
 
 // Qui a le droit de demander une correction, selon le statut ACTUEL ?
-// Renvoie le rôle autorisé, ou null si personne ne peut corriger dans ce statut.
-function trouverRoleQuiPeutCorriger(statut) {
+// Renvoie la liste des rôles autorisés (vide si personne ne peut corriger dans ce statut).
+// « confirmee » : l'encadrant, mais aussi le maître de stage qui s'aperçoit d'une erreur après avoir
+// confirmé, tant que l'encadrant n'a pas validé (décidé le 12 décembre).
+// L'admin peut toujours agir à la place de celui dont c'est le tour (décidé le 12 décembre).
+function trouverRolesQuiPeuventCorriger(statut) {
   if (statut === 'soumise') {
-    return 'maitre_stage';
+    return ['maitre_stage', 'admin'];
   }
   if (statut === 'confirmee') {
-    return 'encadrant';
+    return ['encadrant', 'maitre_stage', 'admin'];
   }
   if (statut === 'validee_encadrant' || statut === 'generee') {
-    return 'admin';
+    return ['admin'];
   }
-  return null;
+  return [];
+}
+
+// Après le COMMIT : l'étudiant doit corriger. Si le maître de stage reprend une convention qu'il avait
+// confirmée, l'encadrant est prévenu aussi : elle disparaît de ses conventions à valider.
+async function prevenirDeLaCorrection(stage, ancienStatut, auteur, motif) {
+  const nomAuteur = decrireAuteur(auteur);
+  await notifier(
+    stage.etudiant_id,
+    nomAuteur + ' demande une correction de votre convention : ' + motif,
+    'etudiant.html#convention'
+  );
+  if (ancienStatut === 'confirmee' && auteur.role === 'maitre_stage' && stage.encadrant_id !== null) {
+    await notifier(
+      stage.encadrant_id,
+      nomAuteur + ' a renvoyé en correction une convention déjà confirmée : ' + motif,
+      'encadrant.html#conventions'
+    );
+  }
 }
 
 // POST /api/conventions/:id/corriger   corps : { motif }
@@ -678,12 +733,12 @@ async function corriger(req, res, next) {
     const stage = chargement.stage;
 
     // Statut où personne ne peut corriger (brouillon, a_corriger, signee, validee, refusee) : 409
-    const roleAutorise = trouverRoleQuiPeutCorriger(convention.statut);
-    if (roleAutorise === null) {
+    const rolesAutorises = trouverRolesQuiPeuventCorriger(convention.statut);
+    if (rolesAutorises.length === 0) {
       return repondreConflit(res, 'Cette convention ne peut pas être renvoyée en correction dans son état actuel.');
     }
     // Bon stage, mais ce n'est pas à cette personne d'agir dans ce statut : 403
-    if (req.utilisateur.role !== roleAutorise) {
+    if (!rolesAutorises.includes(req.utilisateur.role)) {
       return repondreAccesRefuse(res, 'Ce n\'est pas à vous d\'agir sur cette convention dans son état actuel.');
     }
 
@@ -695,12 +750,7 @@ async function corriger(req, res, next) {
     }
 
     const ligne = await conventionsService.lireConventionComplete(conventionId);
-    const nomAuteur = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
-    await notifier(
-      stage.etudiant_id,
-      nomAuteur + ' demande une correction de votre convention : ' + motif,
-      'etudiant.html#convention'
-    );
+    await prevenirDeLaCorrection(stage, convention.statut, req.utilisateur, motif);
 
     return res.json({ success: true, data: presenterConvention(ligne) });
   } catch (err) {
@@ -811,7 +861,7 @@ function lireFichierDepose(req) {
   };
 }
 
-// POST /api/conventions/:id/scan   (étudiant du stage ; fichier dans le champ « fichier »)
+// POST /api/conventions/:id/scan   (étudiant du stage, ou l'admin à sa place ; fichier dans le champ « fichier »)
 // Le fichier est déjà écrit sur le disque quand on arrive ici : à chaque refus,
 // on le supprime avant de répondre.
 async function deposerScan(req, res, next) {
@@ -833,7 +883,7 @@ async function deposerScan(req, res, next) {
     const convention = chargement.convention;
     const stage = chargement.stage;
 
-    if (stage.etudiant_id !== req.utilisateur.id) {
+    if (!agitPourLEtudiant(req.utilisateur, stage)) {
       await supprimerFichierDepose(req);
       return repondreAccesRefuse(res, 'Seul l\'étudiant du stage peut déposer le scan de sa convention.');
     }
@@ -854,14 +904,15 @@ async function deposerScan(req, res, next) {
     // gererErreurUpload ne doit surtout plus le supprimer.
     req.file = null;
 
-    const nomEtudiant = nomComplet(req.utilisateur.prenom, req.utilisateur.nom);
+    const ligne = await conventionsService.lireConventionComplete(conventionId);
+    const nomEtudiant = nomComplet(ligne.etudiant_prenom, ligne.etudiant_nom);
     await notifierAdminsDuDepartement(
       stage.etudiant_departement_id,
-      nomEtudiant + ' a déposé le scan signé de sa convention : il est à valider.',
+      'Le scan signé de la convention de ' + nomEtudiant + ' est déposé : il est à valider.',
       'admin.html#conventions'
     );
+    await prevenirEtudiantSiAdmin(req.utilisateur, stage, 'a déposé le scan signé de votre convention.');
 
-    const ligne = await conventionsService.lireConventionComplete(conventionId);
     return res.json({ success: true, data: presenterConvention(ligne) });
   } catch (err) {
     next(err);

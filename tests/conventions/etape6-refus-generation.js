@@ -32,7 +32,7 @@ describe('Étape 6a : refuser (POST /:id/refuser)', () => {
 
   it('mauvais statut : refuser une convention soumise (2), générée (6) ou déjà refusée (8) (409)', async () => {
     for (const conventionId of [2, 6, 8]) {
-      const reponse = await aide.appeler('POST', '/api/conventions/' + conventionId + '/refuser', 'adminTous', { motif: 'Test.' });
+      const reponse = await aide.appeler('POST', '/api/conventions/' + conventionId + '/refuser', 'adminInformatique', { motif: 'Test.' });
       aide.verifierRefus(reponse, 409);
     }
   });
@@ -84,9 +84,9 @@ describe('Étape 6a : refuser (POST /:id/refuser)', () => {
   });
 
   it('identifiant invalide (400), inexistante (404), sans jeton (401)', async () => {
-    const invalide = await aide.appeler('POST', '/api/conventions/abc/refuser', 'adminTous', { motif: 'Test.' });
+    const invalide = await aide.appeler('POST', '/api/conventions/abc/refuser', 'adminInformatique', { motif: 'Test.' });
     aide.verifierRefus(invalide, 400);
-    const inexistante = await aide.appeler('POST', '/api/conventions/999/refuser', 'adminTous', { motif: 'Test.' });
+    const inexistante = await aide.appeler('POST', '/api/conventions/999/refuser', 'adminInformatique', { motif: 'Test.' });
     aide.verifierRefus(inexistante, 404);
     const sansJeton = await aide.appeler('POST', '/api/conventions/5/refuser', null, { motif: 'Test.' });
     aide.verifierRefus(sansJeton, 401);
@@ -110,16 +110,16 @@ describe('Étape 6b : générer (POST /:id/generer)', () => {
 
   it('mauvais statut : soumise (2), générée (6), brouillon (1) (409)', async () => {
     for (const conventionId of [2, 6, 1]) {
-      const reponse = await aide.appeler('POST', '/api/conventions/' + conventionId + '/generer', 'adminTous');
+      const reponse = await aide.appeler('POST', '/api/conventions/' + conventionId + '/generer', 'adminInformatique');
       aide.verifierRefus(reponse, 409);
     }
   });
 
-  it('l\'admin ALL génère la convention 5 : numéro CONV-AAAA-0006', async () => {
-    const reponse = await aide.appeler('POST', '/api/conventions/5/generer', 'adminTous');
+  it('l\'admin ALL génère la convention 5 : numéro CONV-AAAA-0007', async () => {
+    const reponse = await aide.appeler('POST', '/api/conventions/5/generer', 'adminGestion');
     aide.verifierSucces(reponse, 200);
     assert.equal(reponse.json.data.statut, 'generee');
-    assert.equal(reponse.json.data.numero, 'CONV-' + ANNEE + '-0006');
+    assert.equal(reponse.json.data.numero, 'CONV-' + ANNEE + '-0007');
     assert.equal(reponse.json.data.pdf_disponible, true);   
   });
 
@@ -127,11 +127,11 @@ describe('Étape 6b : générer (POST /:id/generer)', () => {
     const ligne = await aide.derniereLigneHistorique(5);
     assert.equal(ligne.ancien_statut, 'validee_encadrant');
     assert.equal(ligne.nouveau_statut, 'generee');
-    assert.equal(ligne.commentaire, 'Convention CONV-' + ANNEE + '-0006');
-    assert.equal(ligne.fait_par, 1);
+    assert.equal(ligne.commentaire, 'Convention CONV-' + ANNEE + '-0007');
+    assert.equal(ligne.fait_par, 20);   // l'admin Gestion : le stage 5 est en Gestion
 
     const message = await aide.dernierMessage(7);
-    assert.match(message, new RegExp('CONV-' + ANNEE + '-0006'));
+    assert.match(message, new RegExp('CONV-' + ANNEE + '-0007'));
     assert.match(message, /déposez le scan/);
   });
 
@@ -141,23 +141,23 @@ describe('Étape 6b : générer (POST /:id/generer)', () => {
   });
 
   it('générer une deuxième fois (409)', async () => {
-    const reponse = await aide.appeler('POST', '/api/conventions/5/generer', 'adminTous');
+    const reponse = await aide.appeler('POST', '/api/conventions/5/generer', 'adminGestion');
     aide.verifierRefus(reponse, 409);
   });
 
-  it('la génération suivante reçoit le numéro suivant (0007)', async () => {
+  it('la génération suivante reçoit le numéro suivant (0008)', async () => {
     const validation = await aide.appeler('POST', '/api/conventions/4/valider', 'mamadou');
     aide.verifierSucces(validation, 200);
 
     const reponse = await aide.appeler('POST', '/api/conventions/4/generer', 'adminInformatique');
     aide.verifierSucces(reponse, 200);
-    assert.equal(reponse.json.data.numero, 'CONV-' + ANNEE + '-0007');
+    assert.equal(reponse.json.data.numero, 'CONV-' + ANNEE + '-0008');
   });
 
   it('identifiant invalide (400), inexistante (404), sans jeton (401)', async () => {
-    const invalide = await aide.appeler('POST', '/api/conventions/abc/generer', 'adminTous');
+    const invalide = await aide.appeler('POST', '/api/conventions/abc/generer', 'adminInformatique');
     aide.verifierRefus(invalide, 400);
-    const inexistante = await aide.appeler('POST', '/api/conventions/999/generer', 'adminTous');
+    const inexistante = await aide.appeler('POST', '/api/conventions/999/generer', 'adminInformatique');
     aide.verifierRefus(inexistante, 404);
     const sansJeton = await aide.appeler('POST', '/api/conventions/5/generer', null);
     aide.verifierRefus(sansJeton, 401);
@@ -170,16 +170,16 @@ describe('Étape 6c : un numéro déjà attribué est conservé', () => {
   it('une convention qui a déjà un numéro le garde, et la séquence n\'avance pas', async () => {
     await aide.interrogerBase(`UPDATE conventions SET numero = 'CONV-2026-0099' WHERE id = 5`);
 
-    const reponse = await aide.appeler('POST', '/api/conventions/5/generer', 'adminTous');
+    const reponse = await aide.appeler('POST', '/api/conventions/5/generer', 'adminGestion');
     aide.verifierSucces(reponse, 200);
     assert.equal(reponse.json.data.numero, 'CONV-2026-0099');
 
-    // La séquence n'a pas été consommée : la prochaine génération donne bien 0006
+    // La séquence n'a pas été consommée : la prochaine génération donne bien 0007
     const validation = await aide.appeler('POST', '/api/conventions/4/valider', 'mamadou');
     aide.verifierSucces(validation, 200);
     const suivante = await aide.appeler('POST', '/api/conventions/4/generer', 'adminInformatique');
     aide.verifierSucces(suivante, 200);
-    assert.equal(suivante.json.data.numero, 'CONV-' + ANNEE + '-0006');
+    assert.equal(suivante.json.data.numero, 'CONV-' + ANNEE + '-0007');
   });
 });
 
@@ -188,8 +188,8 @@ describe('Étape 6d : deux générations en même temps', () => {
 
   it('une seule réussit (200), l\'autre est refusée (409), un seul numéro est attribué', async () => {
     const reponses = await Promise.all([
-      aide.appeler('POST', '/api/conventions/5/generer', 'adminTous'),
-      aide.appeler('POST', '/api/conventions/5/generer', 'adminTous'),
+      aide.appeler('POST', '/api/conventions/5/generer', 'adminGestion'),
+      aide.appeler('POST', '/api/conventions/5/generer', 'adminGestion'),
     ]);
     const statuts = reponses.map((reponse) => reponse.statut).sort();
     assert.deepEqual(statuts, [200, 409]);
@@ -201,6 +201,6 @@ describe('Étape 6d : deux générations en même temps', () => {
     assert.equal(lignes[0].nombre, 1);
 
     const sequence = await aide.interrogerBase(`SELECT last_value::int AS valeur FROM seq_numero_convention`);
-    assert.equal(sequence[0].valeur, 6);   // un seul numéro consommé (le seed s'arrête à 5)
+    assert.equal(sequence[0].valeur, 7);   // un seul numéro consommé (le seed s'arrête à 6)
   });
 });

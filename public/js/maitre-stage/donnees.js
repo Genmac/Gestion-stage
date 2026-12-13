@@ -2,6 +2,7 @@
 // Ce que plusieurs onglets lisent de la même façon : les dossiers des stagiaires, la date du jour, quelques textes.
 
 import { appelerApi } from '../commun/api.js';
+import { garderLesElementsDuStage } from '../commun/outils.js';
 
 // Les stages suivis, sans les stages annulés
 async function chargerStagesSuivis() {
@@ -11,21 +12,33 @@ async function chargerStagesSuivis() {
   });
 }
 
-// Un dossier = le stage, son détail (filière, documents), ses jalons et sa convention (dates, sujet, missions).
-// Le maître de stage a peu de stagiaires : trois appels par stage restent légers.
-async function chargerDossier(stage) {
-  const detail = await appelerApi('GET', '/stages/' + stage.id);
-  const jalons = await appelerApi('GET', '/stages/' + stage.id + '/jalons');
-  let convention = null;
-  if (detail.convention !== null) {
-    convention = await appelerApi('GET', '/conventions/' + detail.convention.id);
+// Le résumé de la convention que donne la liste des stages (statut, dates, sujet), ou null s'il n'y en a pas.
+// Le reste (gratification, missions, numéro) est lu à l'ouverture du dossier (stagiaires.js).
+function resumerConvention(stage) {
+  if (stage.convention_id === null) {
+    return null;
   }
-  return { stage: stage, detail: detail, jalons: jalons, convention: convention };
+  return {
+    id: stage.convention_id,
+    statut: stage.convention_statut,
+    date_debut: stage.convention_date_debut,
+    date_fin: stage.convention_date_fin,
+    sujet: stage.convention_sujet,
+  };
 }
 
+// Un dossier = le stage, ses jalons et le résumé de sa convention.
+// Deux appels en tout (GET /stages et GET /jalons), quel que soit le nombre de stagiaires.
 export async function chargerDossiers() {
   const stages = await chargerStagesSuivis();
-  return Promise.all(stages.map(chargerDossier));
+  const tousLesJalons = await appelerApi('GET', '/jalons');
+  return stages.map(function (stage) {
+    return {
+      stage: stage,
+      jalons: garderLesElementsDuStage(tousLesJalons, stage.id),
+      convention: resumerConvention(stage),
+    };
+  });
 }
 
 // Les dossiers des stages en cours : les seuls où l'on dépose l'attestation et où l'on évalue
@@ -45,14 +58,14 @@ export function nomEtudiantDuStage(stage) {
   return stage.etudiant_prenom + ' ' + stage.etudiant_nom;
 }
 
-// « Informatique · L3 », ou « Filière non renseignée »
-export function decrireFiliere(detail) {
-  const filiere = detail.etudiant.filiere;
+// « Informatique · L3 », ou « Filière non renseignée » (à partir d'une ligne de GET /stages)
+export function decrireFiliere(stage) {
+  const filiere = stage.etudiant_filiere;
   if (!filiere) {
     return 'Filière non renseignée';
   }
-  if (detail.etudiant.niveau) {
-    return filiere + ' · ' + detail.etudiant.niveau;
+  if (stage.etudiant_niveau) {
+    return filiere + ' · ' + stage.etudiant_niveau;
   }
   return filiere;
 }

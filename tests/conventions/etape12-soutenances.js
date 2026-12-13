@@ -5,8 +5,9 @@
 // Ce que le seed donne :
 //   soutenance 1 : stage 10 (Awa Diop), planifiée à J+7, Salle A101, 9 h-10 h
 //   soutenance 2 : stage 11, réalisée (stage clôturé), Salle A101
-//   stage 9 (Cheikh Faye) : en cours, mais pas planifiable tant que son rapport final n'est pas validé
-//   et que sa note de rapport n'est pas saisie : preparerStage9 le règle en SQL.
+//   stage 9 (Cheikh Faye) : en cours, mais pas planifiable tant que son rapport final n'est pas validé :
+//   preparerStage9 le règle en SQL. (La note de rapport n'existe plus depuis le 12 décembre.)
+// Chaque planification envoie aussi le jury : le président et le rapporteur.
 // Comptes : adminInformatique (11), adminGestion (20), adminTous (1), mamadou (encadrant 2),
 // lamine (maître de stage 8), ndeye (maître de stage 9), awa (4), cheikh (3).
 
@@ -37,23 +38,26 @@ function enFrancais(date) {
   return morceaux[2] + '/' + morceaux[1] + '/' + morceaux[0];
 }
 
-// Rend le stage 9 planifiable : rapport final validé et note de rapport saisie.
+// Rend le stage 9 planifiable : rapport final validé.
 async function preparerStage9() {
   await aide.interrogerBase(`UPDATE jalons SET statut = 'valide' WHERE stage_id = 9 AND type = 'rapport_final'`);
-  await aide.interrogerBase(
-    `INSERT INTO evaluations (stage_id, type, saisie_par, note) VALUES (9, 'rapport', 2, 14)`
-  );
 }
 
 // Un corps de requête valide pour planifier le stage 9 ; chaque test change ce dont il a besoin.
 function corpsPlanification(date, surcharge) {
-  const corps = { stage_id: 9, date: date, heure_debut: '10:00', heure_fin: '11:00', salle_id: 1 };
+  const corps = {
+    stage_id: 9, date: date, heure_debut: '10:00', heure_fin: '11:00', salle_id: 1,
+    president_nom: 'Pr Abdou Karim Ndoye', rapporteur_nom: 'Dr Coumba Sarr',
+  };
   return Object.assign(corps, surcharge);
 }
 
 // Le même corps sans stage_id (pour une modification)
 function corpsModification(date, surcharge) {
-  const corps = { date: date, heure_debut: '10:00', heure_fin: '11:00', salle_id: 1 };
+  const corps = {
+    date: date, heure_debut: '10:00', heure_fin: '11:00', salle_id: 1,
+    president_nom: 'Pr Abdou Karim Ndoye', rapporteur_nom: 'Dr Coumba Sarr',
+  };
   return Object.assign(corps, surcharge);
 }
 
@@ -142,14 +146,14 @@ describe('Étape 12b : GET /api/soutenances (chacun voit les siennes)', () => {
     assert.equal(babacar.json.data.some((ligne) => ligne.id === 1), false);
   });
 
-  it('l\'admin Informatique la voit ; l\'admin Gestion non ; l\'admin ALL voit les deux soutenances', async () => {
+  it('l\'admin Informatique la voit ; l\'admin Gestion non ; l\'admin ALL voit les trois soutenances', async () => {
     const informatique = await aide.appeler('GET', '/api/soutenances', 'adminInformatique');
     assert.ok(informatique.json.data.some((ligne) => ligne.id === 1));
     const gestion = await aide.appeler('GET', '/api/soutenances', 'adminGestion');
     assert.equal(gestion.json.data.some((ligne) => ligne.id === 1), false);
     const tous = await aide.appeler('GET', '/api/soutenances', 'adminTous');
     const ids = tous.json.data.map((ligne) => ligne.id).sort((a, b) => a - b);
-    assert.deepEqual(ids, [1, 2]);
+    assert.deepEqual(ids, [1, 2, 3]);
   });
 
   it('sans jeton (401)', async () => {
@@ -207,28 +211,19 @@ describe('Étape 12c : GET /api/soutenances/a-planifier', () => {
 describe('Étape 12d : planifier (POST /api/soutenances), les conditions', () => {
   before(() => aide.reinitialiserBase());
 
-  it('stage 9 pas prêt : 409 qui cite les DEUX manques', async () => {
+  it('stage 9 pas prêt (rapport final pas validé) : 409, rien n\'est créé', async () => {
     const date = await dateDans(14);
     const reponse = await aide.appeler('POST', '/api/soutenances', 'adminInformatique', corpsPlanification(date));
     aide.verifierRefus(reponse, 409);
     assert.match(reponse.json.error.message, /rapport final/);
-    assert.match(reponse.json.error.message, /note de rapport/);
+    assert.doesNotMatch(reponse.json.error.message, /note/);   // aucune note n'est demandée (12 décembre)
     assert.equal(await compterSoutenancesDuStage(9), 0);
-  });
-
-  it('une seule condition manquante : seule celle-là est citée', async () => {
-    await aide.interrogerBase(`UPDATE jalons SET statut = 'valide' WHERE stage_id = 9 AND type = 'rapport_final'`);
-    const date = await dateDans(14);
-    const reponse = await aide.appeler('POST', '/api/soutenances', 'adminInformatique', corpsPlanification(date));
-    aide.verifierRefus(reponse, 409);
-    assert.match(reponse.json.error.message, /note de rapport/);
-    assert.doesNotMatch(reponse.json.error.message, /rapport final/);
   });
 
   it('stage clôturé (11) ou seulement déclaré (12) : 409', async () => {
     const date = await dateDans(14);
     for (const stageId of [11, 12]) {
-      const reponse = await aide.appeler('POST', '/api/soutenances', 'adminTous', corpsPlanification(date, { stage_id: stageId }));
+      const reponse = await aide.appeler('POST', '/api/soutenances', 'adminInformatique', corpsPlanification(date, { stage_id: stageId }));
       aide.verifierRefus(reponse, 409);
       assert.match(reponse.json.error.message, /pas en cours/);
     }
@@ -296,6 +291,25 @@ describe('Étape 12e : planifier, la vérification des champs', () => {
       const reponse = await aide.appeler('POST', '/api/soutenances', 'adminInformatique', corpsPlanification(date, surcharge));
       aide.verifierRefus(reponse, 400);
     }
+  });
+
+  it('jury : président ou rapporteur absent, vide, pas du texte ou trop long : 400', async () => {
+    const date = await dateDans(14);
+    const corpsInvalides = [
+      { president_nom: undefined },
+      { president_nom: '   ' },
+      { president_nom: 42 },
+      { president_nom: 'x'.repeat(151) },
+      { rapporteur_nom: undefined },
+      { rapporteur_nom: '' },
+      { rapporteur_nom: ['Dr Sarr'] },
+    ];
+    for (const surcharge of corpsInvalides) {
+      const reponse = await aide.appeler('POST', '/api/soutenances', 'adminInformatique', corpsPlanification(date, surcharge));
+      aide.verifierRefus(reponse, 400);
+      assert.match(reponse.json.error.message, /président|rapporteur/);
+    }
+    assert.equal(await compterSoutenancesDuStage(9), 0);
   });
 
   it('heure de fin avant ou égale à l\'heure de début : 400', async () => {
@@ -408,7 +422,7 @@ describe('Étape 12g : planifier, le succès', () => {
       corpsPlanification(date, { heure_debut: '14:00', heure_fin: '15:30', salle_id: 2 }));
     aide.verifierSucces(reponse, 201);
     const soutenance = reponse.json.data;
-    assert.equal(soutenance.id, 3);
+    assert.equal(soutenance.id, 4);
     assert.equal(soutenance.stage_id, 9);
     assert.equal(soutenance.statut, 'planifiee');
     assert.equal(soutenance.date, date);
@@ -416,8 +430,13 @@ describe('Étape 12g : planifier, le succès', () => {
     assert.equal(soutenance.heure_fin, '15:30');
     assert.equal(soutenance.salle, 'Salle A102');
     assert.equal(soutenance.etudiant_nom, 'Faye');
+    // le jury : président et rapporteur saisis, encadrant et maître de stage lus par le stage
+    assert.equal(soutenance.president_nom, 'Pr Abdou Karim Ndoye');
+    assert.equal(soutenance.rapporteur_nom, 'Dr Coumba Sarr');
+    assert.equal(soutenance.encadrant_nom, 'Mamadou Diagne');
+    assert.equal(soutenance.maitre_stage_nom, 'Lamine Thiam');
 
-    const ligne = await derniereLigneHistoriqueSoutenance(3);
+    const ligne = await derniereLigneHistoriqueSoutenance(4);
     assert.equal(ligne.stage_id, 9);
     assert.equal(ligne.ancien_statut, null);
     assert.equal(ligne.nouveau_statut, 'planifiee');
@@ -457,8 +476,8 @@ describe('Étape 12h : planifier, l\'admin ALL et le double clic', () => {
   it('deux planifications en même temps du même stage : une seule réussit', async () => {
     const date = await dateDans(21);
     const reponses = await Promise.all([
-      aide.appeler('POST', '/api/soutenances', 'adminTous', corpsPlanification(date, { salle_id: 2 })),
-      aide.appeler('POST', '/api/soutenances', 'adminTous', corpsPlanification(date, { salle_id: 2 })),
+      aide.appeler('POST', '/api/soutenances', 'adminInformatique', corpsPlanification(date, { salle_id: 2 })),
+      aide.appeler('POST', '/api/soutenances', 'adminInformatique', corpsPlanification(date, { salle_id: 2 })),
     ]);
     const statuts = reponses.map((reponse) => reponse.statut).sort();
     assert.deepEqual(statuts, [201, 409]);
@@ -479,8 +498,8 @@ describe('Étape 12h : planifier, l\'admin ALL et le double clic', () => {
     const corps9 = corpsPlanification(date, { heure_debut: '09:00', heure_fin: '10:00', salle_id: 3 });
     const corps10 = corpsPlanification(date, { stage_id: 10, heure_debut: '09:30', heure_fin: '10:30', salle_id: 3 });
     const reponses = await Promise.all([
-      aide.appeler('POST', '/api/soutenances', 'adminTous', corps9),
-      aide.appeler('POST', '/api/soutenances', 'adminTous', corps10),
+      aide.appeler('POST', '/api/soutenances', 'adminInformatique', corps9),
+      aide.appeler('POST', '/api/soutenances', 'adminInformatique', corps10),
     ]);
     const statuts = reponses.map((reponse) => reponse.statut).sort();
     assert.deepEqual(statuts, [201, 409]);
@@ -524,19 +543,20 @@ describe('Étape 12i : modifier (PUT /api/soutenances/:id)', () => {
 
   it('une soutenance réalisée ne se modifie pas (409)', async () => {
     const date = await dateDans(14);
-    const reponse = await aide.appeler('PUT', '/api/soutenances/2', 'adminTous', corpsModification(date));
+    const reponse = await aide.appeler('PUT', '/api/soutenances/2', 'adminInformatique', corpsModification(date));
     aide.verifierRefus(reponse, 409);
   });
 
   it('l\'admin Informatique modifie la soutenance 1 : 200, historique, étudiant et encadrant prévenus', async () => {
     const date = await dateDans(10);
     const reponse = await aide.appeler('PUT', '/api/soutenances/1', 'adminInformatique',
-      corpsModification(date, { heure_debut: '11:00', heure_fin: '12:00', salle_id: 2 }));
+      corpsModification(date, { heure_debut: '11:00', heure_fin: '12:00', salle_id: 2, rapporteur_nom: '  Dr Mame Fall  ' }));
     aide.verifierSucces(reponse, 200);
     assert.equal(reponse.json.data.date, date);
     assert.equal(reponse.json.data.heure_debut, '11:00');
     assert.equal(reponse.json.data.salle, 'Salle A102');
     assert.equal(reponse.json.data.statut, 'planifiee');
+    assert.equal(reponse.json.data.rapporteur_nom, 'Dr Mame Fall');   // le jury se modifie aussi
 
     const ligne = await derniereLigneHistoriqueSoutenance(1);
     assert.equal(ligne.ancien_statut, 'planifiee');
@@ -562,8 +582,8 @@ describe('Étape 12j : modifier, le conflit de salle', () => {
     // Le stage 9 a une soutenance à côté de celle d'Awa : même jour (J+7), même salle, 10 h-11 h
     await preparerStage9();
     await aide.interrogerBase(
-      `INSERT INTO soutenances (stage_id, date, heure_debut, heure_fin, salle_id)
-       VALUES (9, CURRENT_DATE + 7, '10:00', '11:00', 1)`
+      `INSERT INTO soutenances (stage_id, date, heure_debut, heure_fin, salle_id, president_nom, rapporteur_nom)
+       VALUES (9, CURRENT_DATE + 7, '10:00', '11:00', 1, 'Pr Ndoye', 'Dr Sarr')`
     );
   });
 
@@ -617,7 +637,7 @@ describe('Étape 12k : annuler (PUT /:id/annuler) puis replanifier', () => {
   });
 
   it('une soutenance réalisée ne s\'annule pas (409)', async () => {
-    aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/2/annuler', 'adminTous', {}), 409);
+    aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/2/annuler', 'adminInformatique', {}), 409);
   });
 
   it('l\'admin annule la soutenance 1 avec un motif : annulee, historique, étudiant et encadrant prévenus', async () => {
@@ -642,10 +662,11 @@ describe('Étape 12k : annuler (PUT /:id/annuler) puis replanifier', () => {
   it('on replanifie le stage 10 : la ligne annulée est RÉUTILISÉE (même id, 201), l\'historique garde la trace', async () => {
     const jourPris = await dateDeLaSoutenance1();
     const reponse = await aide.appeler('POST', '/api/soutenances', 'adminInformatique',
-      { stage_id: 10, date: jourPris, heure_debut: '09:00', heure_fin: '10:00', salle_id: 1 });
+      corpsPlanification(jourPris, { stage_id: 10, heure_debut: '09:00', heure_fin: '10:00', president_nom: 'Pr Aïda Diallo' }));
     aide.verifierSucces(reponse, 201);
     assert.equal(reponse.json.data.id, 1);
     assert.equal(reponse.json.data.statut, 'planifiee');
+    assert.equal(reponse.json.data.president_nom, 'Pr Aïda Diallo');   // le nouveau jury remplace l'ancien
     assert.equal(await compterSoutenancesDuStage(10), 1);
 
     const ligne = await derniereLigneHistoriqueSoutenance(1);
@@ -688,15 +709,17 @@ describe('Étape 12m : réaliser (PUT /:id/realiser)', () => {
     assert.equal(lignes[0].statut, 'planifiee');
   });
 
-  it('un autre département : 404 ; encadrant : 403 ; sans jeton : 401 ; identifiant invalide : 400', async () => {
+  it('un autre département ou un autre encadrant : 404 ; étudiant, maître de stage : 403 ; sans jeton : 401 ; identifiant invalide : 400', async () => {
     aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/1/realiser', 'adminGestion'), 404);
-    aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/1/realiser', 'mamadou'), 403);
+    aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/1/realiser', 'aissatou'), 404);
+    aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/1/realiser', 'awa'), 403);
+    aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/1/realiser', 'ndeye'), 403);
     aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/1/realiser', null), 401);
     aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/abc/realiser', 'adminInformatique'), 400);
   });
 
   it('une soutenance déjà réalisée (2) : 409', async () => {
-    aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/2/realiser', 'adminTous'), 409);
+    aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/2/realiser', 'adminInformatique'), 409);
   });
 
   it('on la déplace à aujourd\'hui, puis on la réalise : 200, historique', async () => {
@@ -733,9 +756,10 @@ describe('Étape 12n : annuler la réalisation (PUT /:id/annuler-realisation)', 
     await aide.appeler('PUT', '/api/soutenances/1/realiser', 'adminInformatique');
   });
 
-  it('un autre département : 404 ; encadrant : 403 ; sans jeton : 401 ; identifiant invalide : 400', async () => {
+  it('un autre département ou un autre encadrant : 404 ; étudiant : 403 ; sans jeton : 401 ; identifiant invalide : 400', async () => {
     aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/1/annuler-realisation', 'adminGestion', {}), 404);
-    aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/1/annuler-realisation', 'mamadou', {}), 403);
+    aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/1/annuler-realisation', 'aissatou', {}), 404);
+    aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/1/annuler-realisation', 'awa', {}), 403);
     aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/1/annuler-realisation', null, {}), 401);
     aide.verifierRefus(await aide.appeler('PUT', '/api/soutenances/abc/annuler-realisation', 'adminInformatique', {}), 400);
   });
@@ -745,7 +769,7 @@ describe('Étape 12n : annuler la réalisation (PUT /:id/annuler-realisation)', 
   });
 
   it('le stage de la soutenance 2 est clôturé : 409 « annulez d\'abord sa clôture »', async () => {
-    const reponse = await aide.appeler('PUT', '/api/soutenances/2/annuler-realisation', 'adminTous', {});
+    const reponse = await aide.appeler('PUT', '/api/soutenances/2/annuler-realisation', 'adminInformatique', {});
     aide.verifierRefus(reponse, 409);
     assert.match(reponse.json.error.message, /clôturé/);
     const lignes = await aide.interrogerBase('SELECT statut FROM soutenances WHERE id = 2');
@@ -771,5 +795,21 @@ describe('Étape 12n : annuler la réalisation (PUT /:id/annuler-realisation)', 
     aide.verifierSucces(await aide.appeler('PUT', '/api/soutenances/1/annuler-realisation', 'adminInformatique', {}), 200);
     const ligne = await derniereLigneHistoriqueSoutenance(1);
     assert.equal(ligne.commentaire, null);
+  });
+
+  it('l\'encadrant du stage (Mamadou) la marque réalisée, puis revient en arrière : 200, historique à son nom', async () => {
+    const realisation = await aide.appeler('PUT', '/api/soutenances/1/realiser', 'mamadou');
+    aide.verifierSucces(realisation, 200);
+    assert.equal(realisation.json.data.statut, 'realisee');
+    let ligne = await derniereLigneHistoriqueSoutenance(1);
+    assert.equal(ligne.nouveau_statut, 'realisee');
+    assert.equal(ligne.fait_par, 2);
+
+    const retour = await aide.appeler('PUT', '/api/soutenances/1/annuler-realisation', 'mamadou', { motif: 'Erreur de clic.' });
+    aide.verifierSucces(retour, 200);
+    assert.equal(retour.json.data.statut, 'planifiee');
+    ligne = await derniereLigneHistoriqueSoutenance(1);
+    assert.equal(ligne.nouveau_statut, 'planifiee');
+    assert.equal(ligne.fait_par, 2);
   });
 });

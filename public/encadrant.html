@@ -194,7 +194,7 @@
                 <div class="px-6 pb-6 pt-1 flex flex-col gap-2 border-t border-border-subtle font-body text-body-sm text-text-secondary">
                   <p><strong class="text-text-primary">1. Validez les conventions</strong> : après la confirmation du maître de stage, vérifiez le sujet et les missions.</p>
                   <p><strong class="text-text-primary">2. Suivez le stage</strong> : relisez les rapports déposés, ajoutez des jalons et planifiez au moins une visite.</p>
-                  <p><strong class="text-text-primary">3. Fin de stage</strong> : notez le rapport, puis la soutenance une fois qu'elle a eu lieu.</p>
+                  <p><strong class="text-text-primary">3. Fin de stage</strong> : après la soutenance et la délibération, saisissez la note du jury, son appréciation et le titre décerné.</p>
                 </div>
               </details>
             </aside>
@@ -256,17 +256,17 @@
 
           <div class="bg-surface rounded-lg border border-border-subtle shadow-sm">
             <div class="px-6 py-4 border-b border-border-subtle">
-              <h2 class="font-headline text-headline-md text-text-primary">Notes de rapport à saisir</h2>
-              <p class="font-body text-body-sm text-text-secondary">Le rapport final est validé : vous pouvez noter le rapport.</p>
+              <h2 class="font-headline text-headline-md text-text-primary">Notes du jury à saisir</h2>
+              <p class="font-body text-body-sm text-text-secondary">La soutenance a eu lieu : saisissez le résultat de la délibération.</p>
             </div>
             <div id="liste-notes-a-saisir" class="divide-y divide-border-subtle"></div>
-            <p id="message-notes-a-saisir" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucune note de rapport à saisir.</p>
+            <p id="message-notes-a-saisir" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucune note du jury à saisir.</p>
           </div>
 
           <div class="bg-surface rounded-lg border border-border-subtle shadow-sm">
             <div class="px-6 py-4 border-b border-border-subtle">
               <h2 class="font-headline text-headline-md text-text-primary">Soutenances de mes étudiants</h2>
-              <p class="font-body text-body-sm text-text-secondary">Date, horaires et salle sont fixés par l'administration. Vous pouvez modifier une note de rapport jusqu'à la clôture du stage.</p>
+              <p class="font-body text-body-sm text-text-secondary">Date, horaires, salle et jury sont fixés par l'administration. Cliquez sur une soutenance pour voir son jury, la marquer réalisée une fois passée, puis saisir le résultat.</p>
             </div>
             <div id="liste-soutenances" class="divide-y divide-border-subtle"></div>
             <p id="message-soutenances" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucune soutenance n'est planifiée pour vos étudiants.</p>
@@ -320,37 +320,71 @@
     </div>
   </div>
 
-  <!-- Note de rapport (maquette evaluationbyencadrant, simplifiée : une note sur 20 et une appréciation, rien d'autre) -->
-  <div id="fenetre-note-rapport" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
-    <div role="dialog" aria-modal="true" aria-labelledby="titre-note-rapport" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-lg overflow-hidden my-4">
+  <!-- Note du jury (décision du 12 décembre) : saisie par l'encadrant après la délibération ; la mention est calculée par le serveur -->
+  <div id="fenetre-note-jury" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-note-jury" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-lg overflow-hidden my-4">
       <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
         <div>
-          <h2 id="titre-note-rapport" class="font-headline text-headline-md text-text-primary">Note de rapport</h2>
-          <p id="sous-titre-note-rapport" class="font-body text-body-sm text-text-secondary"></p>
+          <h2 id="titre-note-jury" class="font-headline text-headline-md text-text-primary">Note du jury</h2>
+          <p id="sous-titre-note-jury" class="font-body text-body-sm text-text-secondary"></p>
         </div>
         <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
           <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
         </button>
       </header>
-      <form id="formulaire-note-rapport">
+      <form id="formulaire-note-jury">
         <div class="p-6 flex flex-col gap-4">
-          <div id="alerte-note-rapport" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+          <div id="alerte-note-jury" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
           <div class="flex flex-col gap-1.5">
-            <label for="champ-note-rapport" class="font-label text-label-md text-text-primary">Note sur 20</label>
-            <input id="champ-note-rapport" type="number" min="0" max="20" step="0.25" required class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md tabular-nums">
+            <label for="champ-note-jury" class="font-label text-label-md text-text-primary">Note du jury sur 20</label>
+            <input id="champ-note-jury" type="number" min="0" max="20" step="0.25" required class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md tabular-nums">
+            <p class="font-body text-body-sm text-text-secondary">Mention : <strong id="mention-note-jury" class="text-text-primary">—</strong> (calculée à partir de la note)</p>
           </div>
           <div class="flex flex-col gap-1.5">
-            <label for="champ-appreciation-rapport" class="font-label text-label-md text-text-primary">Appréciation (facultative)</label>
-            <textarea id="champ-appreciation-rapport" rows="4" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
+            <label for="champ-titre-decerne" class="font-label text-label-md text-text-primary">Titre décerné (facultatif)</label>
+            <input id="champ-titre-decerne" type="text" maxlength="300" placeholder="Ex. : Licence en informatique, parcours génie logiciel" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm">
           </div>
-          <p class="font-body text-body-sm text-text-secondary">Vous pourrez modifier cette note jusqu'à la clôture du stage. L'étudiant la voit dès qu'elle est enregistrée.</p>
+          <div class="flex flex-col gap-1.5">
+            <label for="champ-appreciation-jury" class="font-label text-label-md text-text-primary">Appréciation du jury (facultative)</label>
+            <textarea id="champ-appreciation-jury" rows="4" maxlength="2000" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
+          </div>
+          <p class="font-body text-body-sm text-text-secondary">Vous pourrez modifier ce résultat jusqu'à la clôture du stage. L'étudiant et son maître de stage le voient dès qu'il est enregistré.</p>
         </div>
         <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
           <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
-          <button type="submit" id="bouton-enregistrer-note-rapport" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
-<span class="material-symbols-outlined text-label-lg" aria-hidden="true">save</span>Enregistrer la note</button>
+          <button type="submit" id="bouton-enregistrer-note-jury" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">save</span>Enregistrer le résultat</button>
         </footer>
       </form>
+    </div>
+  </div>
+
+  <!-- Détail d'une soutenance : date, salle, jury et résultat (un clic sur une soutenance l'ouvre) -->
+  <div id="fenetre-detail-soutenance" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-detail-soutenance" class="bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-lg overflow-hidden my-4">
+      <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
+        <div>
+          <h2 id="titre-detail-soutenance" class="font-headline text-headline-md text-text-primary">Soutenance</h2>
+          <p id="sous-titre-detail-soutenance" class="font-body text-body-sm text-text-secondary"></p>
+        </div>
+        <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <div class="p-6 flex flex-col gap-5">
+        <div id="alerte-detail-soutenance" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+        <div id="contenu-detail-soutenance" class="flex flex-col gap-5"></div>
+      </div>
+      <!-- Les boutons d'action ne s'affichent que dans le bon statut (voir preparerBoutons dans soutenances.js) -->
+      <footer class="px-6 py-4 bg-background border-t border-border-subtle flex flex-wrap items-center justify-end gap-3">
+        <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Fermer</button>
+        <button type="button" id="bouton-detail-remettre-planifiee" class="hidden inline-flex items-center gap-1.5 px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">undo</span><span>Remettre planifiée</span></button>
+        <button type="button" id="bouton-detail-marquer-realisee" class="hidden inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">task_alt</span><span>Marquer réalisée</span></button>
+        <button type="button" id="bouton-detail-saisir-note" class="hidden inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit_note</span><span id="bouton-detail-saisir-note-texte">Saisir la note du jury</span></button>
+      </footer>
     </div>
   </div>
 

@@ -6,18 +6,18 @@
 const db = require('../config/db');
 
 // Ce qui manque pour clôturer : une liste de codes, vide si tout est en ordre.
-// Les 6 conditions de la clôture (conception 4.6) : convention validée, rapport final validé,
-// attestation validée, note de stage saisie, note de rapport saisie, soutenance réalisée.
+// Les 6 conditions de la clôture (conception 4.6, revue le 12 décembre) : convention validée,
+// rapport final validé, attestation validée, note de stage saisie, soutenance réalisée, note du jury saisie.
 // « client » est la connexion de la transaction en cours : on lit ces conditions APRÈS avoir verrouillé le stage.
 async function listerManques(client, stageId) {
   const resultat = await client.query(
     `SELECT
-       COALESCE((SELECT c.statut FROM conventions c WHERE c.stage_id = $1), '') = 'validee' AS convention_validee,
+       EXISTS (SELECT 1 FROM conventions c WHERE c.stage_id = $1 AND c.statut = 'validee') AS convention_validee,
        EXISTS (SELECT 1 FROM jalons j WHERE j.stage_id = $1 AND j.type = 'rapport_final' AND j.statut = 'valide') AS rapport_final_valide,
        EXISTS (SELECT 1 FROM jalons j WHERE j.stage_id = $1 AND j.type = 'attestation' AND j.statut = 'valide') AS attestation_validee,
        EXISTS (SELECT 1 FROM evaluations e WHERE e.stage_id = $1 AND e.type = 'stage') AS note_stage_saisie,
-       EXISTS (SELECT 1 FROM evaluations e WHERE e.stage_id = $1 AND e.type = 'rapport') AS note_rapport_saisie,
-       EXISTS (SELECT 1 FROM soutenances so WHERE so.stage_id = $1 AND so.statut = 'realisee') AS soutenance_realisee`,
+       EXISTS (SELECT 1 FROM soutenances so WHERE so.stage_id = $1 AND so.statut = 'realisee') AS soutenance_realisee,
+       EXISTS (SELECT 1 FROM evaluations e WHERE e.stage_id = $1 AND e.type = 'jury') AS note_jury_saisie`,
     [stageId]
   );
   const situation = resultat.rows[0];
@@ -35,11 +35,11 @@ async function listerManques(client, stageId) {
   if (!situation.note_stage_saisie) {
     manques.push('note_stage');
   }
-  if (!situation.note_rapport_saisie) {
-    manques.push('note_rapport');
-  }
   if (!situation.soutenance_realisee) {
     manques.push('soutenance');
+  }
+  if (!situation.note_jury_saisie) {
+    manques.push('note_jury');
   }
   return manques;
 }

@@ -212,7 +212,7 @@ function remplirPage1(contexte, page, numero) {
 
 function remplirEntreprise(contexte, page, donnees) {
   ecrireChamp(contexte, page, donnees.entreprise_raison_sociale, ENTREPRISE_NOM);
-  ecrireChamp(contexte, page, joindreNonVides([donnees.entreprise_adresse, donnees.entreprise_ville], ', '), ENTREPRISE_ADRESSE);
+  ecrireChamp(contexte, page, joindreNonVides([donnees.entreprise_adresse, donnees.entreprise_ville, donnees.entreprise_pays], ', '), ENTREPRISE_ADRESSE);
   ecrireChamp(contexte, page, donnees.entreprise_telephone, ENTREPRISE_TELEPHONE);
 
   const nomDuResponsable = joindreNonVides([donnees.maitre_stage_prenom, donnees.maitre_stage_nom], ' ');

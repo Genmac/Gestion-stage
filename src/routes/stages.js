@@ -9,13 +9,14 @@ const { authentifier, exigerRole } = require('../middleware/authentifier');
 const { upload, validerContenuFichier, gererErreurUpload } = require('../middleware/upload');
 const stagesController = require('../controllers/stages');
 const clotureController = require('../controllers/cloture');
+const stagesAnnulesController = require('../controllers/stages-annules');
 const jalonsController = require('../controllers/jalons');
 const visitesController = require('../controllers/visites');
 const router = express.Router();
 
 // Déclaration : multipart (champs + la preuve d'acceptation dans « fichier »).
 // gererErreurUpload en DERNIER : il répond aux erreurs du fichier et supprime le fichier si le contrôleur échoue.
-router.post('/', authentifier, exigerRole('etudiant'),
+router.post('/', authentifier, exigerRole('etudiant', 'admin'),
   upload.single('fichier'), validerContenuFichier,
   stagesController.declarer,
   gererErreurUpload);
@@ -42,15 +43,18 @@ router.put(
   exigerRole('etudiant', 'admin'),
   stagesController.annuler,
 );
+// Un stage annulé : le rouvrir, ou le supprimer définitivement (admin du département)
+router.put('/:id/rouvrir', authentifier, exigerRole('admin'), stagesAnnulesController.rouvrir);
+router.delete('/:id', authentifier, exigerRole('admin'), stagesAnnulesController.supprimer);
 router.put('/:id/cloturer', authentifier, exigerRole('admin'), clotureController.cloturer);
 router.put('/:id/decloturer', authentifier, exigerRole('admin'), clotureController.decloturer);
 
 // Suivi : les jalons d'un stage (B)
 router.get('/:id/jalons', authentifier, jalonsController.lister);
-router.post('/:id/jalons', authentifier, exigerRole('encadrant'), jalonsController.ajouter);
+router.post('/:id/jalons', authentifier, exigerRole('encadrant', 'admin'), jalonsController.ajouter);
 
 // Suivi : les visites d'un stage (B)
 router.get('/:id/visites', authentifier, visitesController.lister);
-router.post('/:id/visites', authentifier, exigerRole('encadrant'), visitesController.planifier);
+router.post('/:id/visites', authentifier, exigerRole('encadrant', 'admin'), visitesController.planifier);
 
 module.exports = router;

@@ -16,6 +16,13 @@ if (!process.env.JWT_SECRET) {
 
 const app = express();
 
+// En production, le serveur est derrière un serveur intermédiaire (nginx…) qui reçoit les visiteurs :
+// TRUST_PROXY=1 dans .env indique d'en croire son en-tête X-Forwarded-For pour connaître la vraie
+// adresse IP de chaque visiteur (sinon tous auraient l'adresse de nginx, pour la limite de connexion).
+if (process.env.TRUST_PROXY === '1') {
+  app.set('trust proxy', 1);
+}
+
 // CORS : quelles adresses ont le droit d'appeler l'API depuis un navigateur.
 // '*' = toutes.
 let originesAutorisees = '*';
@@ -24,8 +31,9 @@ if (process.env.CORS_ORIGINS && process.env.CORS_ORIGINS !== '*') {
 }
 app.use(cors({ origin: originesAutorisees }));
 
-// Lit le corps des requêtes JSON et le range dans req.body
-app.use(express.json());
+// Lit le corps des requêtes JSON et le range dans req.body.
+// 2 Mo au plus : assez pour l'import CSV de plusieurs milliers d'étudiants (le défaut, 100 Ko, n'y suffit pas).
+app.use(express.json({ limit: '2mb' }));
 
 
 // ===================== ROUTES =====================
@@ -53,6 +61,8 @@ app.use('/api/utilisateurs', require('./routes/utilisateurs'));
 app.use('/api/criteres', require('./routes/criteres'));
 app.use('/api/evaluations', require('./routes/evaluations'));
 app.use('/api/salles', require('./routes/salles'));
+app.use('/api/departements', require('./routes/departements'));
+app.use('/api/indicateurs', require('./routes/indicateurs'));
 app.use('/api/soutenances', require('./routes/soutenances'));
 
 // ===================== PAGES DU NAVIGATEUR =====================
@@ -83,11 +93,13 @@ app.use(gererErreurs);
 
 // ===================== DÉMARRAGE =====================
 
-// Les tests, eux, importent « app » sans ouvrir de port.
+// Les tests, eux, importent « app » sans ouvrir de port, et sans lancer les rappels automatiques.
 if (require.main === module) {
   const port = process.env.PORT || 3000;
   app.listen(port, () => {
     console.log(`Serveur démarré sur http://localhost:${port}`);
+    // Le rappel « échéance proche » : maintenant, puis toutes les 24 heures
+    require('./services/rappels').demarrerRappelsAutomatiques();
   });
 }
 

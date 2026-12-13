@@ -9,21 +9,45 @@ const authController = require('../controllers/auth');
 
 const router = express.Router();
 
-// Limite d'essais de connexion : 10 ÉCHECS par quart d'heure et par adresse IP.
-// Les connexions réussies ne comptent pas.
-const limiteConnexion = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
+// Limites d'essais de connexion (décidé le 12 décembre). Seuls les ÉCHECS comptent.
+// Sur le Wi-Fi de l'école, tous les étudiants sortent par la MÊME adresse IP : une limite stricte par IP
+// bloquerait toute l'école après quelques fautes de frappe. Donc :
+//   - 10 échecs par quart d'heure pour une même adresse e-mail : protège le compte visé ;
+//   - 200 échecs par quart d'heure pour une même adresse IP : freine un robot qui essaie beaucoup d'e-mails.
+const QUINZE_MINUTES = 15 * 60 * 1000;
+const MESSAGE_TROP_DE_TENTATIVES = {
+  success: false,
+  error: { code: 'TROP_DE_TENTATIVES', message: 'Trop de tentatives de connexion. Réessayez dans 15 minutes.' },
+};
+
+// L'e-mail tapé, en minuscules ; une requête sans e-mail est refusée plus loin (400) par le contrôleur
+function lireEmailDeLaConnexion(req) {
+  if (req.body && typeof req.body.email === 'string') {
+    return req.body.email.trim().toLowerCase();
+  }
+  return '';
+}
+
+const limiteParAdresseIp = rateLimit({
+  windowMs: QUINZE_MINUTES,
+  limit: 200,
   skipSuccessfulRequests: true,
   standardHeaders: 'draft-8',   // indique au client quand réessayer (en-tête RateLimit)
   legacyHeaders: false,
-  message: {
-    success: false,
-    error: { code: 'TROP_DE_TENTATIVES', message: 'Trop de tentatives de connexion. Réessayez dans 15 minutes.' },
-  },
+  message: MESSAGE_TROP_DE_TENTATIVES,
 });
 
-router.post('/connexion', limiteConnexion, authController.connexion);
+const limiteParEmail = rateLimit({
+  windowMs: QUINZE_MINUTES,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  keyGenerator: lireEmailDeLaConnexion,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: MESSAGE_TROP_DE_TENTATIVES,
+});
+
+router.post('/connexion', limiteParAdresseIp, limiteParEmail, authController.connexion);
 router.get('/profil', authentifier, authController.profil);
 router.put('/mot-de-passe', authentifier, authController.changerMotDePasse);
 

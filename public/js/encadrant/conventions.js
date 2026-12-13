@@ -90,7 +90,7 @@ function creerLigneConvention(convention) {
   const gauche = creerElement('div', 'flex items-center gap-4');
   gauche.appendChild(creerBadgeAnciennete(convention.created_at));
   const textes = creerElement('div');
-  textes.appendChild(creerElement('p', 'font-label text-label-lg text-text-primary', convention.etudiant_prenom + ' ' + convention.etudiant_nom + ' — ' + convention.entreprise));
+  textes.appendChild(creerElement('p', 'font-label text-label-lg text-text-primary', convention.etudiant_prenom + ' ' + convention.etudiant_nom + ' — ' + convention.entreprise + ' · ' + convention.annee_universitaire));
   textes.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', 'Convention à valider'));
   gauche.appendChild(textes);
   ligne.appendChild(gauche);

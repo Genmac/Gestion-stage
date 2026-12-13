@@ -108,6 +108,43 @@ async function listerComptesDuDepartement(departementId, filtres) {
   return resultat.rows;
 }
 
+// ---------- Une page de comptes (onglet Utilisateurs de l'admin) ----------
+// Les mêmes conditions servent à compter et à lire la page : elles sont écrites une fois, en texte fixe
+// (même exception que COLONNES_COMPTE : aucune donnée de l'utilisateur n'y est collée, tout passe par $1…$5).
+//   $1 : le département de l'admin de département (null pour l'administration générale = tous les comptes) ;
+//   $2 : le filtre « Département » de l'administration générale (null = tous ; les maîtres de stage restent) ;
+//   $3 rôle, $4 statut, $5 recherche (null = pas de filtre).
+const CONDITIONS_PAGE_COMPTES = `
+  WHERE ($1::int IS NULL OR u.role = 'maitre_stage'
+         OR (u.role IN ('etudiant', 'encadrant') AND u.departement_id = $1))
+    AND ($2::int IS NULL OR u.role = 'maitre_stage' OR u.departement_id = $2)
+    AND ($3::text IS NULL OR u.role = $3)
+    AND ($4::text IS NULL OR u.statut = $4)
+    AND ($5::text IS NULL OR u.nom ILIKE $5 OR u.prenom ILIKE $5 OR u.email ILIKE $5 OR e.matricule ILIKE $5)`;
+
+// recherche : { portee, departementChoisi, role, statut, recherche }
+function parametresPageComptes(recherche) {
+  return [recherche.portee, recherche.departementChoisi, recherche.role, recherche.statut, recherche.recherche];
+}
+
+async function compterComptes(recherche) {
+  const resultat = await db.query(
+    `SELECT COUNT(*)::int AS total ${JOINTURES_COMPTE} ${CONDITIONS_PAGE_COMPTES}`,
+    parametresPageComptes(recherche)
+  );
+  return resultat.rows[0].total;
+}
+
+async function listerPageDeComptes(recherche, nombre, decalage) {
+  const resultat = await db.query(
+    `SELECT ${COLONNES_COMPTE} ${JOINTURES_COMPTE} ${CONDITIONS_PAGE_COMPTES}
+     ORDER BY u.nom, u.prenom, u.id
+     LIMIT $6 OFFSET $7`,
+    parametresPageComptes(recherche).concat([nombre, decalage])
+  );
+  return resultat.rows;
+}
+
 // ---------- Petites lectures utilisées par les vérifications ----------
 
 async function trouverDepartement(departementId) {
@@ -295,6 +332,8 @@ async function reinitialiserMotDePasse(compteId, empreinteMotDePasse) {
 }
 
 module.exports = {
+  compterComptes,
+  listerPageDeComptes,
   estAdminGeneral,
   trouverCompteParId,
   trouverCompteGerable,

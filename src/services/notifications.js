@@ -50,6 +50,17 @@ async function notifierAdminsDuDepartement(departementId, message, lien) {
 
 // Les notifications d'une personne : non lues d'abord (FALSE se range avant TRUE), puis les plus récentes.
 // LIMIT 50 : la cloche n'affiche pas tout l'historique, seulement le plus utile.
+// Qui a fait l'action, dans le texte d'une notification : « L'administration (Awa Fall) » pour un admin,
+// sinon le prénom et le nom. L'admin agit souvent à la place de quelqu'un (décidé le 12 décembre) :
+// la personne prévenue doit savoir que c'est l'administration.
+function decrireAuteur(utilisateur) {
+  const nom = utilisateur.prenom + ' ' + utilisateur.nom;
+  if (utilisateur.role === 'admin') {
+    return 'L\'administration (' + nom + ')';
+  }
+  return nom;
+}
+
 async function listerMesNotifications(utilisateurId) {
   const resultat = await db.query(
     `SELECT id, message, lien, lu, created_at
@@ -98,6 +109,7 @@ async function marquerToutesCommeLues(utilisateurId) {
 module.exports = {
   notifier,
   notifierAdminsDuDepartement,
+  decrireAuteur,
   listerMesNotifications,
   compterNonLues,
   marquerCommeLue,

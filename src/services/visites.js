@@ -4,19 +4,27 @@
 
 const db = require('../config/db');
 
-// Les visites d'un stage, les plus récentes d'abord, avec le nom de l'encadrant qui les a faites
-// (si l'encadrant du stage change, ses anciennes visites gardent leur encadrant : c'est ce qui s'est passé)
-async function listerVisitesDuStage(stageId) {
+// Les visites de plusieurs stages, en une seule requête, les plus récentes d'abord, avec le nom de
+// l'encadrant qui les a faites (si l'encadrant du stage change, ses anciennes visites gardent leur
+// encadrant : c'est ce qui s'est passé).
+// stageIds est un tableau, par exemple [9, 10, 11] ; « stage_id = ANY($1) » veut dire
+// « stage_id est l'une des valeurs du tableau ».
+async function listerVisitesDesStages(stageIds) {
   const resultat = await db.query(
     `SELECT v.id, v.stage_id, v.encadrant_id, enc.nom AS encadrant_nom, enc.prenom AS encadrant_prenom,
             v.date_visite, v.mode, v.statut, v.compte_rendu
      FROM visites v
      JOIN utilisateurs enc ON enc.id = v.encadrant_id
-     WHERE v.stage_id = $1
+     WHERE v.stage_id = ANY($1)
      ORDER BY v.date_visite DESC, v.id DESC`,
-    [stageId],
+    [stageIds],
   );
   return resultat.rows;
+}
+
+// Les visites d'un seul stage : la même lecture, avec un tableau d'un seul identifiant
+async function listerVisitesDuStage(stageId) {
+  return listerVisitesDesStages([stageId]);
 }
 
 // Une visite telle qu'elle est en base. null si elle n'existe pas.
@@ -39,7 +47,9 @@ async function lireVisite(visiteId) {
 // Chaque changement de statut, création comprise, = une transaction : la visite ET la ligne d'historique.
 
 // Planifie une visite. Renvoie l'id de la visite créée.
-async function planifierVisite(stageId, dateVisite, mode, encadrantId) {
+// La visite appartient à l'encadrant du stage (c'est lui qui se déplace) ; auteurId est celui qui l'enregistre :
+// l'encadrant lui-même, ou l'admin à sa place (décidé le 12 décembre). L'historique garde l'auteur.
+async function planifierVisite(stageId, dateVisite, mode, encadrantId, auteurId) {
   const client = await db.getTransactionClient();
   try {
     await client.query('BEGIN');
@@ -57,7 +67,7 @@ async function planifierVisite(stageId, dateVisite, mode, encadrantId) {
         stageId,
         visiteId,
         `Visite planifiée le ${dateVisite} (${mode})`,
-        encadrantId,
+        auteurId,
       ],
     );
     await client.query('COMMIT');
@@ -135,6 +145,7 @@ async function annulerVisite(visite, motif, auteurId) {
 }
 
 module.exports = {
+  listerVisitesDesStages,
   listerVisitesDuStage,
   lireVisite,
   planifierVisite,

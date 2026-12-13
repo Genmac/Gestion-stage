@@ -40,6 +40,7 @@ const CODES_ERREUR = {
   403: 'ACCES_REFUSE',
   404: 'INTROUVABLE',
   409: 'CONFLIT',
+  429: 'TROP_DE_TENTATIVES',
   500: 'ERREUR_SERVEUR',
 };
 
@@ -170,11 +171,17 @@ async function appelerFichier(chemin, qui) {
 // Envoie un fichier comme le ferait un formulaire HTML (multipart), avec POST.
 // fichier : { octets, nom, typeMime }, ou null pour n'envoyer aucun fichier.
 // nomChamp : le nom du champ du formulaire (« fichier » est le seul accepté par l'API).
+// champs (facultatif) : les autres champs du formulaire, ex. { poste: 'Développeur' } (déclaration d'un stage).
 // Renvoie { statut, json }.
-async function envoyerFichier(chemin, qui, fichier, nomChamp) {
+async function envoyerFichier(chemin, qui, fichier, nomChamp, champs) {
   const entetes = fabriquerEntetes(qui, false);   // pas de Content-Type : fetch le fabrique avec la bonne limite
 
   const formulaire = new FormData();
+  if (champs) {
+    for (const nom of Object.keys(champs)) {
+      formulaire.append(nom, String(champs[nom]));
+    }
+  }
   if (fichier === null) {
     formulaire.append('commentaire', 'aucun fichier dans cette requête');
   } else {
