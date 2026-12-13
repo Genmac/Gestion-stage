@@ -6,7 +6,7 @@
 
 import { appelerApi, telechargerFichier } from '../commun/api.js';
 import {
-  creerElement, viderElement, formaterDate, decrireLieu, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre,
+  creerElement, viderElement, formaterDate, decrireLieu, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre, raccourcirListe,
 } from '../commun/outils.js';
 import { ouvrirApercu } from '../commun/apercu.js';
 import {
@@ -183,6 +183,7 @@ function creerBlocHistorique(lignesHistorique) {
   if (lignes.length === 0) {
     bloc.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', 'Aucune étape enregistrée.'));
   }
+  const listeLignes = creerElement('div', 'flex flex-col gap-2');
   for (const ligne of lignes) {
     const texte = formaterDate(ligne.fait_le) + ' · ' + (ligne.ancien_statut || 'création') + ' → ' + ligne.nouveau_statut
       + ' · ' + nomComplet(ligne.fait_par_prenom, ligne.fait_par_nom, '');
@@ -190,8 +191,10 @@ function creerBlocHistorique(lignesHistorique) {
     if (ligne.commentaire) {
       element.appendChild(creerElement('span', 'block text-text-secondary', ligne.commentaire));
     }
-    bloc.appendChild(element);
+    listeLignes.appendChild(element);
   }
+  raccourcirListe(listeLignes, 5, 'Voir tout l\'historique');
+  bloc.appendChild(listeLignes);
   return bloc;
 }
 

@@ -14,6 +14,7 @@ import {
   ouvrirFenetre,
   fermerFenetre,
   decrireLieu,
+  raccourcirListe,
 } from '../commun/outils.js';
 import {
   LIBELLES_CONVENTION,
@@ -108,6 +109,7 @@ function afficherHistorique(ctx) {
     item.append(symbole, creerElement('span', '', texte));
     liste.append(item);
   }
+  raccourcirListe(liste, 5, "Voir tout l'historique");
 }
 
 function afficherResume(ctx) {

@@ -4,7 +4,7 @@
 // Routes : GET /conventions/a-traiter, GET /conventions/:id, POST /conventions/:id/valider, POST /conventions/:id/corriger.
 
 import { appelerApi } from '../commun/api.js';
-import { creerElement, creerBouton, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
+import { creerElement, creerBouton, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre, raccourcirListe } from '../commun/outils.js';
 import { creerBadge } from './badges.js';
 
 const listeConventions = document.getElementById('liste-conventions');
@@ -174,6 +174,7 @@ function afficherHistorique(lignes) {
     }
     conteneur.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', texte));
   }
+  raccourcirListe(conteneur, 5, 'Voir tout l\'historique');
 }
 
 async function ouvrirConvention(conventionId) {

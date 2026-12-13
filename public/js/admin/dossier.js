@@ -6,7 +6,7 @@
 // L'admin « ALL » voit le même dossier, sans aucun bouton (peutEcrire).
 
 import { appelerApi } from '../commun/api.js';
-import { creerElement, viderElement, formaterDate, formaterDateHeure, decrireLieu, ouvrirFenetre, fermerFenetre, cacherMessage, afficherErreur } from '../commun/outils.js';
+import { creerElement, viderElement, formaterDate, formaterDateHeure, decrireLieu, ouvrirFenetre, fermerFenetre, cacherMessage, afficherErreur, raccourcirListe } from '../commun/outils.js';
 import { creerBadgeStatutStage, creerBadgeStatutConvention, creerPetitBouton, nomComplet } from './badges.js';
 import { peutEcrire } from './etat.js';
 import { demanderConfirmation } from './confirmation.js';
@@ -108,6 +108,7 @@ function afficherHistorique(lignes) {
     }
     zoneHistorique.appendChild(bloc);
   }
+  raccourcirListe(zoneHistorique, 5, 'Voir tout l\'historique');
 }
 
 // ===================== Les actions sur le stage =====================

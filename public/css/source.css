@@ -19,3 +19,27 @@
   direction: ltr;
   vertical-align: middle;
 }
+
+/* Les fenêtres centrées (classe fenetre-centree, posée sur l'élément role="dialog").
+   Pourquoi : une fenêtre plus haute que l'écran débordait en haut, et la croix devenait inaccessible
+   (signalé le 13 décembre sur la convention de l'admin, quand l'historique est long).
+   Maintenant la fenêtre ne dépasse jamais la hauteur de l'écran : son contenu défile à l'intérieur,
+   le titre (avec la croix) reste collé en haut et la rangée de boutons reste collée en bas. */
+.fenetre-centree {
+  max-height: calc(100vh - 4rem);
+  overflow-y: auto;
+}
+
+.fenetre-centree > header {
+  @apply sticky top-0 z-10 bg-surface;
+}
+
+/* Le pied d'une fenêtre : la balise <footer> des formulaires, ou une rangée de boutons marquée pied-fenetre */
+.fenetre-centree footer,
+.fenetre-centree .pied-fenetre {
+  @apply sticky bottom-0 z-10;
+}
+
+.fenetre-centree .pied-fenetre {
+  @apply bg-surface pb-2;
+}

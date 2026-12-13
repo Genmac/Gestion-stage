@@ -35,6 +35,35 @@ export function creerBouton(texte, icone, classes) {
   return bouton;
 }
 
+// Une liste longue (un historique) : on ne montre que ses `nombre` derniers éléments, les plus récents,
+// avec un bouton « Voir tout (N) » en tête qui affiche le reste. Pourquoi : un long historique
+// rendait les fenêtres interminables (13 décembre). Les éléments doivent déjà être dans le conteneur,
+// du plus ancien au plus récent. Dans une liste <ul>, le bouton est mis dans un <li>.
+export function raccourcirListe(conteneur, nombre, texteBouton) {
+  const elements = Array.from(conteneur.children);
+  if (elements.length <= nombre) {
+    return;
+  }
+  const elementsCaches = elements.slice(0, elements.length - nombre);
+  for (const element of elementsCaches) {
+    element.classList.add('hidden');
+  }
+  const bouton = creerBouton(texteBouton + ' (' + elements.length + ')', 'expand_more',
+    'self-start font-label text-label-md text-primary hover:underline');
+  let ligneDuBouton = bouton;
+  if (conteneur.tagName === 'UL') {
+    ligneDuBouton = creerElement('li', '');
+    ligneDuBouton.appendChild(bouton);
+  }
+  bouton.addEventListener('click', function () {
+    for (const element of elementsCaches) {
+      element.classList.remove('hidden');
+    }
+    ligneDuBouton.remove();
+  });
+  conteneur.prepend(ligneDuBouton);
+}
+
 // Retire tout le contenu d'un élément (avant de redessiner une liste, par exemple)
 export function viderElement(element) {
   element.replaceChildren();
