@@ -13,6 +13,7 @@
     "db:seed": "node db/seed.js",
     "db:reset": "node db/schema.js && node db/seed.js",
     "admin:creer": "node db/creer-admin.js",
+    "email:essai": "node db/essai-email.js",
     "test": "node --test",
     "css": "tailwindcss -i public/css/source.css -o public/css/style.css --minify",
     "css:watch": "tailwindcss -i public/css/source.css -o public/css/style.css --watch"
@@ -25,6 +26,7 @@
     "express-rate-limit": "^8.7.5",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
+    "nodemailer": "^10.6.7",
     "pdf-lib": "^1.17.1",
     "pg": "^8.23.1"
   },
