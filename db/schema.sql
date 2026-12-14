@@ -1,9 +1,12 @@
 -- db/schema.sql
 -- Structure complète de la base (parcours 1).
+-- Complétée le 14 décembre par les e-mails (accès, mot de passe oublié) et les campagnes (parcours 2 et 3).
 -- Exécuté par db/schema.js (npm run db:schema). Les DROP du début effacent tout :
 
 -- Nettoyage des anciennes tables si elles existent
 -- dans l'ordre inverse de la création
+DROP TABLE IF EXISTS candidatures CASCADE;
+DROP TABLE IF EXISTS reinitialisations_mot_de_passe CASCADE;
 DROP TABLE IF EXISTS notifications CASCADE;
 DROP TABLE IF EXISTS historique CASCADE;
 DROP TABLE IF EXISTS soutenances CASCADE;
@@ -16,6 +19,8 @@ DROP TABLE IF EXISTS documents CASCADE;
 DROP TABLE IF EXISTS jalons CASCADE;
 DROP TABLE IF EXISTS conventions CASCADE;
 DROP TABLE IF EXISTS stages CASCADE;
+DROP TABLE IF EXISTS campagne_filieres CASCADE;
+DROP TABLE IF EXISTS campagnes CASCADE;
 DROP TABLE IF EXISTS maitres_stage CASCADE;
 DROP TABLE IF EXISTS entreprises CASCADE;
 DROP TABLE IF EXISTS encadrants CASCADE;
@@ -47,6 +52,7 @@ CREATE TABLE utilisateurs (
     statut VARCHAR(20) NOT NULL DEFAULT 'actif' CHECK (statut IN ('actif', 'desactive')),
     premiere_connexion BOOLEAN NOT NULL DEFAULT TRUE,   -- oblige à changer le mot de passe donné par l'admin
     derniere_connexion TIMESTAMP,
+    acces_envoyes_le TIMESTAMP,                         -- quand ses accès ont été envoyés par e-mail ; vide = jamais
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     -- Le maître de stage est le seul sans département
     CHECK ((role = 'maitre_stage') = (departement_id IS NULL))
@@ -54,6 +60,18 @@ CREATE TABLE utilisateurs (
 
 CREATE INDEX idx_utilisateurs_role ON utilisateurs(role);
 CREATE INDEX idx_utilisateurs_departement_id ON utilisateurs(departement_id);
+
+-- 2 bis. Table Reinitialisations de mot de passe (lien « mot de passe oublié », valable 1 heure)
+CREATE TABLE reinitialisations_mot_de_passe (
+    id SERIAL PRIMARY KEY,
+    utilisateur_id INT NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
+    empreinte_jeton VARCHAR(64) UNIQUE NOT NULL,        -- SHA-256 du jeton : le jeton lui-même n'est jamais stocké
+    expire_le TIMESTAMP NOT NULL,
+    utilise_le TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_reinitialisations_utilisateur_id ON reinitialisations_mot_de_passe(utilisateur_id);
 
 -- 3. Table Etudiants (profil : l'étudiant est un utilisateur, même numéro)
 CREATE TABLE etudiants (
@@ -100,6 +118,38 @@ CREATE TABLE maitres_stage (
 CREATE INDEX idx_maitres_stage_entreprise_id ON maitres_stage(entreprise_id);
 
 
+-- ===================== LES CAMPAGNES (parcours 2 et 3) =====================
+-- Créées AVANT « stages » : stages.campagne_id les référence.
+
+-- 6 bis. Table Campagnes : une offre d'entreprise (parcours 2) ou un appel à CV pour une entreprise partenaire (parcours 3)
+CREATE TABLE campagnes (
+    id SERIAL PRIMARY KEY,
+    type VARCHAR(20) NOT NULL CHECK (type IN ('offre', 'envoi_cv')),
+    departement_id INT NOT NULL REFERENCES departements(id) ON DELETE RESTRICT,   -- celui de l'admin qui la crée
+    entreprise_id INT NOT NULL REFERENCES entreprises(id) ON DELETE RESTRICT,     -- une entreprise validée
+    titre VARCHAR(150) NOT NULL,          -- le poste (offre) ou le nom du vivier (envoi de CV)
+    description TEXT,
+    niveau VARCHAR(50),                   -- 'L3', 'DIC2'… ; vide = tous les niveaux
+    places INT CHECK (places > 0),        -- indicatif seulement ; vide = non précisé
+    date_limite DATE NOT NULL,            -- dernier jour pour candidater
+    annee_universitaire VARCHAR(9) NOT NULL,
+    statut VARCHAR(20) NOT NULL DEFAULT 'ouverte' CHECK (statut IN ('ouverte', 'fermee', 'annulee')),
+    motif_annulation TEXT,
+    creee_par INT REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_campagnes_departement_id ON campagnes(departement_id);
+CREATE INDEX idx_campagnes_statut ON campagnes(statut);
+
+-- 6 ter. Table Campagne filieres : les filières visées. Aucune ligne = toutes les filières du département.
+CREATE TABLE campagne_filieres (
+    campagne_id INT NOT NULL REFERENCES campagnes(id) ON DELETE CASCADE,
+    filiere VARCHAR(100) NOT NULL,
+    PRIMARY KEY (campagne_id, filiere)
+);
+
+
 -- ===================== LE DOSSIER DE STAGE =====================
 
 -- 7. Table Stages (un stage = un dossier)
@@ -122,6 +172,9 @@ CREATE TABLE stages (
     ms_telephone VARCHAR(30),
     -- Encadrement (étape 2)
     encadrant_id INT REFERENCES encadrants(utilisateur_id) ON DELETE SET NULL,
+    -- Origine du stage : comment l'étudiant l'a obtenu (individuelle = il l'a trouvé seul, parcours 1)
+    origine VARCHAR(20) NOT NULL DEFAULT 'individuelle' CHECK (origine IN ('individuelle', 'offre', 'envoi_cv')),
+    campagne_id INT REFERENCES campagnes(id) ON DELETE SET NULL,
     -- Cycle de vie
     statut VARCHAR(20) NOT NULL DEFAULT 'declare' CHECK (statut IN ('declare', 'en_cours', 'cloture', 'annule')),
     motif_annulation TEXT,
@@ -138,6 +191,33 @@ CREATE INDEX idx_stages_encadrant_id ON stages(encadrant_id);
 CREATE INDEX idx_stages_entreprise_id ON stages(entreprise_id);
 CREATE INDEX idx_stages_statut ON stages(statut);
 CREATE INDEX idx_stages_annee ON stages(annee_universitaire);
+
+-- 7 bis. Table Candidatures : une candidature, avec le CV déposé POUR elle (pas de CV dans le profil)
+-- Créée APRÈS « stages » : candidatures.stage_id le référence (le stage créé quand l'étudiant est retenu).
+CREATE TABLE candidatures (
+    id SERIAL PRIMARY KEY,
+    campagne_id INT NOT NULL REFERENCES campagnes(id) ON DELETE CASCADE,
+    etudiant_id INT NOT NULL REFERENCES etudiants(utilisateur_id) ON DELETE CASCADE,
+    message TEXT,                         -- quelques lignes de motivation, facultatif
+    cv_nom_original VARCHAR(255) NOT NULL,
+    cv_chemin VARCHAR(500) NOT NULL,      -- dans uploads/
+    cv_mime_type VARCHAR(100) NOT NULL,
+    cv_taille INT NOT NULL CHECK (cv_taille > 0),
+    statut VARCHAR(20) NOT NULL DEFAULT 'envoyee'
+        CHECK (statut IN ('envoyee', 'transmise', 'retenue', 'non_retenue', 'retiree', 'annulee')),
+    stage_id INT REFERENCES stages(id) ON DELETE SET NULL,   -- le stage créé quand elle est retenue
+    transmise_le TIMESTAMP,
+    decidee_par INT REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    decidee_le TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Une seule candidature « vivante » par étudiant et par campagne (il peut recandidater après un retrait)
+CREATE UNIQUE INDEX uq_candidature_active ON candidatures (campagne_id, etudiant_id)
+    WHERE statut NOT IN ('retiree', 'annulee');
+
+CREATE INDEX idx_candidatures_campagne_id ON candidatures(campagne_id);
+CREATE INDEX idx_candidatures_etudiant_id ON candidatures(etudiant_id);
 
 -- 8. Table Conventions (une par stage)
 CREATE TABLE conventions (
