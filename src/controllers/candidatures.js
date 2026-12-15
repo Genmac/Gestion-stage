@@ -7,10 +7,15 @@ const path = require("path");
 const candidaturesService = require("../services/candidatures");
 const campagnesService = require("../services/campagnes");
 const stagesService = require("../services/stages");
-const { notifierAdminsDuDepartement } = require("../services/notifications");
+const {
+  notifier,
+  notifierAdminsDuDepartement,
+} = require("../services/notifications");
+const { envoyerEmail } = require("../services/emails");
 const { supprimerFichierDepose } = require("../middleware/upload");
 
 const LONGUEUR_MAXIMALE_MESSAGE = 2000;
+const LONGUEUR_MAXIMALE_POSTE = 150;
 const CODE_DOUBLON_SQL = "23505";
 
 // ===================== PETITES FONCTIONS COMMUNES =====================
@@ -345,4 +350,231 @@ async function telechargerCv(req, res, next) {
   }
 }
 
-module.exports = { candidater, lister, retirer, telechargerCv };
+// ===================== RETENIR, NE PAS RETENIR (admin du département) =====================
+
+function repondreErreurValidation(res, message) {
+  return res.status(400).json({
+    success: false,
+    error: { code: "VALIDATION_ERROR", message: message },
+  });
+}
+
+function repondreConflit(res, message) {
+  return res
+    .status(409)
+    .json({ success: false, error: { code: "CONFLIT", message: message } });
+}
+
+// Charge la candidature de l'URL et sa campagne, pour une DÉCISION.
+// Elle doit être d'une campagne du département de l'admin : sinon 404, comme si elle n'existait pas.
+// (L'administration générale ne passe jamais ici : authentifier lui refuse déjà toute écriture.)
+// Renvoie { candidature, campagne }, ou null après avoir répondu 400, 404 ou 409.
+async function chargerCandidatureADecider(req, res) {
+  const candidatureId = lireIdentifiantDeLUrl(req);
+  if (candidatureId === null) {
+    repondreErreurValidation(res, "Identifiant de candidature invalide.");
+    return null;
+  }
+  const candidature =
+    await candidaturesService.trouverCandidature(candidatureId);
+  if (
+    candidature === null ||
+    candidature.campagne_departement_id !== req.utilisateur.departement_id
+  ) {
+    repondreIntrouvable(res, "Cette candidature est introuvable.");
+    return null;
+  }
+  const campagne = await campagnesService.trouverCampagne(
+    candidature.campagne_id,
+  );
+  if (campagne.statut === "annulee") {
+    repondreConflit(
+      res,
+      "Cette campagne est annulée : on ne peut plus décider.",
+    );
+    return null;
+  }
+  return { candidature: candidature, campagne: campagne };
+}
+
+// Le poste du stage est facultatif (par défaut : le titre de la campagne) ; s'il est là, c'est du texte de 150 caractères au plus.
+// Renvoie un message d'erreur, ou null.
+function verifierPoste(corps) {
+  if (corps.poste === undefined || corps.poste === null) {
+    return null;
+  }
+  if (typeof corps.poste !== "string") {
+    return "Le poste doit être du texte.";
+  }
+  if (corps.poste.trim().length > LONGUEUR_MAXIMALE_POSTE) {
+    return "Le poste ne doit pas dépasser 150 caractères.";
+  }
+  return null;
+}
+
+// Le poste écrit par l'admin, ou le titre de la campagne s'il n'a rien écrit
+function choisirPoste(corps, campagne) {
+  if (typeof corps.poste === "string" && corps.poste.trim() !== "") {
+    return corps.poste.trim();
+  }
+  return campagne.titre;
+}
+
+// Le sujet et le texte de l'e-mail « vous êtes retenu(e) ». Une fonction à part : facile à relire et à changer.
+function composerEmailRetenu(candidature, campagne, poste) {
+  const adresse = (process.env.APP_URL || "http://localhost:3000").replace(
+    /\/+$/,
+    "",
+  );
+  const lignes = [
+    "Bonjour " +
+      candidature.etudiant_prenom +
+      " " +
+      candidature.etudiant_nom +
+      ",",
+    "",
+    "Bonne nouvelle : vous êtes retenu(e) chez " +
+      campagne.entreprise +
+      " pour le poste « " +
+      poste +
+      " ».",
+    "",
+    "Votre stage est créé sur la plateforme. Il vous reste à rédiger votre convention de stage :",
+    adresse + "/etudiant.html#convention",
+    "",
+    "Vos autres candidatures en cours sont retirées.",
+    "",
+    "La plateforme des stages, Polytech Diamniadio",
+  ];
+  return {
+    objet: "Vous êtes retenu(e) chez " + campagne.entreprise,
+    texte: lignes.join("\n"),
+  };
+}
+
+// Après le COMMIT : la cloche, puis l'e-mail. Ni l'une ni l'autre ne bloque la décision (déjà enregistrée).
+async function prevenirEtudiantRetenu(candidature, campagne, poste) {
+  await notifier(
+    candidature.etudiant_id,
+    "Vous êtes retenu(e) chez " +
+      campagne.entreprise +
+      " pour « " +
+      poste +
+      " » : votre stage est créé. Rédigez votre convention.",
+    "etudiant.html#convention",
+  );
+  const email = composerEmailRetenu(candidature, campagne, poste);
+  await envoyerEmail({
+    destinataires: candidature.etudiant_email,
+    objet: email.objet,
+    texte: email.texte,
+  });
+}
+
+// PUT /api/candidatures/:id/retenir   (admin du département)   corps : { poste } facultatif
+// Une seule transaction (services/candidatures.js) : candidature retenue, stage créé avec son historique,
+// autres candidatures de l'étudiant retirées. Notification et e-mail seulement APRÈS le COMMIT.
+async function retenir(req, res, next) {
+  try {
+    const chargement = await chargerCandidatureADecider(req, res);
+    if (chargement === null) {
+      return;
+    }
+    const candidature = chargement.candidature;
+    const campagne = chargement.campagne;
+
+    const messagePoste = verifierPoste(req.body);
+    if (messagePoste !== null) {
+      return repondreErreurValidation(res, messagePoste);
+    }
+    const poste = choisirPoste(req.body, campagne);
+
+    let resultat;
+    try {
+      resultat = await candidaturesService.retenirCandidature(
+        candidature,
+        campagne,
+        poste,
+        req.utilisateur.id,
+      );
+    } catch (err) {
+      // Deux stages créés en même temps pour le même étudiant : l'index uq_stage_par_annee refuse le second
+      if (err.code === CODE_DOUBLON_SQL) {
+        return repondreConflit(
+          res,
+          "Cet étudiant a déjà un stage cette année.",
+        );
+      }
+      throw err;
+    }
+    if (!resultat.retenue && resultat.raison === "deja_un_stage") {
+      return repondreConflit(res, "Cet étudiant a déjà un stage cette année.");
+    }
+    if (!resultat.retenue) {
+      return repondreConflit(
+        res,
+        "Cette candidature ne peut plus être décidée : elle est déjà décidée, retirée ou annulée.",
+      );
+    }
+
+    await prevenirEtudiantRetenu(candidature, campagne, poste);
+    return res.json({
+      success: true,
+      data: {
+        id: candidature.id,
+        statut: "retenue",
+        stage_id: resultat.stageId,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PUT /api/candidatures/:id/ne-pas-retenir   (admin du département)
+// Pas de stage créé : un simple changement de statut, puis une notification (cloche) à l'étudiant.
+async function nePasRetenir(req, res, next) {
+  try {
+    const chargement = await chargerCandidatureADecider(req, res);
+    if (chargement === null) {
+      return;
+    }
+    const candidature = chargement.candidature;
+    const campagne = chargement.campagne;
+
+    const refusee = await candidaturesService.refuserCandidature(
+      candidature.id,
+      req.utilisateur.id,
+    );
+    if (!refusee) {
+      return repondreConflit(
+        res,
+        "Cette candidature ne peut plus être décidée : elle est déjà décidée, retirée ou annulée.",
+      );
+    }
+
+    await notifier(
+      candidature.etudiant_id,
+      "Votre candidature « " +
+        campagne.titre +
+        " » chez " +
+        campagne.entreprise +
+        " n'a pas été retenue.",
+      "etudiant.html#obtenir-stage",
+    );
+    return res.json({
+      success: true,
+      data: { id: candidature.id, statut: "non_retenue" },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+module.exports = {
+  candidater,
+  lister,
+  retirer,
+  telechargerCv,
+  retenir,
+  nePasRetenir,
+};
