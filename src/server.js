@@ -64,6 +64,7 @@ app.use("/api/departements", require("./routes/departements"));
 app.use("/api/indicateurs", require("./routes/indicateurs"));
 app.use("/api/soutenances", require("./routes/soutenances"));
 app.use("/api/campagnes", require("./routes/campagnes"));
+app.use("/api/candidatures", require("./routes/candidatures"));
 
 // ===================== PAGES DU NAVIGATEUR =====================
 

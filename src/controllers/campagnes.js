@@ -261,9 +261,33 @@ function verifierMotif(corps) {
 
 // ===================== LES ROUTES : LECTURE =====================
 
+// Un étudiant : les campagnes qu'il voit (campagnes-et-emails.md §4.2), avec ma_candidature
+async function listerPourEtudiant(req, res, next) {
+  try {
+    const profil = await campagnesService.trouverProfilEtudiant(
+      req.utilisateur.id,
+    );
+    if (profil === null) {
+      return res.json({ success: true, data: [] });
+    }
+    const campagnes = await campagnesService.listerCampagnesPourEtudiant(
+      profil,
+      null,
+    );
+    return res.json({ success: true, data: campagnes });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // GET /api/campagnes?departement_id=2   (admin)
 // L'administration générale peut filtrer par département ; un admin de département voit toujours le sien.
+// Étudiant : les campagnes qu'il voit, avec ouverte_aux_candidatures et ma_candidature ({ id, statut } ou null).
 async function lister(req, res, next) {
+  if (req.utilisateur.role === "etudiant") {
+    return listerPourEtudiant(req, res, next);
+  }
+
   try {
     const choix = await pages.choisirDepartementDuFiltre(
       req.utilisateur,
@@ -300,12 +324,33 @@ async function listerFilieres(req, res, next) {
   }
 }
 
-// GET /api/campagnes/:id   (admin) : la campagne, ses filières, son entreprise et ses candidatures
+// Un étudiant : la campagne si elle fait partie de celles qu'il voit, sinon 404. Sans l'e-mail de l'entreprise
+// (les CV passent par l'école), sans les candidatures des autres.
+async function detailPourEtudiant(req, res, campagneId) {
+  const profil = await campagnesService.trouverProfilEtudiant(
+    req.utilisateur.id,
+  );
+  const campagne =
+    profil === null
+      ? null
+      : await campagnesService.trouverCampagnePourEtudiant(profil, campagneId);
+  if (campagne === null) {
+    return repondreCampagneIntrouvable(res);
+  }
+  return res.json({ success: true, data: campagne });
+}
+
+// GET /api/campagnes/:id   (admin, etudiant)
+// Admin : la campagne, ses filières, son entreprise (nom, ville, pays, e-mail) et ses candidatures.
 async function detail(req, res, next) {
   try {
     const campagneId = lireIdentifiantCampagne(req);
     if (campagneId === null) {
       return repondreErreurValidation(res, "Identifiant de campagne invalide.");
+    }
+
+    if (req.utilisateur.role === "etudiant") {
+      return await detailPourEtudiant(req, res, campagneId);
     }
     const campagne = await campagnesService.trouverCampagne(campagneId);
     if (campagne === null || !peutVoirLaCampagne(req.utilisateur, campagne)) {

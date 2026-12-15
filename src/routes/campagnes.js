@@ -3,16 +3,27 @@
 //
 // ATTENTION à l'ordre : GET /filieres doit rester AVANT toute route en /:id,
 // sinon Express prendrait « filieres » pour un identifiant.
-// Pour l'instant, seuls les admins y accèdent (la lecture des étudiants arrive avec la candidature, issue B5).
+// Lecture (liste et détail) : les admins et les étudiants. Chacun ne voit que ses campagnes (controllers/campagnes.js).
 
 const express = require("express");
 const { authentifier, exigerRole } = require("../middleware/authentifier");
+const {
+  upload,
+  validerContenuFichier,
+  gererErreurUpload,
+} = require("../middleware/upload");
 const campagnesController = require("../controllers/campagnes");
+const candidaturesController = require("../controllers/candidatures");
 
 const router = express.Router();
 
 // Lecture : admins (l'administration générale voit toutes les campagnes)
-router.get("/", authentifier, exigerRole("admin"), campagnesController.lister);
+router.get(
+  "/",
+  authentifier,
+  exigerRole("admin", "etudiant"),
+  campagnesController.lister,
+);
 router.get(
   "/filieres",
   authentifier,
@@ -22,7 +33,7 @@ router.get(
 router.get(
   "/:id",
   authentifier,
-  exigerRole("admin"),
+  exigerRole("admin", "etudiant"),
   campagnesController.detail,
 );
 
@@ -45,6 +56,17 @@ router.put(
   authentifier,
   exigerRole("admin"),
   campagnesController.annuler,
+);
+// Candidater : multipart (le CV dans « cv » et « message » facultatif).
+// gererErreurUpload en DERNIER : il répond aux erreurs du fichier et supprime le fichier si le contrôleur échoue.
+router.post(
+  "/:id/candidatures",
+  authentifier,
+  exigerRole("etudiant"),
+  upload.single("cv"),
+  validerContenuFichier,
+  candidaturesController.candidater,
+  gererErreurUpload,
 );
 
 module.exports = router;
