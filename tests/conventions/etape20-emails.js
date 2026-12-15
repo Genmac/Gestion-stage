@@ -465,3 +465,309 @@ describe("Étape 20c : « Envoyer les accès aux comptes importés »", () => {
     assert.deepEqual(second.json.data, { envoyes: 3, echecs: 0, restants: 0 });
   });
 });
+
+// ---------- B3 : mot de passe oublié ----------
+
+const crypto = require("crypto");
+const MESSAGE_DEMANDE =
+  "Si cette adresse correspond à un compte, un e-mail vient d'être envoyé.";
+
+// Demande un lien pour une adresse, puis lit le jeton dans l'e-mail envoyé
+async function demanderUnLien(email) {
+  emailsDesTests.length = 0;
+  const reponse = await aide.appeler(
+    "POST",
+    "/api/auth/mot-de-passe-oublie",
+    null,
+    { email: email },
+  );
+  aide.verifierSucces(reponse, 200);
+  const correspondance =
+    emailsDesTests.length === 0
+      ? null
+      : dernierEmail().texte.match(/#jeton=([0-9a-f]{64})/);
+  return correspondance === null ? null : correspondance[1];
+}
+
+describe("Étape 20d : mot de passe oublié", () => {
+  before(() => aide.reinitialiserBase());
+  beforeEach(() => {
+    emailsDesTests.length = 0;
+    process.env.EMAIL_ECHEC_POUR_LES_TESTS = "";
+  });
+
+  it("un compte actif reçoit un lien ; seule l'empreinte du jeton est gardée, valable 1 heure", async () => {
+    const reponse = await aide.appeler(
+      "POST",
+      "/api/auth/mot-de-passe-oublie",
+      null,
+      { email: "  Awa.Diop@ecole.test " },
+    );
+    aide.verifierSucces(reponse, 200);
+    assert.equal(reponse.json.data.message, MESSAGE_DEMANDE);
+    assert.equal(emailsDesTests.length, 1);
+    assert.deepEqual(dernierEmail().destinataires, ["awa.diop@ecole.test"]);
+    assert.equal(
+      dernierEmail().objet,
+      "Réinitialisation de votre mot de passe",
+    );
+    const jeton = dernierEmail().texte.match(/#jeton=([0-9a-f]{64})/)[1];
+    assert.ok(
+      dernierEmail().texte.includes("/reinitialiser-mot-de-passe.html#jeton="),
+    );
+    const lignes = await aide.interrogerBase(
+      `SELECT empreinte_jeton, utilise_le,
+              expire_le > CURRENT_TIMESTAMP + INTERVAL '59 minutes' AS apres_59_minutes,
+              expire_le < CURRENT_TIMESTAMP + INTERVAL '61 minutes' AS avant_61_minutes
+       FROM reinitialisations_mot_de_passe WHERE utilisateur_id = 4`,
+    );
+    assert.equal(lignes.length, 1);
+    assert.equal(
+      lignes[0].empreinte_jeton,
+      crypto.createHash("sha256").update(jeton).digest("hex"),
+    );
+    assert.notEqual(lignes[0].empreinte_jeton, jeton);
+    assert.equal(lignes[0].utilise_le, null);
+    assert.equal(lignes[0].apres_59_minutes, true);
+    assert.equal(lignes[0].avant_61_minutes, true);
+  });
+
+  it("adresse inconnue ou compte désactivé : exactement la même réponse, aucun e-mail, aucun lien", async () => {
+    const avant = await aide.interrogerBase(
+      "SELECT COUNT(*)::int AS nombre FROM reinitialisations_mot_de_passe",
+    );
+    const inconnu = await aide.appeler(
+      "POST",
+      "/api/auth/mot-de-passe-oublie",
+      null,
+      { email: "personne@ecole.test" },
+    );
+    const desactive = await aide.appeler(
+      "POST",
+      "/api/auth/mot-de-passe-oublie",
+      null,
+      { email: "modou.sarr@ecole.test" },
+    );
+    for (const reponse of [inconnu, desactive]) {
+      aide.verifierSucces(reponse, 200);
+      assert.deepEqual(reponse.json, {
+        success: true,
+        data: { message: MESSAGE_DEMANDE },
+      });
+    }
+    assert.equal(emailsDesTests.length, 0);
+    const apres = await aide.interrogerBase(
+      "SELECT COUNT(*)::int AS nombre FROM reinitialisations_mot_de_passe",
+    );
+    assert.equal(apres[0].nombre, avant[0].nombre);
+  });
+
+  it("adresse manquante : 400", async () => {
+    aide.verifierRefus(
+      await aide.appeler("POST", "/api/auth/mot-de-passe-oublie", null, {}),
+      400,
+    );
+    aide.verifierRefus(
+      await aide.appeler("POST", "/api/auth/mot-de-passe-oublie", null, {
+        email: "   ",
+      }),
+      400,
+    );
+    aide.verifierRefus(
+      await aide.appeler("POST", "/api/auth/mot-de-passe-oublie", null, {
+        email: 12,
+      }),
+      400,
+    );
+  });
+
+  it("un nouveau lien rend l'ancien inutilisable", async () => {
+    const ancien = await demanderUnLien("aminata.sow@ecole.test");
+    const recent = await demanderUnLien("aminata.sow@ecole.test");
+    assert.notEqual(ancien, recent);
+    const refus = await aide.appeler(
+      "POST",
+      "/api/auth/reinitialiser-mot-de-passe",
+      null,
+      { jeton: ancien, nouveau_mot_de_passe: "NouveauMdp1" },
+    );
+    aide.verifierRefus(refus, 400);
+    const succes = await aide.appeler(
+      "POST",
+      "/api/auth/reinitialiser-mot-de-passe",
+      null,
+      { jeton: recent, nouveau_mot_de_passe: "NouveauMdp1" },
+    );
+    aide.verifierSucces(succes, 200);
+  });
+
+  it("avec le lien : le nouveau mot de passe fonctionne, l'ancien non, et le lien ne sert qu'une fois", async () => {
+    const jeton = await demanderUnLien("ousmane.diallo@ecole.test");
+    const reponse = await aide.appeler(
+      "POST",
+      "/api/auth/reinitialiser-mot-de-passe",
+      null,
+      { jeton: jeton, nouveau_mot_de_passe: "MotDePasseNeuf9" },
+    );
+    aide.verifierSucces(reponse, 200);
+    const connexion = await aide.appeler("POST", "/api/auth/connexion", null, {
+      email: "ousmane.diallo@ecole.test",
+      mot_de_passe: "MotDePasseNeuf9",
+    });
+    aide.verifierSucces(connexion, 200);
+    assert.equal(connexion.json.data.utilisateur.premiere_connexion, false);
+    aide.verifierRefus(
+      await aide.appeler("POST", "/api/auth/connexion", null, {
+        email: "ousmane.diallo@ecole.test",
+        mot_de_passe: "password123",
+      }),
+      401,
+    );
+    // Deuxième utilisation du même lien
+    const reutilise = await aide.appeler(
+      "POST",
+      "/api/auth/reinitialiser-mot-de-passe",
+      null,
+      { jeton: jeton, nouveau_mot_de_passe: "AutreMotDePasse9" },
+    );
+    aide.verifierRefus(reutilise, 400);
+    assert.equal(
+      reutilise.json.error.message,
+      "Ce lien n'est plus valable : refaites une demande.",
+    );
+  });
+
+  it("à la première connexion, le lien « mot de passe oublié » lève aussi l'obligation de changer le mot de passe", async () => {
+    // Binta (22) vient d'être créée : premiere_connexion = TRUE
+    const jeton = await demanderUnLien("binta.ndour@ecole.test");
+    aide.verifierSucces(
+      await aide.appeler("POST", "/api/auth/reinitialiser-mot-de-passe", null, {
+        jeton: jeton,
+        nouveau_mot_de_passe: "ChoisiParBinta1",
+      }),
+      200,
+    );
+    const lignes = await aide.interrogerBase(
+      "SELECT premiere_connexion FROM utilisateurs WHERE id = 22",
+    );
+    assert.equal(lignes[0].premiere_connexion, false);
+  });
+
+  it("mot de passe trop court : 400, et le lien reste utilisable", async () => {
+    const jeton = await demanderUnLien("mariama.fall@ecole.test");
+    for (const court of ["1234567", "", undefined, 12345678]) {
+      aide.verifierRefus(
+        await aide.appeler(
+          "POST",
+          "/api/auth/reinitialiser-mot-de-passe",
+          null,
+          { jeton: jeton, nouveau_mot_de_passe: court },
+        ),
+        400,
+      );
+    }
+    aide.verifierSucces(
+      await aide.appeler("POST", "/api/auth/reinitialiser-mot-de-passe", null, {
+        jeton: jeton,
+        nouveau_mot_de_passe: "HuitCaracteres",
+      }),
+      200,
+    );
+  });
+
+  it("jeton inconnu, absent ou expiré : 400 « Ce lien n'est plus valable »", async () => {
+    for (const mauvais of [
+      { jeton: "inconnu" },
+      { jeton: "a".repeat(64) },
+      { jeton: "" },
+      {},
+      { jeton: 42 },
+    ]) {
+      const reponse = await aide.appeler(
+        "POST",
+        "/api/auth/reinitialiser-mot-de-passe",
+        null,
+        { ...mauvais, nouveau_mot_de_passe: "MotDePasseValide1" },
+      );
+      aide.verifierRefus(reponse, 400);
+      assert.equal(
+        reponse.json.error.message,
+        "Ce lien n'est plus valable : refaites une demande.",
+      );
+    }
+    const jeton = await demanderUnLien("khady.mbaye@ecole.test");
+    await aide.interrogerBase(
+      "UPDATE reinitialisations_mot_de_passe SET expire_le = CURRENT_TIMESTAMP - INTERVAL '1 minute' WHERE utilisateur_id = 18",
+    );
+    aide.verifierRefus(
+      await aide.appeler("POST", "/api/auth/reinitialiser-mot-de-passe", null, {
+        jeton: jeton,
+        nouveau_mot_de_passe: "MotDePasseValide1",
+      }),
+      400,
+    );
+  });
+
+  it("un compte désactivé entre-temps ne peut plus utiliser son lien", async () => {
+    const jeton = await demanderUnLien("abdoulaye.gueye@ecole.test");
+    await aide.interrogerBase(
+      "UPDATE utilisateurs SET statut = 'desactive' WHERE id = 17",
+    );
+    aide.verifierRefus(
+      await aide.appeler("POST", "/api/auth/reinitialiser-mot-de-passe", null, {
+        jeton: jeton,
+        nouveau_mot_de_passe: "MotDePasseValide1",
+      }),
+      400,
+    );
+  });
+
+  it("double clic : deux demandes en même temps avec le même lien, une seule réussit", async () => {
+    const jeton = await demanderUnLien("pape.diouf@ecole.test");
+    const corps = { jeton: jeton, nouveau_mot_de_passe: "MotDePasseValide1" };
+    const reponses = await Promise.all([
+      aide.appeler("POST", "/api/auth/reinitialiser-mot-de-passe", null, corps),
+      aide.appeler("POST", "/api/auth/reinitialiser-mot-de-passe", null, corps),
+    ]);
+    const statuts = reponses.map((reponse) => reponse.statut).sort();
+    assert.deepEqual(statuts, [200, 400]);
+  });
+
+  it("limite : 5 demandes par adresse e-mail et par quart d'heure (429), les autres adresses ne sont pas gênées", async () => {
+    for (let essai = 1; essai <= 5; essai++) {
+      aide.verifierSucces(
+        await aide.appeler("POST", "/api/auth/mot-de-passe-oublie", null, {
+          email: "Spam@Ecole.test",
+        }),
+        200,
+      );
+    }
+    // Même adresse, écrite autrement : la limite compte en minuscules et sans espaces
+    aide.verifierRefus(
+      await aide.appeler("POST", "/api/auth/mot-de-passe-oublie", null, {
+        email: " spam@ecole.test",
+      }),
+      429,
+    );
+    aide.verifierSucces(
+      await aide.appeler("POST", "/api/auth/mot-de-passe-oublie", null, {
+        email: "autre.personne@ecole.test",
+      }),
+      200,
+    );
+  });
+
+  it("un envoi d'e-mail raté ne change pas la réponse (toujours le même message)", async () => {
+    process.env.EMAIL_ECHEC_POUR_LES_TESTS = "1";
+    const reponse = await aide.appeler(
+      "POST",
+      "/api/auth/mot-de-passe-oublie",
+      null,
+      { email: "fatou.ndiaye@ecole.test" },
+    );
+    assert.deepEqual(reponse.json, {
+      success: true,
+      data: { message: MESSAGE_DEMANDE },
+    });
+  });
+});
