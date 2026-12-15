@@ -73,22 +73,27 @@ describe("Étape 21a : lire les campagnes", () => {
     )[0].nombre;
   });
 
-  it("les routes sont réservées aux admins (401 sans connexion, 403 pour les autres rôles)", async () => {
+  it("401 sans connexion ; l'encadrant et le maître de stage n'ont pas accès ; /filieres et l'écriture sont réservés aux admins", async () => {
     aide.verifierRefus(await aide.appeler("GET", "/api/campagnes", null), 401);
     aide.verifierRefus(
-      await aide.appeler("GET", "/api/campagnes", "cheikh"),
+      await aide.appeler("GET", "/api/campagnes", "mamadou"),
       403,
     );
     aide.verifierRefus(
-      await aide.appeler("GET", "/api/campagnes", "mamadou"),
+      await aide.appeler("GET", "/api/campagnes", "lamine"),
+      403,
+    );
+    aide.verifierRefus(
+      await aide.appeler("GET", "/api/campagnes/1", "mamadou"),
       403,
     );
     aide.verifierRefus(
       await aide.appeler("GET", "/api/campagnes/filieres", "lamine"),
       403,
     );
+    // Un étudiant lit ses campagnes (étape 22), mais ne gère rien
     aide.verifierRefus(
-      await aide.appeler("GET", "/api/campagnes/1", "cheikh"),
+      await aide.appeler("GET", "/api/campagnes/filieres", "cheikh"),
       403,
     );
     aide.verifierRefus(

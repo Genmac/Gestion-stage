@@ -38,3 +38,4 @@ require("./conventions/etape18-rappels");
 require("./conventions/etape19-deploiement");
 require("./conventions/etape20-emails");
 require("./conventions/etape21-campagnes");
+require("./conventions/etape22-candidatures");

@@ -9,13 +9,19 @@ const db = require("../config/db");
 // Les colonnes communes aux listes et au détail. « ouverte_aux_candidatures » (décidé le 13 décembre) :
 // la campagne est ouverte ET sa date limite n'est pas passée. C'est un calcul sur la date : aucune tâche
 // automatique ne change le statut quand la date limite passe.
-// COALESCE(ARRAY(...), ...) : la liste des filières visées, vide = toutes les filières du département.
-const COLONNES_CAMPAGNE = `
+// ARRAY(...) : la liste des filières visées, vide = toutes les filières du département.
+// COLONNES_CAMPAGNE_ETUDIANT : ce que voit un étudiant. COLONNES_CAMPAGNE : celles de l'admin, avec « creee_par ».
+const COLONNES_CAMPAGNE_ETUDIANT = `
   c.id, c.type, c.departement_id, c.entreprise_id, en.raison_sociale AS entreprise,
   c.titre, c.description, c.niveau, c.places, c.date_limite, c.annee_universitaire,
-  c.statut, c.motif_annulation, c.creee_par, c.created_at,
+  c.statut, c.motif_annulation, c.created_at,
   (c.statut = 'ouverte' AND c.date_limite >= CURRENT_DATE) AS ouverte_aux_candidatures,
   ARRAY(SELECT cf.filiere FROM campagne_filieres cf WHERE cf.campagne_id = c.id ORDER BY cf.filiere) AS filieres`;
+
+const COLONNES_CAMPAGNE =
+  COLONNES_CAMPAGNE_ETUDIANT +
+  `,
+  c.creee_par`;
 
 const JOINTURES_CAMPAGNE = `
   FROM campagnes c
@@ -128,6 +134,68 @@ async function listerEtudiantsVises(campagneId) {
     [campagneId],
   );
   return resultat.rows;
+}
+
+// ===================== LECTURE PAR UN ÉTUDIANT (campagnes-et-emails.md §4.2) =====================
+
+// Le profil dont dépend ce qu'un étudiant voit : son département, sa filière, son niveau. null si ce n'est pas
+// un étudiant actif.
+async function trouverProfilEtudiant(etudiantId) {
+  const resultat = await db.query(
+    `SELECT u.id, u.departement_id, et.filiere, et.niveau
+     FROM utilisateurs u
+     JOIN etudiants et ON et.utilisateur_id = u.id
+     WHERE u.id = $1 AND u.role = 'etudiant' AND u.statut = 'actif'`,
+    [etudiantId],
+  );
+  if (resultat.rows.length === 0) {
+    return null;
+  }
+  return resultat.rows[0];
+}
+
+// Les campagnes qu'un étudiant voit : celles où il a déjà une candidature (même fermées ou annulées,
+// pour suivre ses candidatures), et celles de son département qui sont ouvertes aux candidatures et visent
+// sa filière (ou aucune) et son niveau (ou aucun).
+// ma_candidature : { id, statut } de sa candidature vivante, sinon de la plus récente (par exemple « retiree »),
+// sinon null. La ville et le pays de l'entreprise y sont, jamais son e-mail (les CV passent par l'école).
+// campagneId : une seule campagne (null = toutes). Les plus récentes d'abord.
+async function listerCampagnesPourEtudiant(profil, campagneId) {
+  const resultat = await db.query(
+    `SELECT ${COLONNES_CAMPAGNE_ETUDIANT},
+            en.ville AS entreprise_ville, en.pays AS entreprise_pays,
+            (SELECT json_build_object('id', ca.id, 'statut', ca.statut)
+             FROM candidatures ca
+             WHERE ca.campagne_id = c.id AND ca.etudiant_id = $1
+             ORDER BY (ca.statut IN ('retiree', 'annulee')), ca.id DESC
+             LIMIT 1) AS ma_candidature
+     ${JOINTURES_CAMPAGNE}
+     WHERE ($5::int IS NULL OR c.id = $5)
+       AND (EXISTS (SELECT 1 FROM candidatures ca WHERE ca.campagne_id = c.id AND ca.etudiant_id = $1)
+            OR (c.departement_id = $2
+                AND c.statut = 'ouverte' AND c.date_limite >= CURRENT_DATE
+                AND (c.niveau IS NULL OR c.niveau = $4)
+                AND (NOT EXISTS (SELECT 1 FROM campagne_filieres cf WHERE cf.campagne_id = c.id)
+                     OR EXISTS (SELECT 1 FROM campagne_filieres cf WHERE cf.campagne_id = c.id AND cf.filiere = $3))))
+     ORDER BY c.created_at DESC, c.id DESC`,
+    [
+      profil.id,
+      profil.departement_id,
+      profil.filiere,
+      profil.niveau,
+      campagneId,
+    ],
+  );
+  return resultat.rows;
+}
+
+// Une campagne, si cet étudiant a le droit de la voir (mêmes règles), sinon null
+async function trouverCampagnePourEtudiant(profil, campagneId) {
+  const campagnes = await listerCampagnesPourEtudiant(profil, campagneId);
+  if (campagnes.length === 0) {
+    return null;
+  }
+  return campagnes[0];
 }
 
 // ===================== ÉCRITURE =====================
@@ -269,6 +337,9 @@ module.exports = {
   listerCandidaturesDeLaCampagne,
   listerFilieresEtNiveaux,
   listerEtudiantsVises,
+  trouverProfilEtudiant,
+  listerCampagnesPourEtudiant,
+  trouverCampagnePourEtudiant,
   creerCampagne,
   modifierCampagne,
   fermerCampagne,
