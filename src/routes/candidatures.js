@@ -27,4 +27,18 @@ router.put(
   candidaturesController.retirer,
 );
 
+// Décider : admin du département seulement (authentifier refuse déjà l'écriture à l'administration générale)
+router.put(
+  "/:id/retenir",
+  authentifier,
+  exigerRole("admin"),
+  candidaturesController.retenir,
+);
+router.put(
+  "/:id/ne-pas-retenir",
+  authentifier,
+  exigerRole("admin"),
+  candidaturesController.nePasRetenir,
+);
+
 module.exports = router;
