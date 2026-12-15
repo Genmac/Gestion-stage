@@ -1,5 +1,6 @@
 // src/services/emails-acces.js
-// L'e-mail « voici vos accès » : le texte, l'envoi, et la trace « accès envoyés le … » sur le compte.
+// Les e-mails de mot de passe : « voici vos accès » (le texte, l'envoi, et la trace « accès envoyés le … »
+// sur le compte) et « voici votre lien de réinitialisation » (mot de passe oublié).
 // Utilisé à la création d'un compte, à la réinitialisation du mot de passe, et par les deux boutons
 // « Envoyer les accès » (un compte / tous les comptes importés).
 // Comme toute notification : à appeler APRÈS le commit, et un échec ne bloque jamais l'action.
@@ -35,6 +36,36 @@ function composerEmailAcces(compte, motDePasse) {
   };
 }
 
+// Le sujet et le texte de l'e-mail « mot de passe oublié ». lien : l'adresse complète, jeton compris.
+function composerEmailReinitialisation(compte, lien) {
+  const lignes = [
+    "Bonjour " + compte.prenom + " " + compte.nom + ",",
+    "",
+    "Vous avez demandé à réinitialiser votre mot de passe de la plateforme des stages.",
+    "Cliquez sur ce lien pour en choisir un nouveau (il est valable 1 heure et ne sert qu'une fois) :",
+    "",
+    lien,
+    "",
+    "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe ne change pas.",
+    "",
+    "La plateforme des stages, Polytech Diamniadio",
+  ];
+  return {
+    objet: "Réinitialisation de votre mot de passe",
+    texte: lignes.join("\n"),
+  };
+}
+
+// L'adresse de la page de réinitialisation. Le jeton est après « # » : un navigateur ne l'envoie jamais
+// au serveur dans l'adresse (il ne reste pas dans les journaux du serveur).
+function fabriquerLienDeReinitialisation(jeton) {
+  const adresse = (process.env.APP_URL || "http://localhost:3000").replace(
+    /\/+$/,
+    "",
+  );
+  return adresse + "/reinitialiser-mot-de-passe.html#jeton=" + jeton;
+}
+
 // Envoie ses accès à un compte, puis note la date d'envoi (seulement si l'e-mail est parti).
 // Renvoie true si l'e-mail est parti.
 async function envoyerAcces(compteId, compte, motDePasse) {
@@ -63,4 +94,9 @@ async function envoyerAcces(compteId, compte, motDePasse) {
   return parti;
 }
 
-module.exports = { composerEmailAcces, envoyerAcces };
+module.exports = {
+  composerEmailAcces,
+  composerEmailReinitialisation,
+  fabriquerLienDeReinitialisation,
+  envoyerAcces,
+};
