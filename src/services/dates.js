@@ -6,15 +6,15 @@
 function dateDuJour() {
   const aujourdHui = new Date();
   const annee = aujourdHui.getFullYear();
-  const mois = String(aujourdHui.getMonth() + 1).padStart(2, '0');
-  const jour = String(aujourdHui.getDate()).padStart(2, '0');
+  const mois = String(aujourdHui.getMonth() + 1).padStart(2, "0");
+  const jour = String(aujourdHui.getDate()).padStart(2, "0");
   return `${annee}-${mois}-${jour}`;
 }
 
 // Renvoie un message d'erreur, ou null si le texte est une vraie date AAAA-MM-JJ.
 // « nom » est le début de la phrase : « La date limite », « La date de la visite »…
 function verifierDate(texte, nom) {
-  if (typeof texte !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(texte.trim())) {
+  if (typeof texte !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(texte.trim())) {
     return `${nom} est obligatoire, au format AAAA-MM-JJ.`;
   }
   const propre = texte.trim();
@@ -23,7 +23,11 @@ function verifierDate(texte, nom) {
   const jour = Number(propre.slice(8, 10));
   // JavaScript accepte le 31 février et le transforme en 3 mars : si la date a « glissé », elle n'existe pas
   const date = new Date(annee, mois - 1, jour);
-  if (date.getFullYear() !== annee || date.getMonth() !== mois - 1 || date.getDate() !== jour) {
+  if (
+    date.getFullYear() !== annee ||
+    date.getMonth() !== mois - 1 ||
+    date.getDate() !== jour
+  ) {
     return `${nom} n'existe pas.`;
   }
   return null;
@@ -34,8 +38,19 @@ function formaterDate(texte) {
   return `${texte.slice(8, 10)}/${texte.slice(5, 7)}/${texte.slice(0, 4)}`;
 }
 
+// L'année universitaire va de septembre à août : décembre 2026 → '2026-2027', mars 2027 → '2026-2027'.
+function calculerAnneeUniversitaire(date) {
+  const annee = date.getFullYear();
+  // getMonth() renvoie 0 pour janvier et 8 pour septembre
+  if (date.getMonth() >= 8) {
+    return `${annee}-${annee + 1}`;
+  }
+  return `${annee - 1}-${annee}`;
+}
+
 module.exports = {
   dateDuJour,
   verifierDate,
   formaterDate,
+  calculerAnneeUniversitaire,
 };
