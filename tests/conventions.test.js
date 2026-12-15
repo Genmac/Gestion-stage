@@ -1,3 +1,4 @@
+
 // tests/conventions.test.js
 // Le fichier à lancer :  node --test tests/conventions.test.js
 // Il démarre le serveur, connecte les comptes du seed, puis déroule les étapes dans l'ordre.
@@ -39,3 +40,4 @@ require("./conventions/etape19-deploiement");
 require("./conventions/etape20-emails");
 require("./conventions/etape21-campagnes");
 require("./conventions/etape22-candidatures");
+require("./conventions/etape23-transmission");

@@ -14,7 +14,7 @@ const {
 } = require("../middleware/upload");
 const campagnesController = require("../controllers/campagnes");
 const candidaturesController = require("../controllers/candidatures");
-
+const transmissionsController = require("../controllers/transmissions");
 const router = express.Router();
 
 // Lecture : admins (l'administration générale voit toutes les campagnes)
@@ -56,6 +56,13 @@ router.put(
   authentifier,
   exigerRole("admin"),
   campagnesController.annuler,
+);
+// Transmettre les CV sélectionnés à l'entreprise par e-mail.
+router.put(
+  "/:id/transmettre",
+  authentifier,
+  exigerRole("admin"),
+  transmissionsController.transmettre,
 );
 // Candidater : multipart (le CV dans « cv » et « message » facultatif).
 // gererErreurUpload en DERNIER : il répond aux erreurs du fichier et supprime le fichier si le contrôleur échoue.
