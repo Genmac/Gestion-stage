@@ -1,24 +1,36 @@
 
 // tests/conventions.test.js
-// Le fichier à lancer :  node --test tests/conventions.test.js
-// Il démarre le serveur, connecte les comptes du seed, puis déroule les étapes dans l'ordre.
+// Le fichier à lancer : node --test tests/conventions.test.js
+//
+// Il démarre le serveur, connecte les comptes du seed,
+// puis déroule les étapes dans l'ordre.
+//
 // Chaque étape remet la base à zéro avant ses tests.
-// Pour ajouter une étape : créer tests/conventions/etapeN-....js et ajouter UNE ligne require ci-dessous.
+// Pour ajouter une étape : créer le fichier correspondant
+// dans tests/conventions/ et ajouter UNE ligne require.
 
-// Les e-mails ne partent pas pendant les tests : à poser AVANT de charger le serveur (voir src/services/emails.js).
+// Les e-mails ne partent pas pendant les tests.
+// Cette variable doit être définie avant de charger le serveur.
 process.env.NODE_ENV = "test";
+
 const { before, after } = require("node:test");
 const aide = require("./conventions/aide");
 
+// Démarrage commun du serveur.
 before(async () => {
   aide.reinitialiserBase();
+
   await aide.demarrerServeur();
+
   await aide.connecterTous();
 });
 
+// Arrêt commun du serveur.
 after(async () => {
   await aide.arreterServeur();
 });
+
+// ===================== ÉTAPES EXISTANTES =====================
 
 require("./conventions/etape2-lecture");
 require("./conventions/etape3-a-traiter");
@@ -40,4 +52,7 @@ require("./conventions/etape19-deploiement");
 require("./conventions/etape20-emails");
 require("./conventions/etape21-campagnes");
 require("./conventions/etape22-candidatures");
+
+// ===================== C2 : TRANSMISSION DES CV =====================
+
 require("./conventions/etape23-transmission");

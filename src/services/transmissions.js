@@ -6,17 +6,50 @@ const { envoyerEmail } = require("./emails");
 
 const NOMBRE_MAX_CV = 20;
 
-// Le chemin du CV doit rester dans le dossier uploads/.
-function cheminCVValide(cheminEnBase) {
-  const dossierUploads = path.resolve("uploads") + path.sep;
-  const cheminComplet = path.resolve(cheminEnBase);
+// Vérifie que le chemin réel du CV reste dans uploads/.
+// realpath permet également de détecter un éventuel lien symbolique
+// qui pointerait vers un fichier situé en dehors de uploads/.
+async function trouverCheminCVValide(cheminEnBase) {
+  if (
+    typeof cheminEnBase !== "string" ||
+    cheminEnBase.trim() === ""
+  ) {
+    return null;
+  }
 
-  return cheminComplet.startsWith(dossierUploads)
-    ? cheminComplet
-    : null;
+  try {
+    const dossierUploads = await fs.promises.realpath(
+      path.resolve("uploads"),
+    );
+
+    const cheminDemande = path.resolve(cheminEnBase);
+    const cheminReel = await fs.promises.realpath(cheminDemande);
+
+    const relatif = path.relative(dossierUploads, cheminReel);
+
+    // Refuse le dossier uploads lui-même et tout chemin extérieur.
+    if (
+      relatif === "" ||
+      relatif === ".." ||
+      relatif.startsWith(".." + path.sep) ||
+      path.isAbsolute(relatif)
+    ) {
+      return null;
+    }
+
+    const informations = await fs.promises.stat(cheminReel);
+
+    if (!informations.isFile()) {
+      return null;
+    }
+
+    return cheminReel;
+  } catch (err) {
+    return null;
+  }
 }
 
-// Évite les caractères gênants dans le nom des pièces jointes.
+// Nettoie les noms utilisés dans les pièces jointes.
 function nettoyerNom(nom) {
   return String(nom || "")
     .normalize("NFC")
@@ -25,7 +58,7 @@ function nettoyerNom(nom) {
     .slice(0, 180);
 }
 
-// Construit un nom de CV lisible et unique.
+// Construit un nom lisible et unique pour chaque CV.
 function nomPieceJointe(candidature) {
   const prenom = nettoyerNom(candidature.prenom);
   const nom = nettoyerNom(candidature.nom);
@@ -33,20 +66,27 @@ function nomPieceJointe(candidature) {
   return `CV - ${prenom} ${nom} - candidature ${candidature.id}.pdf`;
 }
 
-// Transmet les CV sélectionnés.
-// L'envoi est effectué pendant que les lignes sont verrouillées :
-// deux demandes concurrentes ne peuvent pas transmettre les mêmes candidatures.
+// Transmet les CV sélectionnés à l'entreprise.
+//
+// Important : l'e-mail est envoyé AVANT le changement des statuts.
+// La transaction reste ouverte pendant l'envoi afin de verrouiller
+// les candidatures et d'empêcher une double transmission concurrente.
+//
+// Si l'e-mail échoue, le rollback garantit qu'aucun statut ne change.
 async function transmettreCandidatures(campagneId, candidatureIds) {
   const client = await db.getTransactionClient();
 
   try {
     await client.query("BEGIN");
 
-    // Verrouille la campagne et récupère l'adresse de l'entreprise.
+    // 1. Verrouiller la campagne et récupérer les informations de l'entreprise.
     const resultatCampagne = await client.query(
-      `SELECT c.id, c.titre, c.departement_id,
-              en.raison_sociale AS entreprise,
-              en.email AS entreprise_email
+      `SELECT
+         c.id,
+         c.titre,
+         c.departement_id,
+         en.raison_sociale AS entreprise,
+         en.email AS entreprise_email
        FROM campagnes c
        JOIN entreprises en ON en.id = c.entreprise_id
        WHERE c.id = $1
@@ -61,6 +101,7 @@ async function transmettreCandidatures(campagneId, candidatureIds) {
 
     const campagne = resultatCampagne.rows[0];
 
+    // 2. Vérifier que l'entreprise possède une adresse e-mail.
     if (
       typeof campagne.entreprise_email !== "string" ||
       campagne.entreprise_email.trim() === ""
@@ -69,11 +110,18 @@ async function transmettreCandidatures(campagneId, candidatureIds) {
       return { erreur: "ENTREPRISE_SANS_EMAIL" };
     }
 
-    // Verrouille les candidatures dans un ordre stable.
+    // 3. Récupérer et verrouiller les candidatures de cette campagne.
+    // Le tri garantit un ordre de verrouillage stable.
     const resultatCandidatures = await client.query(
-      `SELECT ca.id, ca.campagne_id, ca.etudiant_id,
-              ca.statut, ca.cv_chemin, ca.cv_mime_type,
-              u.nom, u.prenom
+      `SELECT
+         ca.id,
+         ca.campagne_id,
+         ca.etudiant_id,
+         ca.statut,
+         ca.cv_chemin,
+         ca.cv_mime_type,
+         u.nom,
+         u.prenom
        FROM candidatures ca
        JOIN utilisateurs u ON u.id = ca.etudiant_id
        WHERE ca.id = ANY($1::int[])
@@ -83,20 +131,28 @@ async function transmettreCandidatures(campagneId, candidatureIds) {
       [candidatureIds, campagneId],
     );
 
-    // Si une candidature est absente ou appartient à une autre campagne.
-    if (resultatCandidatures.rows.length !== candidatureIds.length) {
+    // Une candidature absente ou appartenant à une autre campagne
+    // provoque le refus de toute la transmission.
+    if (
+      resultatCandidatures.rows.length !== candidatureIds.length
+    ) {
       await client.query("ROLLBACK");
       return { erreur: "CANDIDATURE_INVALIDE" };
     }
 
     const candidatures = resultatCandidatures.rows;
 
-    // Une candidature déjà transmise ou dont le statut a changé est refusée.
-    if (candidatures.some((c) => c.statut !== "envoyee")) {
+    // 4. Toutes les candidatures doivent encore être transmissibles.
+    if (
+      candidatures.some(
+        (candidature) => candidature.statut !== "envoyee",
+      )
+    ) {
       await client.query("ROLLBACK");
       return { erreur: "CANDIDATURE_NON_TRANSMISSIBLE" };
     }
 
+    // 5. Vérifier les CV et préparer les pièces jointes.
     const piecesJointes = [];
 
     for (const candidature of candidatures) {
@@ -105,35 +161,25 @@ async function transmettreCandidatures(campagneId, candidatureIds) {
         return { erreur: "CV_INVALIDE" };
       }
 
-      const chemin = cheminCVValide(candidature.cv_chemin);
+      const chemin = await trouverCheminCVValide(
+        candidature.cv_chemin,
+      );
 
       if (chemin === null) {
         await client.query("ROLLBACK");
         return { erreur: "CV_INDISPONIBLE" };
       }
 
-      let informations;
-
-      try {
-        informations = await fs.promises.stat(chemin);
-      } catch (err) {
-        await client.query("ROLLBACK");
-        return { erreur: "CV_INDISPONIBLE" };
-      }
-
-      if (!informations.isFile()) {
-        await client.query("ROLLBACK");
-        return { erreur: "CV_INDISPONIBLE" };
-      }
-
       piecesJointes.push({
         nom: nomPieceJointe(candidature),
-        chemin: chemin,
+        chemin,
       });
     }
 
+    // 6. Construire le contenu de l'e-mail.
     const nomsEtudiants = candidatures.map(
-      (c) => `${c.prenom} ${c.nom}`,
+      (candidature) =>
+        `${candidature.prenom} ${candidature.nom}`,
     );
 
     const objet = `Candidatures - ${campagne.titre}`;
@@ -148,8 +194,9 @@ async function transmettreCandidatures(campagneId, candidatureIds) {
       nomsEtudiants.map((nom) => `- ${nom}`).join("\n") +
       `\n\nCordialement,\nL'administration.`;
 
-    // Ici, contrairement aux autres fonctionnalités, l'e-mail est obligatoire.
-    // Un échec provoque un rollback : aucun statut n'est modifié.
+    // 7. Envoyer UN SEUL e-mail avec TOUS les CV.
+    // Cette fonctionnalité est une exception à la règle habituelle
+    // du projet : l'envoi doit réussir avant de modifier les statuts.
     const emailEnvoye = await envoyerEmail({
       destinataires: campagne.entreprise_email.trim(),
       objet,
@@ -162,7 +209,7 @@ async function transmettreCandidatures(campagneId, candidatureIds) {
       return { erreur: "ECHEC_EMAIL" };
     }
 
-    // L'envoi a réussi : on passe les candidatures à « transmise ».
+    // 8. L'e-mail a été envoyé : mettre les candidatures à jour.
     const resultatMaj = await client.query(
       `UPDATE candidatures
        SET statut = 'transmise',
@@ -174,24 +221,33 @@ async function transmettreCandidatures(campagneId, candidatureIds) {
       [campagneId, candidatureIds],
     );
 
+    // Sécurité supplémentaire : toutes les candidatures doivent
+    // avoir été effectivement mises à jour.
     if (resultatMaj.rowCount !== candidatureIds.length) {
       throw new Error(
         "Le nombre de candidatures mises à jour est incorrect.",
       );
     }
 
+    // 9. Valider la transaction.
     await client.query("COMMIT");
 
     return {
       campagne,
-      candidatures: candidatures.map((c) => ({
-        id: c.id,
-        etudiant_id: c.etudiant_id,
-      })),
-      nombre: candidatures.length,
+      candidatures: resultatMaj.rows,
+      nombre: resultatMaj.rowCount,
     };
   } catch (err) {
-    await client.query("ROLLBACK");
+    // Préserver l'erreur initiale même si le rollback échoue.
+    try {
+      await client.query("ROLLBACK");
+    } catch (erreurRollback) {
+      console.error(
+        "Erreur pendant le rollback de la transmission :",
+        erreurRollback.message,
+      );
+    }
+
     throw err;
   } finally {
     client.release();
