@@ -37,3 +37,4 @@ require("./conventions/etape17-stages-annules");
 require("./conventions/etape18-rappels");
 require("./conventions/etape19-deploiement");
 require("./conventions/etape20-emails");
+require("./conventions/etape21-campagnes");
