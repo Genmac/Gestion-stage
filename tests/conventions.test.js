@@ -53,7 +53,14 @@ require("./conventions/etape20-emails");
 require("./conventions/etape21-campagnes");
 require("./conventions/etape22-candidatures");
 
+// ===================== B6 : RETENIR / NE PAS RETENIR =====================
+
+require("./conventions/etape23-retenir");
+
 // ===================== C2 : TRANSMISSION DES CV =====================
 
-require("./conventions/etape23-transmission");
-require("./conventions/etape23-retenir");
+require("./conventions/etape24-transmission");
+
+// ===================== C3 : INTERFACE DE TRANSMISSION =====================
+
+require("./conventions/etape25-interface-transmission");
