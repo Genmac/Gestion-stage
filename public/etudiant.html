@@ -27,8 +27,14 @@
         >
           <div class="flex items-center gap-3">
             <div class="inline-flex items-center gap-2">
-              <img src="images/embleme-uam.png" alt="Logo de l'Université Amadou Mahtar Mbow" class="h-8 w-auto rounded-sm">
-              <span class="font-headline text-label-lg text-accent">Polytech Diamniadio</span>
+              <img
+                src="images/embleme-uam.png"
+                alt="Logo de l'Université Amadou Mahtar Mbow"
+                class="h-8 w-auto rounded-sm"
+              />
+              <span class="font-headline text-label-lg text-accent"
+                >Polytech Diamniadio</span
+              >
             </div>
             <span class="text-border-strong hidden sm:inline">/</span>
             <span
@@ -190,41 +196,73 @@
                 <div
                   class="w-8 h-8 rounded border border-border-subtle bg-surface flex items-center justify-center text-primary-dark shrink-0"
                 >
-                  <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">business</span>
+                  <span
+                    class="material-symbols-outlined text-headline-sm"
+                    aria-hidden="true"
+                    >business</span
+                  >
                 </div>
                 <div class="min-w-0">
-                  <p class="font-label text-label-sm text-text-secondary">Entreprise</p>
-                  <p id="info-entreprise" class="font-label text-label-md text-text-primary tabular-nums"></p>
+                  <p class="font-label text-label-sm text-text-secondary">
+                    Entreprise
+                  </p>
+                  <p
+                    id="info-entreprise"
+                    class="font-label text-label-md text-text-primary tabular-nums"
+                  ></p>
                 </div>
               </div>
               <div class="flex items-center gap-2.5">
                 <div
                   class="w-8 h-8 rounded border border-border-subtle bg-surface flex items-center justify-center text-primary-dark shrink-0"
                 >
-                  <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">date_range</span>
+                  <span
+                    class="material-symbols-outlined text-headline-sm"
+                    aria-hidden="true"
+                    >date_range</span
+                  >
                 </div>
                 <div class="min-w-0">
-                  <p class="font-label text-label-sm text-text-secondary">Période</p>
-                  <p id="info-periode" class="font-label text-label-md text-text-primary tabular-nums"></p>
+                  <p class="font-label text-label-sm text-text-secondary">
+                    Période
+                  </p>
+                  <p
+                    id="info-periode"
+                    class="font-label text-label-md text-text-primary tabular-nums"
+                  ></p>
                 </div>
               </div>
               <div class="flex items-center gap-2.5">
                 <div
                   class="w-8 h-8 rounded border border-border-subtle bg-surface flex items-center justify-center text-primary-dark shrink-0"
                 >
-                  <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">supervisor_account</span>
+                  <span
+                    class="material-symbols-outlined text-headline-sm"
+                    aria-hidden="true"
+                    >supervisor_account</span
+                  >
                 </div>
                 <div class="min-w-0">
-                  <p class="font-label text-label-sm text-text-secondary">Encadrant</p>
-                  <p id="info-encadrant" class="font-label text-label-md text-text-primary tabular-nums"></p>
+                  <p class="font-label text-label-sm text-text-secondary">
+                    Encadrant
+                  </p>
+                  <p
+                    id="info-encadrant"
+                    class="font-label text-label-md text-text-primary tabular-nums"
+                  ></p>
                 </div>
               </div>
             </div>
 
             <div class="flex flex-col gap-3">
-              <div class="flex items-center justify-between font-label text-label-sm">
+              <div
+                class="flex items-center justify-between font-label text-label-sm"
+              >
                 <span class="text-text-secondary">Progression du stage</span>
-                <span id="progression-compteur" class="text-primary-dark tabular-nums"></span>
+                <span
+                  id="progression-compteur"
+                  class="text-primary-dark tabular-nums"
+                ></span>
               </div>
               <!-- Les 5 étapes sont fabriquées par haut-de-page.js -->
               <div
@@ -238,27 +276,31 @@
                c'est la salutation qui fixe la hauteur, et la liste défile si les actions sont nombreuses.
                Sur petit écran (cartes l'une sous l'autre), la liste est limitée à max-h-80 et défile aussi. -->
           <div class="relative">
-          <article
-            class="lg:absolute lg:inset-0 bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4"
-          >
-            <header class="flex items-center justify-between gap-2 shrink-0">
-              <div class="flex items-center gap-2">
-                <span class="material-symbols-outlined text-accent text-headline-md" aria-hidden="true">task_alt</span>
-                <h2 class="font-headline text-headline-sm text-text-primary">
-                  Actions à faire
-                </h2>
-              </div>
-              <span
-                id="compteur-actions"
-                class="px-2 py-0.5 rounded-full bg-accent-tint text-accent-dark font-label text-label-sm tabular-nums"
-                >0</span
-              >
-            </header>
-            <div
-              id="liste-actions"
-              class="flex flex-col gap-3 min-h-0 flex-1 max-h-80 lg:max-h-none overflow-y-auto pr-1"
-            ></div>
-          </article>
+            <article
+              class="lg:absolute lg:inset-0 bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4"
+            >
+              <header class="flex items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2">
+                  <span
+                    class="material-symbols-outlined text-accent text-headline-md"
+                    aria-hidden="true"
+                    >task_alt</span
+                  >
+                  <h2 class="font-headline text-headline-sm text-text-primary">
+                    Actions à faire
+                  </h2>
+                </div>
+                <span
+                  id="compteur-actions"
+                  class="px-2 py-0.5 rounded-full bg-accent-tint text-accent-dark font-label text-label-sm tabular-nums"
+                  >0</span
+                >
+              </header>
+              <div
+                id="liste-actions"
+                class="flex flex-col gap-3 min-h-0 flex-1 max-h-80 lg:max-h-none overflow-y-auto pr-1"
+              ></div>
+            </article>
           </div>
         </section>
 
@@ -275,7 +317,11 @@
               data-onglet="vue-ensemble"
               class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
             >
-              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">dashboard</span>
+              <span
+                class="material-symbols-outlined text-headline-sm"
+                aria-hidden="true"
+                >dashboard</span
+              >
               Vue d'ensemble
             </button>
             <button
@@ -284,7 +330,11 @@
               data-onglet="obtenir-stage"
               class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
             >
-              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">work_outline</span>
+              <span
+                class="material-symbols-outlined text-headline-sm"
+                aria-hidden="true"
+                >work_outline</span
+              >
               Obtenir un stage
             </button>
             <button
@@ -293,7 +343,11 @@
               data-onglet="convention"
               class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
             >
-              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">description</span>
+              <span
+                class="material-symbols-outlined text-headline-sm"
+                aria-hidden="true"
+                >description</span
+              >
               Convention
             </button>
             <button
@@ -302,7 +356,11 @@
               data-onglet="mon-stage"
               class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
             >
-              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">laptop_mac</span>
+              <span
+                class="material-symbols-outlined text-headline-sm"
+                aria-hidden="true"
+                >laptop_mac</span
+              >
               Mon stage
             </button>
             <button
@@ -311,7 +369,11 @@
               data-onglet="fin-de-stage"
               class="inline-flex items-center gap-2 pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap"
             >
-              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">assignment_turned_in</span>
+              <span
+                class="material-symbols-outlined text-headline-sm"
+                aria-hidden="true"
+                >assignment_turned_in</span
+              >
               Fin de stage
             </button>
           </div>
@@ -486,183 +548,61 @@
                       id="bouton-creer-convention"
                       class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark"
                     >
-                      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">description</span>
-                      <span id="bouton-creer-convention-texte">Créer ma convention</span>
+                      <span
+                        class="material-symbols-outlined text-label-lg"
+                        aria-hidden="true"
+                        >description</span
+                      >
+                      <span id="bouton-creer-convention-texte"
+                        >Créer ma convention</span
+                      >
                     </button>
                   </div>
                 </article>
               </div>
             </div>
 
-            <!-- Campagnes ouvertes : PARCOURS 2 ET 3, gardées affichées SANS interaction (boutons grisés, aucun JS) -->
+            <!-- Campagnes ouvertes et mes candidatures : remplies par js/etudiant/campagnes.js -->
             <div class="flex flex-col gap-4">
               <h3 class="font-headline text-headline-sm text-text-primary">
                 Campagnes ouvertes
               </h3>
-              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                <article
-                  class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col justify-between gap-4"
-                >
-                  <div class="flex flex-col gap-2">
-                    <div class="flex items-center justify-between gap-2">
-                      <span
-                        class="px-2.5 py-0.5 rounded-full bg-primary-tint text-primary-dark font-label text-label-sm"
-                        >Offre d'entreprise</span
-                      >
-                      <span
-                        class="font-label text-label-sm text-accent-dark tabular-nums"
-                        >J-6 (18 mai)</span
-                      >
-                    </div>
-                    <h4
-                      class="font-headline text-headline-sm text-text-primary"
-                    >
-                      Stagiaire Cloud &amp; DevOps — Orange Digital Center
-                    </h4>
-                    <p class="font-body text-body-sm text-text-secondary">
-                      Filières : Génie Logiciel, Réseaux &amp; Télécoms · 3
-                      places
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled
-                    class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2 rounded bg-accent text-on-accent font-label text-label-md disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <span class="material-symbols-outlined text-label-lg" aria-hidden="true">send</span>
-                    Candidater
-                  </button>
-                </article>
+              <p
+                id="note-campagnes-stage"
+                class="hidden px-4 py-3 rounded border border-border-subtle bg-surface-muted font-body text-body-sm text-text-secondary"
+              >
+                Vous avez déjà un stage cette année : vous pouvez suivre vos
+                candidatures, mais vous ne pouvez plus candidater.
+              </p>
+              <div
+                id="liste-campagnes-ouvertes"
+                class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
+              ></div>
+              <p
+                id="message-campagnes-ouvertes"
+                class="hidden bg-surface rounded-lg border border-border-subtle p-6 shadow-sm font-body text-body-md text-text-secondary"
+              >
+                Aucune campagne ouverte pour le moment. Vous serez prévenu(e)
+                quand le département en publiera une.
+              </p>
+            </div>
 
-                <article
-                  class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col justify-between gap-4"
-                >
-                  <div class="flex flex-col gap-2">
-                    <div class="flex items-center justify-between gap-2">
-                      <span
-                        class="px-2.5 py-0.5 rounded-full bg-accent-tint text-accent-dark font-label text-label-sm"
-                        >Envoi de CV</span
-                      >
-                      <span
-                        class="font-label text-label-sm text-text-secondary tabular-nums"
-                        >J-12 (24 mai)</span
-                      >
-                    </div>
-                    <h4
-                      class="font-headline text-headline-sm text-text-primary"
-                    >
-                      Vivier Fintech &amp; Data Dakar — Promo 2026
-                    </h4>
-                    <p class="font-body text-body-sm text-text-secondary">
-                      Filières : DIC2 toutes spécialités · 10 places
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled
-                    class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2 rounded bg-accent text-on-accent font-label text-label-md disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <span class="material-symbols-outlined text-label-lg" aria-hidden="true">upload_file</span>
-                    Déposer mon CV
-                  </button>
-                </article>
-
-                <article
-                  class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col justify-between gap-4"
-                >
-                  <div class="flex flex-col gap-2">
-                    <div class="flex items-center justify-between gap-2">
-                      <span
-                        class="px-2.5 py-0.5 rounded-full bg-primary-tint text-primary-dark font-label text-label-sm"
-                        >Offre d'entreprise</span
-                      >
-                      <span
-                        class="font-label text-label-sm text-text-secondary tabular-nums"
-                        >10 mai</span
-                      >
-                    </div>
-                    <h4
-                      class="font-headline text-headline-sm text-text-primary"
-                    >
-                      Analyste Données Junior — Baobab Tech
-                    </h4>
-                    <p class="font-body text-body-sm text-text-secondary">
-                      Filières : Génie Logiciel · 2 places
-                    </p>
-                  </div>
-                  <div>
-                    <span
-                      class="inline-flex items-center px-3 py-1 rounded-full bg-status-in-progress-bg text-status-in-progress-text font-label text-label-sm"
-                      >Candidature envoyée</span
-                    >
-                  </div>
-                </article>
-
-                <article
-                  class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col justify-between gap-4"
-                >
-                  <div class="flex flex-col gap-2">
-                    <div class="flex items-center justify-between gap-2">
-                      <span
-                        class="px-2.5 py-0.5 rounded-full bg-primary-tint text-primary-dark font-label text-label-sm"
-                        >Offre d'entreprise</span
-                      >
-                      <span
-                        class="font-label text-label-sm text-text-secondary tabular-nums"
-                        >05 mai</span
-                      >
-                    </div>
-                    <h4
-                      class="font-headline text-headline-sm text-text-primary"
-                    >
-                      Développeur API Backend — Sonatel
-                    </h4>
-                    <p class="font-body text-body-sm text-text-secondary">
-                      Filières : Génie Logiciel · 3 places
-                    </p>
-                  </div>
-                  <div>
-                    <span
-                      class="inline-flex items-center px-3 py-1 rounded-full bg-status-validated-bg text-status-validated-text font-label text-label-sm"
-                      >Retenu</span
-                    >
-                  </div>
-                </article>
-
-                <article
-                  class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex flex-col justify-between gap-4"
-                >
-                  <div class="flex flex-col gap-2">
-                    <div class="flex items-center justify-between gap-2">
-                      <span
-                        class="px-2.5 py-0.5 rounded-full bg-accent-tint text-accent-dark font-label text-label-sm"
-                        >Envoi de CV</span
-                      >
-                      <span
-                        class="font-label text-label-sm text-text-secondary tabular-nums"
-                        >28 avril</span
-                      >
-                    </div>
-                    <h4
-                      class="font-headline text-headline-sm text-text-primary"
-                    >
-                      Développeur Mobile Flutter — Wari
-                    </h4>
-                    <p class="font-body text-body-sm text-text-secondary">
-                      Filières : Génie Logiciel · 1 place
-                    </p>
-                  </div>
-                  <div>
-                    <span
-                      class="inline-flex items-center px-3 py-1 rounded-full bg-status-refused-bg text-status-refused-text font-label text-label-sm"
-                      >Non retenu</span
-                    >
-                  </div>
-                </article>
-              </div>
+            <div class="flex flex-col gap-4">
+              <h3 class="font-headline text-headline-sm text-text-primary">
+                Mes candidatures
+              </h3>
+              <div
+                id="liste-mes-candidatures"
+                class="flex flex-col gap-3"
+              ></div>
+              <p
+                id="message-mes-candidatures"
+                class="hidden bg-surface rounded-lg border border-border-subtle p-6 shadow-sm font-body text-body-md text-text-secondary"
+              >
+                Vous n'avez pas encore candidaté.
+              </p>
             </div>
           </div>
-
           <!-- ============ CONVENTION ============ -->
           <div
             id="onglet-convention"
@@ -696,7 +636,11 @@
                   id="convention-creer"
                   class="inline-flex items-center gap-1.5 hidden px-3.5 py-2 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark"
                 >
-                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">add</span>
+                  <span
+                    class="material-symbols-outlined text-label-lg"
+                    aria-hidden="true"
+                    >add</span
+                  >
                   Créer ma convention
                 </button>
                 <button
@@ -704,7 +648,11 @@
                   id="convention-modifier"
                   class="inline-flex items-center gap-1.5 hidden px-3.5 py-2 rounded bg-surface border border-border-strong font-label text-label-md text-text-primary hover:bg-surface-muted"
                 >
-                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+                  <span
+                    class="material-symbols-outlined text-label-lg"
+                    aria-hidden="true"
+                    >edit</span
+                  >
                   Modifier le brouillon
                 </button>
                 <button
@@ -712,7 +660,11 @@
                   id="convention-pdf"
                   class="inline-flex items-center gap-1.5 hidden px-3.5 py-2 rounded bg-surface border border-border-strong font-label text-label-md text-text-primary hover:bg-surface-muted"
                 >
-                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
+                  <span
+                    class="material-symbols-outlined text-label-lg"
+                    aria-hidden="true"
+                    >download</span
+                  >
                   Télécharger le PDF
                 </button>
                 <button
@@ -720,7 +672,11 @@
                   id="convention-scan"
                   class="inline-flex items-center gap-1.5 hidden px-3.5 py-2 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark"
                 >
-                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">upload_file</span>
+                  <span
+                    class="material-symbols-outlined text-label-lg"
+                    aria-hidden="true"
+                    >upload_file</span
+                  >
                   Déposer la convention signée
                 </button>
               </div>
@@ -784,15 +740,24 @@
                 </h3>
                 <p class="font-body text-body-sm text-text-secondary">
                   Sujet :
-                  <strong id="convention-resume-sujet" class="text-text-primary"></strong>
+                  <strong
+                    id="convention-resume-sujet"
+                    class="text-text-primary"
+                  ></strong>
                 </p>
                 <div class="font-body text-body-sm text-text-secondary">
                   Missions :
-                  <p id="convention-resume-missions" class="mt-1 text-text-primary whitespace-pre-line"></p>
+                  <p
+                    id="convention-resume-missions"
+                    class="mt-1 text-text-primary whitespace-pre-line"
+                  ></p>
                 </div>
                 <p class="font-body text-body-sm text-text-secondary">
                   Gratification :
-                  <strong id="convention-resume-gratification" class="text-text-primary"></strong>
+                  <strong
+                    id="convention-resume-gratification"
+                    class="text-text-primary"
+                  ></strong>
                 </p>
               </div>
             </div>
@@ -1181,7 +1146,11 @@
               id="declarer-envoyer"
               class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-50"
             >
-              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">send</span>
+              <span
+                class="material-symbols-outlined text-label-lg"
+                aria-hidden="true"
+                >send</span
+              >
               Déclarer mon stage
             </button>
           </footer>
@@ -1351,7 +1320,11 @@
               id="proposer-envoyer"
               class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-50"
             >
-              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">send</span>
+              <span
+                class="material-symbols-outlined text-label-lg"
+                aria-hidden="true"
+                >send</span
+              >
               Proposer
             </button>
           </footer>
@@ -1653,7 +1626,11 @@
               id="convention-brouillon"
               class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted"
             >
-              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">save</span>
+              <span
+                class="material-symbols-outlined text-label-lg"
+                aria-hidden="true"
+                >save</span
+              >
               Enregistrer le brouillon
             </button>
             <div class="flex items-center gap-2.5">
@@ -1662,7 +1639,11 @@
                 id="convention-precedent"
                 class="inline-flex items-center gap-1.5 hidden px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
               >
-                <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_back</span>
+                <span
+                  class="material-symbols-outlined text-label-lg"
+                  aria-hidden="true"
+                  >arrow_back</span
+                >
                 Précédent
               </button>
               <button
@@ -1670,7 +1651,11 @@
                 id="convention-suivant"
                 class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark"
               >
-                <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
+                <span
+                  class="material-symbols-outlined text-label-lg"
+                  aria-hidden="true"
+                  >arrow_forward</span
+                >
                 Suivant
               </button>
               <button
@@ -1678,7 +1663,11 @@
                 id="convention-soumettre"
                 class="inline-flex items-center gap-1.5 hidden px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-50"
               >
-                <span class="material-symbols-outlined text-label-lg" aria-hidden="true">send</span>
+                <span
+                  class="material-symbols-outlined text-label-lg"
+                  aria-hidden="true"
+                  >send</span
+                >
                 Soumettre la convention
               </button>
             </div>
@@ -1781,8 +1770,207 @@
               id="depot-envoyer"
               class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-50"
             >
-              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">upload_file</span>
+              <span
+                class="material-symbols-outlined text-label-lg"
+                aria-hidden="true"
+                >upload_file</span
+              >
               Déposer
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- Candidater / Déposer mon CV : remplie par js/etudiant/campagnes.js (le message ne sert que pour une offre) -->
+    <div
+      id="fenetre-candidater"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="candidater-titre"
+        class="fenetre-centree bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-xl overflow-hidden my-4"
+      >
+        <header
+          class="px-6 py-4 border-b border-border-subtle flex items-start justify-between gap-4"
+        >
+          <div>
+            <h2
+              id="candidater-titre"
+              class="font-headline text-headline-md text-text-primary"
+            >
+              Candidater
+            </h2>
+            <p
+              id="candidater-sous-titre"
+              class="font-body text-body-sm text-text-secondary"
+            ></p>
+          </div>
+          <button
+            type="button"
+            data-fermer-fenetre
+            aria-label="Fermer"
+            class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted"
+          >
+            <span
+              class="material-symbols-outlined text-headline-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+
+        <form id="formulaire-candidater" novalidate>
+          <div class="p-6 flex flex-col gap-5">
+            <div
+              role="alert"
+              class="hidden px-4 py-3 rounded border font-body text-body-sm"
+            ></div>
+            <p class="font-body text-body-sm text-text-secondary">
+              Votre CV est lu par l'administration de votre département, qui le
+              transmet à l'entreprise si besoin. Il doit être au format PDF (10
+              Mo au plus).
+            </p>
+
+            <label
+              for="candidater-fichier"
+              class="border-2 border-dashed border-primary rounded-lg p-6 bg-primary-tint/40 flex flex-col items-center text-center gap-2 cursor-pointer hover:bg-primary-tint focus-within:ring-2 focus-within:ring-primary"
+            >
+              <span
+                class="material-symbols-outlined text-primary-dark text-headline-lg"
+                aria-hidden="true"
+                >cloud_upload</span
+              >
+              <span class="font-label text-label-lg text-text-primary"
+                >Choisir mon CV (PDF)</span
+              >
+              <span
+                id="candidater-nom-fichier"
+                class="font-body text-body-sm text-text-secondary"
+                >Aucun fichier choisi</span
+              >
+              <input
+                id="candidater-fichier"
+                type="file"
+                accept=".pdf,application/pdf"
+                class="sr-only"
+              />
+            </label>
+
+            <div id="candidater-bloc-message" class="flex flex-col gap-1.5">
+              <label
+                for="candidater-message"
+                class="font-label text-label-md text-text-primary"
+                >Message de motivation (facultatif)</label
+              >
+              <textarea
+                id="candidater-message"
+                rows="4"
+                maxlength="2000"
+                class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+              ></textarea>
+            </div>
+          </div>
+
+          <footer
+            class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3"
+          >
+            <button
+              type="button"
+              data-fermer-fenetre
+              class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              id="candidater-envoyer"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-50"
+            >
+              <span
+                class="material-symbols-outlined text-label-lg"
+                aria-hidden="true"
+                >send</span
+              >
+              <span id="candidater-envoyer-texte">Envoyer ma candidature</span>
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- Confirmation avant de retirer une candidature -->
+    <div
+      id="fenetre-retirer-candidature"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-retirer-candidature"
+        class="fenetre-centree bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-md overflow-hidden"
+      >
+        <header
+          class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4"
+        >
+          <h2
+            id="titre-retirer-candidature"
+            class="font-headline text-headline-md text-text-primary"
+          >
+            Retirer ma candidature ?
+          </h2>
+          <button
+            type="button"
+            data-fermer-fenetre
+            aria-label="Fermer"
+            class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted"
+          >
+            <span
+              class="material-symbols-outlined text-headline-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+
+        <form id="formulaire-retirer-candidature" novalidate>
+          <div class="p-6 flex flex-col gap-4">
+            <div
+              role="alert"
+              class="hidden px-4 py-3 rounded border font-body text-body-sm"
+            ></div>
+            <p class="font-body text-body-md text-text-primary">
+              <strong id="retirer-candidature-nom"></strong>
+            </p>
+            <p class="font-body text-body-md text-text-secondary">
+              Votre candidature sera retirée. Vous pourrez candidater de nouveau
+              tant que la campagne est ouverte.
+            </p>
+          </div>
+
+          <footer
+            class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3"
+          >
+            <button
+              type="button"
+              data-fermer-fenetre
+              class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              id="retirer-candidature-confirmer"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-status-refused-text text-white font-label text-label-lg hover:opacity-90 disabled:opacity-50"
+            >
+              <span
+                class="material-symbols-outlined text-label-lg"
+                aria-hidden="true"
+                >undo</span
+              >
+              Retirer
             </button>
           </footer>
         </form>
@@ -1854,7 +2042,11 @@
               id="retirer-confirmer"
               class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-status-refused-text text-white font-label text-label-lg hover:opacity-90 disabled:opacity-50"
             >
-              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>
+              <span
+                class="material-symbols-outlined text-label-lg"
+                aria-hidden="true"
+                >delete</span
+              >
               Retirer
             </button>
           </footer>
