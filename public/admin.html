@@ -720,7 +720,7 @@
             </p>
           </section>
 
-          <!-- ===== ONGLET : campagnes (parcours 2 et 3 : affiché, sans interaction) ===== -->
+          <!-- ===== ONGLET : campagnes (offres d'entreprise et envois de CV) : rempli par js/admin/campagnes.js ===== -->
           <section
             id="onglet-campagnes"
             role="tabpanel"
@@ -736,12 +736,36 @@
                 <h2 class="font-headline text-headline-lg text-text-primary">
                   Campagnes de stage
                 </h2>
+                <span
+                  id="compteur-liste-campagnes"
+                  class="px-2.5 py-0.5 rounded-full bg-surface-muted text-text-secondary font-label text-label-md tabular-nums"
+                  >0</span
+                >
               </div>
               <div class="flex flex-wrap items-center gap-2">
+                <select
+                  id="filtre-type-campagne"
+                  aria-label="Filtrer par type"
+                  class="px-3.5 py-2 rounded border border-border-strong font-body text-body-md"
+                >
+                  <option value="">Tous les types</option>
+                  <option value="offre">Offres d'entreprise</option>
+                  <option value="envoi_cv">Envois de CV</option>
+                </select>
+                <select
+                  id="filtre-statut-campagne"
+                  aria-label="Filtrer par statut"
+                  class="px-3.5 py-2 rounded border border-border-strong font-body text-body-md"
+                >
+                  <option value="">Tous les statuts</option>
+                  <option value="ouverte">Ouvertes</option>
+                  <option value="fermee">Fermées</option>
+                  <option value="annulee">Annulées</option>
+                </select>
                 <button
                   type="button"
-                  disabled
-                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60 opacity-60 cursor-not-allowed"
+                  id="bouton-nouvelle-campagne"
+                  class="ecriture inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60"
                 >
                   <span
                     class="material-symbols-outlined text-label-lg"
@@ -751,24 +775,16 @@
                 </button>
               </div>
             </div>
-            <article
-              class="bg-surface rounded-lg border border-border-subtle shadow-sm p-8 flex flex-col items-center gap-3 text-center"
+            <div
+              id="liste-campagnes"
+              class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch"
+            ></div>
+            <p
+              id="message-campagnes"
+              class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary bg-surface rounded-lg border border-border-subtle shadow-sm"
             >
-              <span
-                class="material-symbols-outlined text-text-secondary text-display-lg"
-                aria-hidden="true"
-                >campaign</span
-              >
-              <p class="font-headline text-headline-sm text-text-primary">
-                Les campagnes de stage arriveront avec les parcours 2 et 3
-              </p>
-              <p class="font-body text-body-md text-text-secondary max-w-xl">
-                Aujourd'hui, chaque étudiant trouve son stage lui-même et le
-                déclare sur la plateforme (parcours 1, initiative étudiante).
-                Les campagnes, les offres et les candidatures ne sont pas encore
-                disponibles.
-              </p>
-            </article>
+              Aucune campagne à afficher.
+            </p>
           </section>
 
           <!-- ===== ONGLET : entreprises (communes à l'école) ===== -->
@@ -3745,6 +3761,364 @@
                 aria-hidden="true"
                 >save</span
               ><span id="bouton-salle-texte">Enregistrer</span>
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- ===== Campagnes : détail, formulaire, « Retenir » (remplies par js/admin/campagnes.js) =====
+       L'ordre compte : une fenêtre placée plus bas s'affiche au-dessus. Le formulaire et « Retenir » s'ouvrent depuis le détail. -->
+    <div
+      id="fenetre-detail-campagne"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-detail-campagne"
+        class="fenetre-centree bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-3xl overflow-hidden my-4"
+      >
+        <header
+          class="px-6 py-4 border-b border-border-subtle flex items-start justify-between gap-4"
+        >
+          <div>
+            <h2
+              id="titre-detail-campagne"
+              class="font-headline text-headline-md text-text-primary"
+            >
+              Campagne
+            </h2>
+            <p
+              id="sous-titre-detail-campagne"
+              class="font-body text-body-sm text-text-secondary"
+            ></p>
+          </div>
+          <button
+            type="button"
+            data-fermer-fenetre
+            aria-label="Fermer"
+            class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted"
+          >
+            <span
+              class="material-symbols-outlined text-headline-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+        <div class="p-6 flex flex-col gap-5">
+          <div
+            id="alerte-detail-campagne"
+            role="alert"
+            class="hidden px-4 py-3 rounded border font-body text-body-sm"
+          ></div>
+          <div id="contenu-detail-campagne" class="flex flex-col gap-3"></div>
+          <div
+            id="actions-detail-campagne"
+            class="ecriture flex flex-wrap items-center gap-2 pt-4 border-t border-border-subtle"
+          ></div>
+          <section class="flex flex-col gap-3">
+            <h3
+              class="font-headline text-headline-sm text-text-primary flex items-center gap-2"
+            >
+              <span
+                class="material-symbols-outlined text-accent text-headline-md"
+                aria-hidden="true"
+                >groups</span
+              >Candidatures
+              <span
+                id="compteur-candidatures-campagne"
+                class="px-2.5 py-0.5 rounded-full bg-surface-muted text-text-secondary font-label text-label-md tabular-nums"
+                >0</span
+              >
+            </h3>
+            <div
+              id="liste-candidatures-campagne"
+              class="flex flex-col gap-2"
+            ></div>
+          </section>
+          <!-- Zone de C : la transmission des CV à l'entreprise (js/admin/campagne-transmission.js). Laissée vide par B. -->
+          <div id="zone-transmission-campagne"></div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="fenetre-campagne"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-campagne"
+        class="fenetre-centree bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-2xl overflow-hidden my-4"
+      >
+        <header
+          class="px-6 py-4 border-b border-border-subtle flex items-start justify-between gap-4"
+        >
+          <div>
+            <h2
+              id="titre-campagne"
+              class="font-headline text-headline-md text-text-primary"
+            >
+              Nouvelle campagne
+            </h2>
+            <p
+              id="sous-titre-campagne"
+              class="font-body text-body-sm text-text-secondary"
+            ></p>
+          </div>
+          <button
+            type="button"
+            data-fermer-fenetre
+            aria-label="Fermer"
+            class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted"
+          >
+            <span
+              class="material-symbols-outlined text-headline-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+        <form id="formulaire-campagne">
+          <div class="p-6 flex flex-col gap-4">
+            <div
+              id="alerte-campagne"
+              role="alert"
+              class="hidden px-4 py-3 rounded border font-body text-body-sm"
+            ></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="champ-type-campagne"
+                  class="font-label text-label-md text-text-primary"
+                  >Type</label
+                >
+                <select
+                  id="champ-type-campagne"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md disabled:bg-surface-muted"
+                >
+                  <option value="offre">Offre d'entreprise</option>
+                  <option value="envoi_cv">Envoi de CV</option>
+                </select>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="champ-entreprise-campagne"
+                  class="font-label text-label-md text-text-primary"
+                  >Entreprise</label
+                >
+                <select
+                  id="champ-entreprise-campagne"
+                  required
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md disabled:bg-surface-muted"
+                ></select>
+              </div>
+            </div>
+            <p
+              id="aide-type-campagne"
+              class="hidden font-body text-body-sm text-text-secondary"
+            >
+              Le type et l'entreprise ne peuvent plus changer une fois la
+              campagne créée.
+            </p>
+            <div class="flex flex-col gap-1.5">
+              <label
+                for="champ-titre-campagne"
+                class="font-label text-label-md text-text-primary"
+                >Titre</label
+              >
+              <input
+                id="champ-titre-campagne"
+                type="text"
+                maxlength="150"
+                required
+                placeholder="Développeur web, stage de 6 mois"
+                class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+              />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label
+                for="champ-description-campagne"
+                class="font-label text-label-md text-text-primary"
+                >Description</label
+              >
+              <textarea
+                id="champ-description-campagne"
+                rows="4"
+                maxlength="5000"
+                class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+              ></textarea>
+            </div>
+            <fieldset class="flex flex-col gap-1.5">
+              <legend class="font-label text-label-md text-text-primary">
+                Filières visées
+              </legend>
+              <div
+                id="groupe-filieres-campagne"
+                class="flex flex-wrap gap-x-5 gap-y-2"
+              ></div>
+              <p class="font-body text-body-sm text-text-secondary">
+                Aucune case cochée : toutes les filières du département.
+              </p>
+            </fieldset>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="champ-niveau-campagne"
+                  class="font-label text-label-md text-text-primary"
+                  >Niveau</label
+                >
+                <select
+                  id="champ-niveau-campagne"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+                ></select>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="champ-places-campagne"
+                  class="font-label text-label-md text-text-primary"
+                  >Places (indicatif)</label
+                >
+                <input
+                  id="champ-places-campagne"
+                  type="number"
+                  min="1"
+                  step="1"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+                />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label
+                  for="champ-date-limite-campagne"
+                  class="font-label text-label-md text-text-primary"
+                  >Date limite</label
+                >
+                <input
+                  id="champ-date-limite-campagne"
+                  type="date"
+                  required
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+                />
+              </div>
+            </div>
+          </div>
+          <footer
+            class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3"
+          >
+            <button
+              type="button"
+              data-fermer-fenetre
+              class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              id="bouton-campagne"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60"
+            >
+              <span
+                class="material-symbols-outlined text-label-lg"
+                aria-hidden="true"
+                >save</span
+              ><span id="bouton-campagne-texte">Enregistrer</span>
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <div
+      id="fenetre-retenir"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-retenir"
+        class="fenetre-centree bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-md overflow-hidden my-4"
+      >
+        <header
+          class="px-6 py-4 border-b border-border-subtle flex items-start justify-between gap-4"
+        >
+          <div>
+            <h2
+              id="titre-retenir"
+              class="font-headline text-headline-md text-text-primary"
+            >
+              Retenir la candidature
+            </h2>
+            <p
+              id="sous-titre-retenir"
+              class="font-body text-body-sm text-text-secondary"
+            ></p>
+          </div>
+          <button
+            type="button"
+            data-fermer-fenetre
+            aria-label="Fermer"
+            class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted"
+          >
+            <span
+              class="material-symbols-outlined text-headline-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+        <form id="formulaire-retenir">
+          <div class="p-6 flex flex-col gap-4">
+            <div
+              id="alerte-retenir"
+              role="alert"
+              class="hidden px-4 py-3 rounded border font-body text-body-sm"
+            ></div>
+            <p class="font-body text-body-sm text-text-secondary">
+              Le stage de l'étudiant est créé tout de suite (statut « déclaré »)
+              et il en est prévenu par e-mail. Ses autres candidatures de
+              l'année sont retirées. Cette décision ne se défait pas ici : une
+              erreur se corrige en annulant le stage.
+            </p>
+            <div class="flex flex-col gap-1.5">
+              <label
+                for="champ-poste-retenir"
+                class="font-label text-label-md text-text-primary"
+                >Poste du stage</label
+              >
+              <input
+                id="champ-poste-retenir"
+                type="text"
+                maxlength="150"
+                class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+              />
+              <p class="font-body text-body-sm text-text-secondary">
+                Pour un envoi de CV, écrivez le vrai poste.
+              </p>
+            </div>
+          </div>
+          <footer
+            class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3"
+          >
+            <button
+              type="button"
+              data-fermer-fenetre
+              class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              id="bouton-retenir"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60"
+            >
+              <span
+                class="material-symbols-outlined text-label-lg"
+                aria-hidden="true"
+                >how_to_reg</span
+              >Retenir
             </button>
           </footer>
         </form>
