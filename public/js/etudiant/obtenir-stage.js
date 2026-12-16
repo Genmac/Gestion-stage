@@ -2,13 +2,13 @@
 //   - « Déclarer mon stage »        (maquette declarer_stage)       → POST /api/stages (multipart)
 //   - « Proposer une entreprise »   (maquette proposer_entreprise)  → POST /api/entreprises
 //   - « Entreprises » (tiroir à droite, avec recherche)             → GET /api/entreprises?recherche=…
-// Les campagnes (parcours 2 et 3) restent dans le HTML, sans aucune interaction : rien à faire ici.
+// Les campagnes et « Mes candidatures » de cet onglet sont dans campagnes.js.
 
 import {
   appelerApi,
   envoyerFichier,
   telechargerFichier,
-} from '../commun/api.js';
+} from "../commun/api.js";
 import {
   creerElement,
   viderElement,
@@ -19,18 +19,18 @@ import {
   ouvrirFenetre,
   fermerFenetre,
   decrireLieu,
-} from '../commun/outils.js';
+} from "../commun/outils.js";
 import {
   LIBELLES_STAGE,
   TONS_STAGE,
   remplacerBadge,
   dateDuJour,
-} from './libelles.js';
-import { lireContexte } from './contexte.js';
+} from "./libelles.js";
+import { lireContexte } from "./contexte.js";
 
-const ID_DECLARER = 'fenetre-declarer-stage';
-const ID_PROPOSER = 'fenetre-proposer-entreprise';
-const ID_ENTREPRISES = 'fenetre-entreprises';
+const ID_DECLARER = "fenetre-declarer-stage";
+const ID_PROPOSER = "fenetre-proposer-entreprise";
+const ID_ENTREPRISES = "fenetre-entreprises";
 
 let rafraichirPage = null;
 let entreprisesValidees = []; // la liste du serveur
@@ -42,11 +42,11 @@ function element(id) {
 }
 
 function zoneErreur(idFenetre) {
-  return document.querySelector('#' + idFenetre + ' [role="alert"]');
+  return document.querySelector("#" + idFenetre + ' [role="alert"]');
 }
 
 function creerOption(valeur, texte) {
-  const option = creerElement('option', '', texte);
+  const option = creerElement("option", "", texte);
   option.value = valeur;
   return option;
 }
@@ -56,11 +56,11 @@ function creerOption(valeur, texte) {
 function libelleEntreprise(entreprise) {
   let libelle = entreprise.raison_sociale;
   const lieu = decrireLieu(entreprise.ville, entreprise.pays);
-  if (lieu !== '') {
-    libelle += ' — ' + lieu;
+  if (lieu !== "") {
+    libelle += " — " + lieu;
   }
-  if (entreprise.statut === 'a_valider') {
-    libelle += ' (à valider)';
+  if (entreprise.statut === "a_valider") {
+    libelle += " (à valider)";
   }
   return libelle;
 }
@@ -77,18 +77,18 @@ function toutesLesEntreprises() {
 
 // Remplit la liste déroulante selon le texte de recherche. idASelectionner : une entreprise à choisir d'office.
 function remplirListeEntreprises(idASelectionner) {
-  const select = element('declarer-entreprise');
+  const select = element("declarer-entreprise");
   let precedent = select.value;
   if (idASelectionner !== null) {
     precedent = String(idASelectionner);
   }
-  const filtre = element('declarer-recherche').value.trim().toLowerCase();
+  const filtre = element("declarer-recherche").value.trim().toLowerCase();
 
   viderElement(select);
-  select.append(creerOption('', 'Choisir une entreprise'));
+  select.append(creerOption("", "Choisir une entreprise"));
   for (const entreprise of toutesLesEntreprises()) {
     if (
-      filtre === '' ||
+      filtre === "" ||
       entreprise.raison_sociale.toLowerCase().includes(filtre)
     ) {
       select.append(
@@ -106,18 +106,18 @@ function remplirListeEntreprises(idASelectionner) {
 
 // Les maîtres de stage qui ont un compte dans l'entreprise choisie
 async function chargerMaitresStage() {
-  const entrepriseId = element('declarer-entreprise').value;
+  const entrepriseId = element("declarer-entreprise").value;
   if (entrepriseId === entrepriseDesMaitres) {
     return;
   }
   entrepriseDesMaitres = entrepriseId;
 
   let maitres = [];
-  if (entrepriseId !== '') {
+  if (entrepriseId !== "") {
     try {
       maitres = await appelerApi(
-        'GET',
-        '/entreprises/' + entrepriseId + '/maitres-stage',
+        "GET",
+        "/entreprises/" + entrepriseId + "/maitres-stage",
       );
     } catch (err) {
       maitres = [];
@@ -127,49 +127,49 @@ async function chargerMaitresStage() {
   if (entrepriseId !== entrepriseDesMaitres) {
     return;
   }
-  remplirMaitresStage(maitres, entrepriseId !== '');
+  remplirMaitresStage(maitres, entrepriseId !== "");
 }
 
 function remplirMaitresStage(maitres, uneEntrepriseEstChoisie) {
-  const select = element('declarer-maitre');
+  const select = element("declarer-maitre");
   viderElement(select);
   for (const maitre of maitres) {
-    let libelle = maitre.prenom + ' ' + maitre.nom;
+    let libelle = maitre.prenom + " " + maitre.nom;
     if (maitre.fonction) {
-      libelle += ' — ' + maitre.fonction;
+      libelle += " — " + maitre.fonction;
     }
     select.append(creerOption(String(maitre.utilisateur_id), libelle));
   }
 
   const aDesComptes = maitres.length > 0;
-  element('declarer-choix-compte').disabled = !aDesComptes;
-  element('declarer-aucun-maitre').classList.toggle(
-    'hidden',
+  element("declarer-choix-compte").disabled = !aDesComptes;
+  element("declarer-aucun-maitre").classList.toggle(
+    "hidden",
     aDesComptes || !uneEntrepriseEstChoisie,
   );
   if (aDesComptes) {
-    element('declarer-choix-compte').checked = true;
+    element("declarer-choix-compte").checked = true;
   } else {
-    element('declarer-choix-sans-compte').checked = true;
+    element("declarer-choix-sans-compte").checked = true;
   }
   afficherBlocMaitreStage();
 }
 
 // Montre soit la liste des comptes, soit les champs nom / e-mail / téléphone
 function afficherBlocMaitreStage() {
-  const avecCompte = element('declarer-choix-compte').checked;
-  element('declarer-bloc-compte').classList.toggle('hidden', !avecCompte);
-  element('declarer-bloc-sans-compte').classList.toggle('hidden', avecCompte);
+  const avecCompte = element("declarer-choix-compte").checked;
+  element("declarer-bloc-compte").classList.toggle("hidden", !avecCompte);
+  element("declarer-bloc-sans-compte").classList.toggle("hidden", avecCompte);
 }
 
 export async function ouvrirDeclaration() {
-  element('declarer-date').max = dateDuJour(); // pas dans le futur (le serveur le vérifie aussi)
-  element('declarer-recherche').value = '';
-  element('declarer-nom-fichier').textContent = 'PDF ou image, 10 Mo max';
+  element("declarer-date").max = dateDuJour(); // pas dans le futur (le serveur le vérifie aussi)
+  element("declarer-recherche").value = "";
+  element("declarer-nom-fichier").textContent = "PDF ou image, 10 Mo max";
   entrepriseDesMaitres = null;
   ouvrirFenetre(ID_DECLARER);
   try {
-    entreprisesValidees = await appelerApi('GET', '/entreprises');
+    entreprisesValidees = await appelerApi("GET", "/entreprises");
     remplirListeEntreprises(null);
   } catch (err) {
     afficherErreur(zoneErreur(ID_DECLARER), err.message);
@@ -178,19 +178,19 @@ export async function ouvrirDeclaration() {
 
 // Lit et vérifie le formulaire. Renvoie { erreur } ou { donnees } (un FormData prêt à envoyer).
 function lireFormulaireDeclaration() {
-  const entrepriseId = element('declarer-entreprise').value;
-  const poste = element('declarer-poste').value.trim();
-  const dateAcceptation = element('declarer-date').value;
-  const fichier = element('declarer-fichier').files[0];
-  const avecCompte = element('declarer-choix-compte').checked;
+  const entrepriseId = element("declarer-entreprise").value;
+  const poste = element("declarer-poste").value.trim();
+  const dateAcceptation = element("declarer-date").value;
+  const fichier = element("declarer-fichier").files[0];
+  const avecCompte = element("declarer-choix-compte").checked;
 
-  if (entrepriseId === '') {
+  if (entrepriseId === "") {
     return { erreur: "Choisissez l'entreprise." };
   }
-  if (poste === '' || poste.length > 150) {
-    return { erreur: 'Le poste est obligatoire (150 caractères au plus).' };
+  if (poste === "" || poste.length > 150) {
+    return { erreur: "Le poste est obligatoire (150 caractères au plus)." };
   }
-  if (dateAcceptation === '') {
+  if (dateAcceptation === "") {
     return { erreur: "La date d'acceptation est obligatoire." };
   }
   if (dateAcceptation > dateDuJour()) {
@@ -201,26 +201,26 @@ function lireFormulaireDeclaration() {
   }
 
   const donnees = new FormData();
-  donnees.append('entreprise_id', entrepriseId);
-  donnees.append('poste', poste);
-  donnees.append('date_acceptation', dateAcceptation);
-  donnees.append('fichier', fichier);
+  donnees.append("entreprise_id", entrepriseId);
+  donnees.append("poste", poste);
+  donnees.append("date_acceptation", dateAcceptation);
+  donnees.append("fichier", fichier);
 
   if (avecCompte) {
-    donnees.append('maitre_stage_id', element('declarer-maitre').value);
+    donnees.append("maitre_stage_id", element("declarer-maitre").value);
     return { donnees: donnees };
   }
 
-  const nom = element('declarer-ms-nom').value.trim();
-  const email = element('declarer-ms-email').value.trim();
-  const telephone = element('declarer-ms-telephone').value.trim();
-  if (nom === '' || email === '') {
+  const nom = element("declarer-ms-nom").value.trim();
+  const email = element("declarer-ms-email").value.trim();
+  const telephone = element("declarer-ms-telephone").value.trim();
+  if (nom === "" || email === "") {
     return { erreur: "Indiquez le nom et l'e-mail de votre maître de stage." };
   }
-  donnees.append('ms_nom', nom);
-  donnees.append('ms_email', email);
-  if (telephone !== '') {
-    donnees.append('ms_telephone', telephone);
+  donnees.append("ms_nom", nom);
+  donnees.append("ms_email", email);
+  if (telephone !== "") {
+    donnees.append("ms_telephone", telephone);
   }
   return { donnees: donnees };
 }
@@ -236,10 +236,10 @@ async function envoyerDeclaration(evenement) {
     return;
   }
 
-  const bouton = element('declarer-envoyer');
+  const bouton = element("declarer-envoyer");
   bouton.disabled = true;
   try {
-    await envoyerFichier('/stages', lecture.donnees);
+    await envoyerFichier("/stages", lecture.donnees);
     fermerFenetre(ID_DECLARER);
     await rafraichirPage();
   } catch (err) {
@@ -253,20 +253,20 @@ async function envoyerDeclaration(evenement) {
 
 function lireFormulairePropositon() {
   const corps = {
-    raison_sociale: element('proposer-nom').value.trim(),
-    secteur_activite: element('proposer-secteur').value.trim(),
+    raison_sociale: element("proposer-nom").value.trim(),
+    secteur_activite: element("proposer-secteur").value.trim(),
   };
   // Les champs facultatifs ne sont envoyés que s'ils sont remplis
   const facultatifs = [
-    ['adresse', 'proposer-adresse'],
-    ['ville', 'proposer-ville'],
-    ['pays', 'proposer-pays'],
-    ['email', 'proposer-email'],
-    ['telephone', 'proposer-telephone'],
+    ["adresse", "proposer-adresse"],
+    ["ville", "proposer-ville"],
+    ["pays", "proposer-pays"],
+    ["email", "proposer-email"],
+    ["telephone", "proposer-telephone"],
   ];
   for (const [champ, idElement] of facultatifs) {
     const valeur = element(idElement).value.trim();
-    if (valeur !== '') {
+    if (valeur !== "") {
       corps[champ] = valeur;
     }
   }
@@ -276,7 +276,7 @@ function lireFormulairePropositon() {
 // Le message affiché dans la fenêtre « Déclarer » une fois l'entreprise proposée
 function messageApresProposition(resultat) {
   let message =
-    'Entreprise « ' +
+    "Entreprise « " +
     resultat.entreprise.raison_sociale +
     " » proposée : l'administration doit la valider, mais vous pouvez déjà déclarer votre stage.";
   if (resultat.entreprisesSimilaires.length > 0) {
@@ -284,9 +284,9 @@ function messageApresProposition(resultat) {
       return entreprise.raison_sociale;
     });
     message +=
-      ' Attention, une entreprise au nom similaire existe déjà : ' +
-      noms.join(', ') +
-      '.';
+      " Attention, une entreprise au nom similaire existe déjà : " +
+      noms.join(", ") +
+      ".";
   }
   return message;
 }
@@ -297,28 +297,28 @@ async function envoyerProposition(evenement) {
   cacherMessage(zone);
 
   const corps = lireFormulairePropositon();
-  if (corps.raison_sociale === '' || corps.secteur_activite === '') {
+  if (corps.raison_sociale === "" || corps.secteur_activite === "") {
     afficherErreur(zone, "Le nom et le secteur d'activité sont obligatoires.");
     return;
   }
 
-  const bouton = element('proposer-envoyer');
+  const bouton = element("proposer-envoyer");
   bouton.disabled = true;
   try {
     // La proposition est acceptée même s'il existe un doublon : le serveur renvoie alors la liste des noms proches
-    const resultat = await appelerApi('POST', '/entreprises', corps);
+    const resultat = await appelerApi("POST", "/entreprises", corps);
     const nouvelle = resultat.entreprise;
     entreprisesProposees.push({
       id: nouvelle.id,
       raison_sociale: nouvelle.raison_sociale,
       ville: nouvelle.ville,
       pays: nouvelle.pays,
-      statut: 'a_valider',
+      statut: "a_valider",
     });
     fermerFenetre(ID_PROPOSER);
 
     // On revient dans « Déclarer mon stage » avec la nouvelle entreprise choisie
-    element('declarer-recherche').value = '';
+    element("declarer-recherche").value = "";
     remplirListeEntreprises(nouvelle.id);
     afficherSucces(zoneErreur(ID_DECLARER), messageApresProposition(resultat));
   } catch (err) {
@@ -332,42 +332,45 @@ async function envoyerProposition(evenement) {
 
 function creerCarteEntreprise(entreprise) {
   const carte = creerElement(
-    'div',
-    'p-4 rounded-lg border border-border-subtle bg-background',
+    "div",
+    "p-4 rounded-lg border border-border-subtle bg-background",
   );
   carte.append(
     creerElement(
-      'p',
-      'font-label text-label-lg text-text-primary',
+      "p",
+      "font-label text-label-lg text-text-primary",
       entreprise.raison_sociale,
     ),
   );
-  const details = [entreprise.secteur_activite, decrireLieu(entreprise.ville, entreprise.pays)]
+  const details = [
+    entreprise.secteur_activite,
+    decrireLieu(entreprise.ville, entreprise.pays),
+  ]
     .filter(Boolean)
-    .join(' · ');
-  if (details !== '') {
+    .join(" · ");
+  if (details !== "") {
     carte.append(
-      creerElement('p', 'font-body text-body-sm text-text-secondary', details),
+      creerElement("p", "font-body text-body-sm text-text-secondary", details),
     );
   }
   return carte;
 }
 
 async function chargerListeEntreprises(recherche) {
-  const liste = element('entreprises-liste');
-  let chemin = '/entreprises';
-  if (recherche !== '') {
-    chemin += '?recherche=' + encodeURIComponent(recherche);
+  const liste = element("entreprises-liste");
+  let chemin = "/entreprises";
+  if (recherche !== "") {
+    chemin += "?recherche=" + encodeURIComponent(recherche);
   }
   try {
-    const entreprises = await appelerApi('GET', chemin);
+    const entreprises = await appelerApi("GET", chemin);
     viderElement(liste);
     if (entreprises.length === 0) {
       liste.append(
         creerElement(
-          'p',
-          'font-body text-body-sm text-text-secondary',
-          'Aucune entreprise trouvée.',
+          "p",
+          "font-body text-body-sm text-text-secondary",
+          "Aucune entreprise trouvée.",
         ),
       );
     }
@@ -382,7 +385,7 @@ async function chargerListeEntreprises(recherche) {
 function ouvrirEntreprises() {
   cacherMessage(zoneErreur(ID_ENTREPRISES));
   ouvrirFenetre(ID_ENTREPRISES);
-  chargerListeEntreprises('');
+  chargerListeEntreprises("");
 }
 
 // ===================== L'ONGLET =====================
@@ -390,100 +393,100 @@ function ouvrirEntreprises() {
 // Affiche soit la carte « Déclarer mon stage », soit la carte du stage déjà déclaré
 export function chargerObtenirStage(ctx) {
   const stage = ctx.stage;
-  element('carte-declarer').classList.toggle('hidden', stage !== null);
-  element('carte-stage-declare').classList.toggle('hidden', stage === null);
+  element("carte-declarer").classList.toggle("hidden", stage !== null);
+  element("carte-stage-declare").classList.toggle("hidden", stage === null);
   if (stage === null) {
     return;
   }
 
-  element('stage-declare-titre').textContent =
-    stage.entreprise.raison_sociale + ' — ' + stage.poste;
-  element('stage-declare-date').textContent =
-    'Accepté le ' + formaterDate(stage.date_acceptation);
+  element("stage-declare-titre").textContent =
+    stage.entreprise.raison_sociale + " — " + stage.poste;
+  element("stage-declare-date").textContent =
+    "Accepté le " + formaterDate(stage.date_acceptation);
   remplacerBadge(
-    element('stage-declare-statut'),
+    element("stage-declare-statut"),
     LIBELLES_STAGE[stage.statut],
     TONS_STAGE[stage.statut],
   );
 
   const preuve = stage.documents.find(function (doc) {
-    return doc.type === 'preuve_acceptation';
+    return doc.type === "preuve_acceptation";
   });
-  element('stage-declare-preuve').classList.toggle(
-    'hidden',
+  element("stage-declare-preuve").classList.toggle(
+    "hidden",
     preuve === undefined,
   );
 
-  let texteBouton = 'Créer ma convention';
+  let texteBouton = "Créer ma convention";
   if (ctx.convention !== null) {
-    texteBouton = 'Voir ma convention';
+    texteBouton = "Voir ma convention";
   }
   // Seulement le texte : l'icône du bouton reste
-  element('bouton-creer-convention-texte').textContent = texteBouton;
+  element("bouton-creer-convention-texte").textContent = texteBouton;
 }
 
 // À appeler une fois (page.js) : branche les boutons et les formulaires
 export function initialiserObtenirStage(rafraichir) {
   rafraichirPage = rafraichir;
 
-  element('bouton-declarer').addEventListener('click', ouvrirDeclaration);
-  element('bouton-voir-entreprises').addEventListener(
-    'click',
+  element("bouton-declarer").addEventListener("click", ouvrirDeclaration);
+  element("bouton-voir-entreprises").addEventListener(
+    "click",
     ouvrirEntreprises,
   );
-  element('bouton-creer-convention').addEventListener('click', function () {
-    window.location.hash = 'convention';
+  element("bouton-creer-convention").addEventListener("click", function () {
+    window.location.hash = "convention";
   });
 
   // La preuve d'acceptation se télécharge avec le jeton : jamais un simple lien
-  element('stage-declare-preuve').addEventListener('click', async function () {
+  element("stage-declare-preuve").addEventListener("click", async function () {
     const stage = lireContexte().stage;
     const preuve = stage.documents.find(function (doc) {
-      return doc.type === 'preuve_acceptation';
+      return doc.type === "preuve_acceptation";
     });
     try {
-      await telechargerFichier('/documents/' + preuve.id, preuve.nom_original);
+      await telechargerFichier("/documents/" + preuve.id, preuve.nom_original);
     } catch (err) {
-      afficherErreur(element('message-page'), err.message);
+      afficherErreur(element("message-page"), err.message);
     }
   });
 
   // Fenêtre « Déclarer »
-  element('formulaire-declarer').addEventListener('submit', envoyerDeclaration);
-  element('declarer-recherche').addEventListener('input', function () {
+  element("formulaire-declarer").addEventListener("submit", envoyerDeclaration);
+  element("declarer-recherche").addEventListener("input", function () {
     remplirListeEntreprises(null);
   });
-  element('declarer-entreprise').addEventListener(
-    'change',
+  element("declarer-entreprise").addEventListener(
+    "change",
     chargerMaitresStage,
   );
-  element('declarer-choix-compte').addEventListener(
-    'change',
+  element("declarer-choix-compte").addEventListener(
+    "change",
     afficherBlocMaitreStage,
   );
-  element('declarer-choix-sans-compte').addEventListener(
-    'change',
+  element("declarer-choix-sans-compte").addEventListener(
+    "change",
     afficherBlocMaitreStage,
   );
-  element('declarer-fichier').addEventListener('change', function (evenement) {
+  element("declarer-fichier").addEventListener("change", function (evenement) {
     const fichier = evenement.target.files[0];
     if (fichier === undefined) {
-      element('declarer-nom-fichier').textContent = 'PDF ou image, 10 Mo max';
+      element("declarer-nom-fichier").textContent = "PDF ou image, 10 Mo max";
     } else {
-      element('declarer-nom-fichier').textContent = fichier.name;
+      element("declarer-nom-fichier").textContent = fichier.name;
     }
   });
-  element('declarer-proposer').addEventListener('click', function () {
+  element("declarer-proposer").addEventListener("click", function () {
     ouvrirFenetre(ID_PROPOSER);
   });
 
   // Fenêtre « Proposer une entreprise »
-  element('formulaire-proposer').addEventListener('submit', envoyerProposition);
+  element("formulaire-proposer").addEventListener("submit", envoyerProposition);
 
   // Tiroir « Entreprises » : la recherche attend 300 ms après la dernière frappe
   let minuterie = null;
-  element('entreprises-recherche').addEventListener(
-    'input',
+  element("entreprises-recherche").addEventListener(
+    "input",
     function (evenement) {
       clearTimeout(minuterie);
       const texte = evenement.target.value.trim();
@@ -492,8 +495,8 @@ export function initialiserObtenirStage(rafraichir) {
       }, 300);
     },
   );
-  element('formulaire-entreprises').addEventListener(
-    'submit',
+  element("formulaire-entreprises").addEventListener(
+    "submit",
     function (evenement) {
       evenement.preventDefault();
     },
