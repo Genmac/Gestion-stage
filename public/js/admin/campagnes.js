@@ -23,6 +23,8 @@ import {
 import { peutEcrire, estDuDepartementChoisi } from "./etat.js";
 import { demanderConfirmation } from "./confirmation.js";
 import { brancherFormulaire } from "./formulaires.js";
+//Import du module chargé de l'interface de transmission des CV.
+import { afficherTransmission } from "./campagne-transmission.js";
 
 const liste = document.getElementById("liste-campagnes");
 const message = document.getElementById("message-campagnes");
@@ -41,6 +43,10 @@ const listeCandidatures = document.getElementById(
 );
 const compteurCandidatures = document.getElementById(
   "compteur-candidatures-campagne",
+);
+//Récuperation de la zone HTML qui acceuillera l'interface de séléction et de transmission
+const zoneTransmission = document.getElementById(
+  "zone-transmission-campagne",
 );
 
 let campagnes = []; // la liste reçue du serveur (les filtres s'appliquent dessus, sans nouvel appel)
@@ -517,8 +523,14 @@ function afficherDetail(campagne) {
   afficherInformations(campagne);
   afficherActions(campagne);
   afficherCandidatures(campagne);
-  // C : la zone « zone-transmission-campagne » est remplie par js/admin/campagne-transmission.js
-  // (afficherTransmission(zone, campagne, campagne.candidatures, rechargerDetail)). Rien à faire ici tant qu'il n'est pas là.
+
+  // C3 : afficher la zone de transmission des CV.
+  afficherTransmission(
+    zoneTransmission,
+    campagne,
+    campagne.candidatures,
+    rechargerDetail,
+  );
 }
 
 async function ouvrirDetail(campagneId) {
