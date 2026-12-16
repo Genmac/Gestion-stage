@@ -56,3 +56,4 @@ require("./conventions/etape22-candidatures");
 // ===================== C2 : TRANSMISSION DES CV =====================
 
 require("./conventions/etape23-transmission");
+require("./conventions/etape23-retenir");
