@@ -14,6 +14,10 @@ import { peutEcrire } from "./etat.js";
 
 const NOMBRE_MAX_CV = 20;
 
+// Cette alerte appartient au détail de campagne et reste présente
+// même lorsque le détail est reconstruit après une transmission.
+const message = document.getElementById("alerte-detail-campagne");
+
 // Affiche la zone de transmission dans le détail d'une campagne.
 export function afficherTransmission(
   zone,
@@ -65,12 +69,6 @@ export function afficherTransmission(
       "font-body text-body-sm text-text-secondary",
       "Sélectionnez les candidatures à transmettre. Les CV sélectionnés seront envoyés ensemble dans un seul e-mail.",
     ),
-  );
-
-  // Zone commune aux messages d'erreur et de succès.
-  const message = creerElement(
-    "p",
-    "hidden rounded border p-3 font-body text-body-sm",
   );
 
   const liste = creerElement("div", "flex flex-col gap-2");
@@ -173,6 +171,7 @@ export function afficherTransmission(
     }
 
     const ids = Array.from(selection);
+    const libelleBouton = "Envoyer à l'entreprise";
 
     bouton.disabled = true;
     bouton.querySelector("span:last-child").textContent =
@@ -180,32 +179,55 @@ export function afficherTransmission(
 
     message.classList.add("hidden");
 
+    let resultat;
+
+    // Première étape : effectuer la transmission.
     try {
-      const resultat = await appelerApi(
+      resultat = await appelerApi(
         "PUT",
         "/campagnes/" + campagne.id + "/transmettre",
         {
           candidature_ids: ids,
         },
       );
+    } catch (err) {
+      afficherErreur(message, err.message);
 
+      bouton.querySelector("span:last-child").textContent =
+        libelleBouton;
+
+      mettreAJourSelection();
+      return;
+    }
+
+    const confirmation =
+      resultat.nombre_transmis +
+      " CV transmis avec succès à l'entreprise.";
+
+    // La transmission est réussie : actualiser ensuite le détail.
+    try {
+      await recharger();
+
+      // Afficher le succès après le redessin du détail.
+      afficherSucces(message, confirmation);
+    } catch (err) {
+      // Ne jamais présenter un échec de rechargement comme un échec d'envoi.
       afficherSucces(
         message,
-        resultat.nombre_transmis +
-          " CV transmis avec succès à l'entreprise.",
-      );
-
-      // Le rechargement récupère les nouveaux statuts depuis le serveur.
-      await recharger();
-    } catch (err) {
-      afficherErreur(
-        message,
-        err.message ||
-          "Une erreur est survenue pendant la transmission.",
+        confirmation +
+          " Attention : la liste n'a pas pu être actualisée. Rechargez le détail pour voir les statuts à jour.",
       );
 
       bouton.querySelector("span:last-child").textContent =
-        "Envoyer à l'entreprise";
+        libelleBouton;
+
+      selection.clear();
+
+      for (const case_ of liste.querySelectorAll(
+        'input[type="checkbox"]',
+      )) {
+        case_.checked = false;
+      }
 
       mettreAJourSelection();
     }
@@ -215,7 +237,6 @@ export function afficherTransmission(
     compteur,
     liste,
     boutonEnvoyer,
-    message,
   );
 
   zone.appendChild(section);
