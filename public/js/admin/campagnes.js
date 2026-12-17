@@ -546,7 +546,6 @@ async function ouvrirDetail(campagneId) {
 // Relit la campagne et redessine le détail, puis la liste derrière (les nombres ont pu changer).
 // C'est la fonction « recharger » que C reçoit.
 async function rechargerDetail() {
-  cacherMessage(alerteDetail);
   afficherDetail(await appelerApi("GET", "/campagnes/" + campagneOuverte.id));
   await chargerCampagnes();
 }
