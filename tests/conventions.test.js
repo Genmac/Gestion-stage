@@ -64,3 +64,7 @@ require("./conventions/etape24-transmission");
 // ===================== C3 : INTERFACE DE TRANSMISSION =====================
 
 require("./conventions/etape25-interface-transmission");
+
+// ===================== C4 : ANNONCE AUX ÉTUDIANTS =====================
+
+require("./conventions/etape26-annonce-campagne");
