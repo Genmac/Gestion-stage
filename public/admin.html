@@ -418,7 +418,7 @@
               </div>
             </div>
             <!-- Rempli par js/admin/tableau-de-bord.js avec GET /api/indicateurs (conception, section 6) -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
               <article
                 class="lg:col-span-7 bg-surface rounded-lg border border-border-subtle shadow-sm p-6 flex flex-col gap-4"
               >
@@ -524,6 +524,45 @@
                   class="flex flex-col gap-1.5"
                 ></ul>
               </article>
+              <!-- Origine des stages -->
+              <article
+                class="lg:col-span-6 bg-surface rounded-lg border border-border-subtle shadow-sm p-6 flex flex-col gap-4"
+              >
+                <header class="flex items-center justify-between gap-2">
+                  <h3 class="font-headline text-headline-sm text-text-primary">
+                    Origine des stages
+                  </h3>
+                  <span
+                    class="material-symbols-outlined text-primary-dark text-headline-md"
+                    aria-hidden="true"
+                    >alt_route</span
+                  >
+                </header>
+                <ul
+                  id="liste-stages-par-origine"
+                  class="flex flex-col gap-3"
+                ></ul>
+              </article>
+
+              <!-- Campagnes -->
+              <article
+                class="lg:col-span-6 bg-surface rounded-lg border border-border-subtle shadow-sm p-6 flex flex-col gap-4"
+              >
+                <header class="flex items-center justify-between gap-2">
+                  <h3 class="font-headline text-headline-sm text-text-primary">
+                    Campagnes
+                  </h3>
+                  <span
+                    class="material-symbols-outlined text-primary-dark text-headline-md"
+                    aria-hidden="true"
+                    >campaign</span
+                  >
+                </header>
+                <ul
+                  id="liste-indicateurs-campagnes"
+                  class="flex flex-col gap-3"
+                ></ul>
+              </article>
               <article
                 class="lg:col-span-6 bg-surface rounded-lg border border-border-subtle shadow-sm p-6 flex flex-col gap-4"
               >
@@ -614,11 +653,14 @@
                   <option value="refusee">Refusée</option>
                 </select>
                 <select
-                  aria-label="Origine du stage"
-                  disabled
-                  class="px-3.5 py-2 rounded border border-border-strong font-body text-body-md opacity-60"
+                  id="filtre-origine-convention"
+                  aria-label="Filtrer par origine du stage"
+                  class="px-3.5 py-2 rounded border border-border-strong font-body text-body-md"
                 >
-                  <option value="">Origine : initiative étudiante</option>
+                  <option value="">Toutes les origines</option>
+                  <option value="individuelle">Recherche individuelle</option>
+                  <option value="offre">Offre d'entreprise</option>
+                  <option value="envoi_cv">Envoi de CV</option>
                 </select>
               </div>
             </div>

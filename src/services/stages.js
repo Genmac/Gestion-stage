@@ -16,7 +16,9 @@ const db = require('../config/db');
 // (la ligne doit sortir quand même).
 // Tri : les plus récents d'abord (l'id départage les stages créés à la même seconde).
 
+
 const COLONNES_LISTE_STAGES = `s.id, s.statut, s.annee_universitaire, s.departement_id, s.poste,
+            s.origine, camp.titre AS campagne_titre,
             s.etudiant_id, u.nom AS etudiant_nom, u.prenom AS etudiant_prenom,
             profil.filiere AS etudiant_filiere, profil.niveau AS etudiant_niveau,
             s.entreprise_id, e.raison_sociale AS entreprise_raison_sociale,
@@ -26,13 +28,17 @@ const COLONNES_LISTE_STAGES = `s.id, s.statut, s.annee_universitaire, s.departem
             c.date_debut AS convention_date_debut, c.date_fin AS convention_date_fin,
             c.sujet AS convention_sujet`;
 
+
+
 const JOINTURES_LISTE_STAGES = `FROM stages s
      JOIN utilisateurs u ON u.id = s.etudiant_id
      JOIN etudiants profil ON profil.utilisateur_id = s.etudiant_id
      JOIN entreprises e ON e.id = s.entreprise_id
      LEFT JOIN utilisateurs enc ON enc.id = s.encadrant_id
      LEFT JOIN utilisateurs ms ON ms.id = s.maitre_stage_id
-     LEFT JOIN conventions c ON c.stage_id = s.id`;
+     LEFT JOIN conventions c ON c.stage_id = s.id
+     LEFT JOIN campagnes camp ON camp.id = s.campagne_id`;
+
 
 async function listerStagesEtudiant(etudiantId) {
   const resultat = await db.query(
@@ -158,6 +164,7 @@ async function listerIdentifiantsStagesVisibles(utilisateur) {
 async function lireDossierStage(stageId) {
   const resultat = await db.query(
     `SELECT s.id, s.statut, s.annee_universitaire, s.poste, s.date_acceptation,
+            s.origine, camp.titre AS campagne_titre,
             s.motif_annulation, s.created_at,
             s.ms_nom, s.ms_email, s.ms_telephone,
             etu.id AS etudiant_id, etu.nom AS etudiant_nom, etu.prenom AS etudiant_prenom,
@@ -185,6 +192,7 @@ async function lireDossierStage(stageId) {
      LEFT JOIN utilisateurs enc ON enc.id = s.encadrant_id
      LEFT JOIN encadrants profil_enc ON profil_enc.utilisateur_id = enc.id
      LEFT JOIN conventions c ON c.stage_id = s.id
+     LEFT JOIN campagnes camp ON camp.id = s.campagne_id
      WHERE s.id = $1`,
     [stageId],
   );
@@ -254,6 +262,8 @@ function construireDossier(ligne, documents) {
     id: ligne.id,
     statut: ligne.statut,
     annee_universitaire: ligne.annee_universitaire,
+    origine: ligne.origine,
+    campagne_titre: ligne.campagne_titre,
     poste: ligne.poste,
     date_acceptation: ligne.date_acceptation,
     motif_annulation: ligne.motif_annulation,

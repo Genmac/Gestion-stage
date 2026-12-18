@@ -96,6 +96,58 @@ async function compterStagesParEntreprise(annee, departementId) {
   return resultat.rows;
 }
 
+// Les stages non annulés par origine
+async function compterStagesParOrigine(annee, departementId) {
+  const resultat = await db.query(
+    `SELECT s.origine, COUNT(*)::int AS nombre
+     FROM stages s
+     WHERE s.annee_universitaire = $1
+       AND ($2::int IS NULL OR s.departement_id = $2)
+       AND s.statut <> 'annule'
+     GROUP BY s.origine`,
+    [annee, departementId],
+  );
+
+  const parOrigine = {
+    individuelle: 0,
+    offre: 0,
+    envoi_cv: 0,
+  };
+
+  for (const ligne of resultat.rows) {
+    parOrigine[ligne.origine] = ligne.nombre;
+  }
+
+  return parOrigine;
+}
+
+// Les indicateurs des campagnes de l'année et du département sélectionnés.
+// Toutes les campagnes sont comptées, quel que soit leur statut.
+// Les candidatures retirées sont exclues du total des candidatures.
+async function compterCampagnes(annee, departementId) {
+  const resultat = await db.query(
+    `SELECT COUNT(*)::int AS nombre,
+            COALESCE(SUM(
+              (SELECT COUNT(*)::int
+               FROM candidatures ca
+               WHERE ca.campagne_id = c.id
+                 AND ca.statut <> 'retiree')
+            ), 0)::int AS candidatures,
+            COALESCE(SUM(
+              (SELECT COUNT(*)::int
+               FROM candidatures ca
+               WHERE ca.campagne_id = c.id
+                 AND ca.statut = 'retenue')
+            ), 0)::int AS retenues
+     FROM campagnes c
+     WHERE c.annee_universitaire = $1
+       AND ($2::int IS NULL OR c.departement_id = $2)`,
+    [annee, departementId],
+  );
+
+  return resultat.rows[0];
+}
+
 // Le nombre de conventions par statut : [{ statut: 'soumise', nombre: 2 }, …]
 async function compterConventionsParStatut(annee, departementId) {
   const resultat = await db.query(
@@ -157,6 +209,8 @@ module.exports = {
   listerJalonsEnRetard,
   compterStagesParSecteur,
   compterStagesParEntreprise,
+  compterStagesParOrigine,
+  compterCampagnes,
   compterConventionsParStatut,
   calculerDureeMoyenne,
   compterEtudiantsActifs,

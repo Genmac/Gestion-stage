@@ -131,6 +131,19 @@ function afficherInfos(ctx) {
     encadrant = ctx.stage.encadrant.prenom + ' ' + ctx.stage.encadrant.nom;
   }
   document.getElementById('info-encadrant').textContent = encadrant;
+    const origines = {
+    individuelle: 'Recherche individuelle',
+    offre: "Offre d'entreprise",
+    envoi_cv: 'Envoi de CV',
+  };
+
+  let origine = origines[ctx.stage.origine] || 'Non renseignée';
+
+  if (ctx.stage.campagne_titre) {
+    origine += ' · ' + ctx.stage.campagne_titre;
+  }
+
+  document.getElementById('info-origine').textContent = origine;
 }
 
 // ---------- Les actions à faire ----------

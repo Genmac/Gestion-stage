@@ -190,7 +190,7 @@
             <!-- Bandeau d'informations : caché tant qu'il n'y a pas de stage, rempli par haut-de-page.js -->
             <div
               id="bandeau-infos"
-              class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded bg-background border border-border-subtle"
+              class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3.5 rounded bg-background border border-border-subtle"
             >
               <div class="flex items-center gap-2.5">
                 <div
@@ -232,28 +232,50 @@
                   ></p>
                 </div>
               </div>
-              <div class="flex items-center gap-2.5">
-                <div
-                  class="w-8 h-8 rounded border border-border-subtle bg-surface flex items-center justify-center text-primary-dark shrink-0"
+              <!-- Encadrant -->
+            <div class="flex items-center gap-2.5">
+              <div
+                class="w-8 h-8 rounded border border-border-subtle bg-surface flex items-center justify-center text-primary-dark shrink-0"
+              >
+                <span
+                  class="material-symbols-outlined text-headline-sm"
+                  aria-hidden="true"
+                  >supervisor_account</span
                 >
-                  <span
-                    class="material-symbols-outlined text-headline-sm"
-                    aria-hidden="true"
-                    >supervisor_account</span
-                  >
-                </div>
-                <div class="min-w-0">
-                  <p class="font-label text-label-sm text-text-secondary">
-                    Encadrant
-                  </p>
-                  <p
-                    id="info-encadrant"
-                    class="font-label text-label-md text-text-primary tabular-nums"
-                  ></p>
-                </div>
+              </div>
+              <div class="min-w-0">
+                <p class="font-label text-label-sm text-text-secondary">
+                  Encadrant
+                </p>
+                <p
+                  id="info-encadrant"
+                  class="font-label text-label-md text-text-primary tabular-nums"
+                ></p>
               </div>
             </div>
 
+            <!-- Origine du stage -->
+            <div class="flex items-center gap-2.5">
+              <div
+                class="w-8 h-8 rounded border border-border-subtle bg-surface flex items-center justify-center text-primary-dark shrink-0"
+              >
+                <span
+                  class="material-symbols-outlined text-headline-sm"
+                  aria-hidden="true"
+                  >source</span
+                >
+              </div>
+              <div class="min-w-0">
+                <p class="font-label text-label-sm text-text-secondary">
+                  Origine du stage
+                </p>
+                <p
+                  id="info-origine"
+                  class="font-label text-label-md text-text-primary"
+                ></p>
+              </div>
+            </div>
+            </div>
             <div class="flex flex-col gap-3">
               <div
                 class="flex items-center justify-between font-label text-label-sm"
