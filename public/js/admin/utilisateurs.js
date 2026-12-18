@@ -38,6 +38,9 @@ const zonePagination = document.getElementById("pagination-utilisateurs");
 
 let pageAffichee = 1; // la liste est découpée en pages de 50 par le serveur
 
+// Les niveaux proposés à la création d'un étudiant (modifie cette liste si l'école en a d'autres)
+const NIVEAUX_ETUDIANT = ["L1", "L2", "L3", "M1", "M2"];
+
 const LIBELLES_ROLE = {
   etudiant: "Étudiant",
   encadrant: "Encadrant",
@@ -49,6 +52,8 @@ let compteModifie = null; // le compte du formulaire (null : création)
 let compteDuRole = null; // le compte de la fenêtre « Changer le rôle »
 let departements = []; // pour l'admin « ALL » seulement
 let entreprises = [];
+let filieresProposees = []; // les filières des étudiants actifs du département (liste déroulante de la fenêtre)
+let numeroDeChargementDesFilieres = 0; // pour ignorer une réponse arrivée trop tard
 
 // ===================== La liste =====================
 
@@ -404,6 +409,89 @@ function roleChoisi() {
   return caseCochee === null ? "" : caseCochee.value;
 }
 
+// ----- La filière d'un étudiant : une liste déroulante -----
+// La liste vient du serveur : les filières des étudiants actifs du département (GET /api/campagnes/filieres).
+// « Autre filière… » ouvre un champ de texte : sans lui, on ne pourrait pas créer le premier étudiant d'une nouvelle filière.
+const VALEUR_AUTRE_FILIERE = "__autre__";
+const champFiliere = document.getElementById("champ-filiere");
+const champFiliereAutre = document.getElementById("champ-filiere-autre");
+
+// Le champ de texte « Autre filière… » n'est visible que si cette option est choisie
+function afficherChampFiliereAutre() {
+  champFiliereAutre.classList.toggle(
+    "hidden",
+    champFiliere.value !== VALEUR_AUTRE_FILIERE,
+  );
+}
+
+// Remplit la liste. filiereASelectionner : celle à choisir d'office (modification d'un compte), "" sinon.
+function remplirFilieres(filiereASelectionner) {
+  const filieres = filieresProposees.slice();
+  // Un compte désactivé peut avoir une filière que plus aucun étudiant actif n'a : on la propose quand même
+  if (filiereASelectionner !== "" && !filieres.includes(filiereASelectionner)) {
+    filieres.push(filiereASelectionner);
+    filieres.sort((a, b) => a.localeCompare(b, "fr"));
+  }
+  remplirListeDeroulante(
+    champFiliere,
+    "Choisir la filière",
+    filieres,
+    (filiere) => filiere,
+    (filiere) => filiere,
+  );
+  const autre = creerElement("option", "", "Autre filière…");
+  autre.value = VALEUR_AUTRE_FILIERE;
+  champFiliere.appendChild(autre);
+  champFiliere.value = filiereASelectionner;
+  champFiliereAutre.value = "";
+  afficherChampFiliereAutre();
+}
+
+// Les filières du département : celui de l'admin, ou celui que l'admin « ALL » a choisi (aucun choix : rien à proposer)
+async function lireFilieresDuDepartement() {
+  if (!estAdministrationGenerale()) {
+    const valeurs = await appelerApi("GET", "/campagnes/filieres");
+    return valeurs.filieres;
+  }
+  if (champDepartement.value === "") {
+    return [];
+  }
+  const valeurs = await appelerApi(
+    "GET",
+    "/campagnes/filieres?departement_id=" + champDepartement.value,
+  );
+  return valeurs.filieres;
+}
+
+async function chargerFilieres(filiereASelectionner) {
+  numeroDeChargementDesFilieres += 1;
+  const monNumero = numeroDeChargementDesFilieres;
+  let filieres = [];
+  try {
+    filieres = await lireFilieresDuDepartement();
+  } catch (err) {
+    // Sans la liste, « Autre filière… » permet quand même de taper la filière
+    console.error("Filières non chargées", err);
+  }
+  if (monNumero !== numeroDeChargementDesFilieres) {
+    return;
+  }
+  filieresProposees = filieres;
+  remplirFilieres(filiereASelectionner);
+}
+
+// La filière choisie dans la liste, ou celle écrite dans « Autre filière… »
+function lireFiliere() {
+  if (champFiliere.value === VALEUR_AUTRE_FILIERE) {
+    return lireTexte("champ-filiere-autre");
+  }
+  return champFiliere.value.trim();
+}
+
+champFiliere.addEventListener("change", afficherChampFiliereAutre);
+// L'admin « ALL » change de département : les filières proposées changent
+champDepartement.addEventListener("change", () => chargerFilieres(""));
+
 // Montre le profil du rôle choisi (matricule pour un étudiant, entreprise pour un maître de stage…)
 function afficherProfil() {
   const role = roleChoisi();
@@ -446,6 +534,21 @@ function remplirRoles(roleActuel) {
   }
 }
 
+// La liste des niveaux. Si le compte a un niveau qui n'est pas dans la liste (ancien compte, import), on le garde
+function remplirNiveaux(niveauActuel) {
+  const niveaux = NIVEAUX_ETUDIANT.slice();
+  if (niveauActuel && !niveaux.includes(niveauActuel)) {
+    niveaux.push(niveauActuel);
+  }
+  remplirListeDeroulante(
+    document.getElementById("champ-niveau"),
+    "Choisir le niveau",
+    niveaux,
+    (niveau) => niveau,
+    (niveau) => niveau,
+  );
+}
+
 function remplirChamps(compte) {
   document.getElementById("champ-nom-utilisateur").value = compte.nom;
   document.getElementById("champ-prenom-utilisateur").value = compte.prenom;
@@ -453,7 +556,6 @@ function remplirChamps(compte) {
   document.getElementById("champ-telephone-utilisateur").value =
     compte.telephone || "";
   document.getElementById("champ-matricule").value = compte.matricule || "";
-  document.getElementById("champ-filiere").value = compte.filiere || "";
   document.getElementById("champ-niveau").value = compte.niveau || "";
   document.getElementById("champ-specialite").value = compte.specialite || "";
   document.getElementById("champ-entreprise-utilisateur").value =
@@ -474,6 +576,7 @@ async function ouvrirFormulaire(compte) {
     afficherErreur(document.getElementById("alerte-utilisateur"), err.message);
   }
   remplirEntreprises(document.getElementById("champ-entreprise-utilisateur"));
+  remplirNiveaux(compte === null ? "" : compte.niveau);
   remplirRoles(compte === null ? "" : compte.role);
   if (estAdministrationGenerale()) {
     remplirDepartements(
@@ -485,6 +588,7 @@ async function ouvrirFormulaire(compte) {
     remplirChamps(compte);
   }
   afficherProfil();
+  chargerFilieres(compte === null ? "" : compte.filiere || "");
 }
 
 function lireTexte(id) {
@@ -499,7 +603,7 @@ function lireFormulaire() {
     telephone: lireTexte("champ-telephone-utilisateur"),
     role: roleChoisi(),
     matricule: lireTexte("champ-matricule"),
-    filiere: lireTexte("champ-filiere"),
+    filiere: lireFiliere(),
     niveau: lireTexte("champ-niveau"),
     specialite: lireTexte("champ-specialite"),
     fonction: lireTexte("champ-fonction"),
@@ -521,6 +625,14 @@ brancherFormulaire("utilisateur", async function () {
   if (corps.role === "") {
     throw new Error("Choisissez le rôle du compte.");
   }
+  if (corps.role === "etudiant" && corps.filiere === "") {
+    throw new Error(
+      champFiliere.value === VALEUR_AUTRE_FILIERE
+        ? "Saisissez le nom de la nouvelle filière."
+        : "Choisissez la filière de l'étudiant.",
+    );
+  }
+
   if (compteModifie !== null) {
     await appelerApi("PUT", "/utilisateurs/" + compteModifie.id, corps);
     await chargerUtilisateurs();
