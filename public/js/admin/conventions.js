@@ -22,45 +22,83 @@ const compteur = document.getElementById('compteur-liste-conventions');
 const alerteOnglet = document.getElementById('alerte-conventions');
 const champRecherche = document.getElementById('recherche-convention');
 const filtreStatut = document.getElementById('filtre-statut-convention');
+const filtreOrigine = document.getElementById('filtre-origine-convention');
 
 let stagesAvecConvention = [];
 
 // ===================== La liste =====================
 
+function libelleOrigine(origine) {
+  const libelles = {
+    individuelle: 'Recherche individuelle',
+    offre: "Offre d'entreprise",
+    envoi_cv: 'Envoi de CV',
+  };
+
+  return libelles[origine] || 'Origine inconnue';
+}
+
 function correspondAuxFiltres(stage) {
   const recherche = champRecherche.value.trim().toLowerCase();
   const nom = (stage.etudiant_prenom + ' ' + stage.etudiant_nom).toLowerCase();
+
   if (recherche !== '' && !nom.includes(recherche)) {
     return false;
   }
+
   const statut = filtreStatut.value;
-  if (statut === 'a_traiter') {
-    return STATUTS_CONVENTION_A_TRAITER.includes(stage.convention_statut);
+
+  if (
+    statut === 'a_traiter'
+    && !STATUTS_CONVENTION_A_TRAITER.includes(stage.convention_statut)
+  ) {
+    return false;
   }
-  return statut === '' || stage.convention_statut === statut;
+
+  if (
+    statut !== ''
+    && statut !== 'a_traiter'
+    && stage.convention_statut !== statut
+  ) {
+    return false;
+  }
+
+  const origine = filtreOrigine.value;
+
+  return origine === '' || stage.origine === origine;
 }
 
 function creerLigneConvention(stage) {
   const ligne = creerLigneDeListe();
   const gauche = creerElement('div', 'flex flex-col gap-0.5 min-w-0');
+
   gauche.append(
     creerElement('span', 'font-label text-label-lg text-text-primary', nomComplet(stage.etudiant_prenom, stage.etudiant_nom, 'Étudiant')),
     creerElement('span', 'font-body text-body-sm text-text-secondary', stage.entreprise_raison_sociale + ' · ' + stage.annee_universitaire + ' · ' + (stage.convention_sujet || 'Sujet à préciser')),
-    creerElement('span', 'font-body text-body-sm text-text-secondary', 'Origine : initiative étudiante')
+    creerElement(
+      'span',
+      'font-body text-body-sm text-text-secondary',
+      'Origine : ' + libelleOrigine(stage.origine)
+        + (stage.campagne_titre ? ' · Campagne : ' + stage.campagne_titre : '')
+    )
   );
+
   const droite = creerElement('div', 'flex items-center gap-2');
   let texteBouton = 'Voir';
   let genre = 'secondaire';
+
   if (STATUTS_CONVENTION_A_TRAITER.includes(stage.convention_statut) && peutEcrire()) {
     texteBouton = 'Traiter';
     genre = 'principal';
   }
+
   droite.append(
     creerBadgeStatutConvention(stage.convention_statut),
     creerPetitBouton(texteBouton, 'description', genre, function () {
       ouvrirConvention(stage.convention_id, chargerConventions);
     })
   );
+
   ligne.append(gauche, droite);
   return ligne;
 }
@@ -70,6 +108,7 @@ function afficherListe() {
   const visibles = stagesAvecConvention.filter(correspondAuxFiltres);
   compteur.textContent = visibles.length;
   message.classList.toggle('hidden', visibles.length > 0);
+
   for (const stage of visibles) {
     liste.appendChild(creerLigneConvention(stage));
   }
@@ -97,6 +136,7 @@ export async function chargerConventions() {
 
 champRecherche.addEventListener('input', afficherListe);
 filtreStatut.addEventListener('change', afficherListe);
+filtreOrigine.addEventListener('change', afficherListe);
 
 // ===================== La fenêtre « Convention de stage » =====================
 

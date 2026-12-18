@@ -68,3 +68,7 @@ require("./conventions/etape25-interface-transmission");
 // ===================== C4 : ANNONCE AUX ÉTUDIANTS =====================
 
 require("./conventions/etape26-annonce-campagne");
+
+// ===================== C5 : ORIGINE DES STAGES =====================
+
+require("./conventions/etape27-origine-stage");

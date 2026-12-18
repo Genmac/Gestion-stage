@@ -83,6 +83,8 @@ async function lire(req, res, next) {
         jalons_en_retard: await indicateursService.listerJalonsEnRetard(annee, departementId),
         secteurs: await indicateursService.compterStagesParSecteur(annee, departementId),
         entreprises: await indicateursService.compterStagesParEntreprise(annee, departementId),
+        par_origine: await indicateursService.compterStagesParOrigine(annee, departementId),
+        campagnes: await indicateursService.compterCampagnes(annee, departementId),
         conventions_par_statut: rangerParStatut(conventionsParStatut,
           ['brouillon', 'soumise', 'confirmee', 'validee_encadrant', 'generee', 'signee', 'validee', 'a_corriger', 'refusee']),
         duree_moyenne_semaines: await indicateursService.calculerDureeMoyenne(annee, departementId),

@@ -128,9 +128,17 @@
         <section id="onglet-etudiants" role="tabpanel" class="hidden flex flex-col gap-4">
           <div id="alerte-etudiants" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <!-- Colonne principale : les étudiants -->
-            <section class="lg:col-span-8 flex flex-col gap-4" aria-labelledby="titre-etudiants">
+          <!--
+            Grille à deux lignes (sur grand écran) :
+              ligne 1 = titre, recherche, filtres (colonne de gauche)
+              ligne 2 = liste des étudiants (gauche) + cartes d'aide (droite)
+            La colonne de droite démarre donc toujours au niveau de la première carte étudiant,
+            quelle que soit la hauteur de l'en-tête. Sur mobile, tout s'empile dans l'ordre du DOM.
+          -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 items-start" style="column-gap:1.5rem;row-gap:1.5rem;">
+
+            <!-- Ligne 1, colonne gauche : titre, recherche, filtres -->
+            <div class="lg:col-span-8 lg:row-start-1 flex flex-col gap-4">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2">
                   <h2 id="titre-etudiants" class="font-headline text-headline-lg text-text-primary">Mes étudiants</h2>
@@ -145,25 +153,29 @@
               </div>
               <!-- Filtres par statut : etudiants.js cache les cartes qui ne correspondent pas -->
               <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrer par statut">
-                  <button type="button" data-filtre="tous" aria-pressed="true" class="px-3 py-1 rounded-full font-label text-label-md bg-primary-dark text-white">
-                    Tous (<span id="nombre-filtre-tous">0</span>)
-                  </button>
-                  <button type="button" data-filtre="en_cours" aria-pressed="false" class="px-3 py-1 rounded-full font-label text-label-md bg-surface-muted text-text-secondary hover:bg-border-subtle">
-                    En cours (<span id="nombre-filtre-en_cours">0</span>)
-                  </button>
-                  <button type="button" data-filtre="declare" aria-pressed="false" class="px-3 py-1 rounded-full font-label text-label-md bg-surface-muted text-text-secondary hover:bg-border-subtle">
-                    En préparation (<span id="nombre-filtre-declare">0</span>)
-                  </button>
-                  <button type="button" data-filtre="cloture" aria-pressed="false" class="px-3 py-1 rounded-full font-label text-label-md bg-surface-muted text-text-secondary hover:bg-border-subtle">
-                    Clôturés (<span id="nombre-filtre-cloture">0</span>)
-                  </button>
+                <button type="button" data-filtre="tous" aria-pressed="true" class="px-3 py-1 rounded-full font-label text-label-md bg-primary-dark text-white">
+                  Tous (<span id="nombre-filtre-tous">0</span>)
+                </button>
+                <button type="button" data-filtre="en_cours" aria-pressed="false" class="px-3 py-1 rounded-full font-label text-label-md bg-surface-muted text-text-secondary hover:bg-border-subtle">
+                  En cours (<span id="nombre-filtre-en_cours">0</span>)
+                </button>
+                <button type="button" data-filtre="declare" aria-pressed="false" class="px-3 py-1 rounded-full font-label text-label-md bg-surface-muted text-text-secondary hover:bg-border-subtle">
+                  En préparation (<span id="nombre-filtre-declare">0</span>)
+                </button>
+                <button type="button" data-filtre="cloture" aria-pressed="false" class="px-3 py-1 rounded-full font-label text-label-md bg-surface-muted text-text-secondary hover:bg-border-subtle">
+                  Clôturés (<span id="nombre-filtre-cloture">0</span>)
+                </button>
               </div>
+            </div>
+
+            <!-- Ligne 2, colonne gauche : la liste des étudiants -->
+            <section class="lg:col-span-8 lg:row-start-2 flex flex-col gap-4" aria-labelledby="titre-etudiants">
               <div id="liste-etudiants" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch"></div>
               <p id="message-etudiants" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucun étudiant à afficher.</p>
             </section>
 
-            <!-- Colonne de droite : les chiffres, les prochaines échéances, l'aide -->
-            <aside class="lg:col-span-4 flex flex-col gap-4" aria-label="Repères et aide">
+            <!-- Ligne 2, colonne droite : alignée sur la première carte étudiant (plus de marge fixe) -->
+            <aside class="lg:col-span-4 lg:row-start-2 flex flex-col gap-4" aria-label="Repères et aide">
               <article class="bg-surface rounded-lg border border-border-subtle p-6 shadow-sm flex flex-col gap-4">
                 <header class="flex items-center justify-between gap-2">
                   <h2 class="font-headline text-headline-sm text-text-primary">Prochaines échéances</h2>

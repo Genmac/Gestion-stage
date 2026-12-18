@@ -1,3 +1,4 @@
+
 // tests/conventions/etape16-indicateurs.js
 // Étape 16 : le tableau de bord de l'admin, GET /api/indicateurs (conception, section 6).
 // Le seed : en 2026-2027, l'Informatique a 7 stages déclarés, 1 en cours (Cheikh, stage 9), 1 annulé ;
@@ -62,6 +63,24 @@ describe('Étape 16b : l\'admin Informatique, année en cours (2026-2027)', () =
     }
     assert.equal(total, 8);
   });
+
+  // C5 : répartition des stages selon leur origine.
+  it('les stages non annulés par origine', () => {
+    assert.deepEqual(indicateurs.par_origine, {
+      individuelle: 8,
+      offre: 0,
+      envoi_cv: 0,
+    });
+  });
+
+  // C5 : indicateurs des campagnes et de leurs candidatures.
+  it('les campagnes et leurs candidatures', () => {
+    assert.deepEqual(indicateurs.campagnes, {
+      nombre: 3,
+      candidatures: 2,
+      retenues: 0,
+    });
+  });
 });
 
 describe('Étape 16c : la portée et le filtre par année', () => {
@@ -80,6 +99,18 @@ describe('Étape 16c : la portée et le filtre par année', () => {
     aide.verifierSucces(passee, 200);
     assert.deepEqual(passee.json.data.stages_par_statut, { declare: 0, en_cours: 2, cloture: 1, annule: 0 });
     assert.equal(typeof passee.json.data.duree_moyenne_semaines, 'number');
+
+    // C5 : les origines et campagnes respectent également le filtre par année.
+    assert.deepEqual(passee.json.data.par_origine, {
+      individuelle: 3,
+      offre: 0,
+      envoi_cv: 0,
+    });
+    assert.deepEqual(passee.json.data.campagnes, {
+      nombre: 0,
+      candidatures: 0,
+      retenues: 0,
+    });
   });
 
   it('l\'admin « ALL » filtre par département ; un admin de département garde toujours le sien', async () => {
@@ -93,6 +124,24 @@ describe('Étape 16c : la portée et le filtre par année', () => {
     aide.verifierRefus(await aide.appeler('GET', '/api/indicateurs?departement_id=abc', 'adminTous'), 400);
     aide.verifierRefus(await aide.appeler('GET', '/api/indicateurs?departement_id=999', 'adminTous'), 400);
     aide.verifierRefus(await aide.appeler('GET', '/api/indicateurs?departement_id=1', 'adminTous'), 400);
+  });
+
+  // C5 : les nouveaux indicateurs respectent le périmètre du département.
+  it('les origines et campagnes respectent le département sélectionné', async () => {
+    const gestion = await aide.appeler('GET', '/api/indicateurs', 'adminGestion');
+    aide.verifierSucces(gestion, 200);
+
+    assert.deepEqual(gestion.json.data.par_origine, {
+      individuelle: 1,
+      offre: 0,
+      envoi_cv: 0,
+    });
+
+    assert.deepEqual(gestion.json.data.campagnes, {
+      nombre: 0,
+      candidatures: 0,
+      retenues: 0,
+    });
   });
 
   it('un jalon déposé, en attente de relecture, n\'est pas en retard', async () => {

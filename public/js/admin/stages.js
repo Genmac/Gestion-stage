@@ -75,6 +75,16 @@ async function chargerAttestations() {
 
 // ===================== Les cartes des stages =====================
 
+function libelleOrigine(origine) {
+  const libelles = {
+    individuelle: 'Recherche individuelle',
+    offre: "Offre d'entreprise",
+    envoi_cv: 'Envoi de CV',
+  };
+
+  return libelles[origine] || 'Origine inconnue';
+}
+
 // Les filtres (statut, recherche sur l'étudiant ou l'entreprise, département de l'administration générale)
 // sont appliqués par le serveur, qui renvoie une page de 50 stages et le total
 function construireChemin(page) {
@@ -105,6 +115,8 @@ function creerCarteStage(stage) {
   const details = creerElement('div', 'flex flex-col gap-1 font-body text-body-sm text-text-secondary');
   details.append(
     creerElement('span', '', stage.entreprise_raison_sociale + ' · ' + stage.poste),
+    creerElement('span', '', 'Origine : ' + libelleOrigine(stage.origine)
+      + (stage.campagne_titre ? ' · Campagne : ' + stage.campagne_titre : '')),
     creerElement('span', '', 'Encadrant : ' + nomComplet(stage.encadrant_prenom, stage.encadrant_nom, 'pas encore affecté')),
     creerElement('span', '', 'Maître de stage : ' + nomComplet(stage.maitre_stage_prenom, stage.maitre_stage_nom, stage.ms_nom || 'non renseigné'))
   );
