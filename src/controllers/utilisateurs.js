@@ -39,8 +39,8 @@ function repondreConflit(res, message) {
 
 // Une erreur 23505 de PostgreSQL = une valeur UNIQUE déjà prise. Le nom de la contrainte dit laquelle.
 function messageDoublon(err) {
-  if (err.constraint === "etudiants_matricule_key") {
-    return "Ce matricule est déjà utilisé par un autre étudiant.";
+  if (err.constraint === "etudiants_code_permanent_key") {
+    return "Ce code permanent est déjà utilisé par un autre étudiant.";
   }
   return "Cet email est déjà utilisé par un autre compte.";
 }
@@ -70,6 +70,16 @@ function texteObligatoireInvalide(valeur, longueurMaximale) {
     valeur.trim() === "" ||
     valeur.trim().length > longueurMaximale
   );
+}
+
+// Le code permanent d'un étudiant de Polytech (décidé le 21 décembre, à la place du « matricule ») :
+// exactement 6 chiffres, dont le premier est le numéro de la promo, donc jamais 0. Ex. 501699 (promo 5).
+// L'expression régulière se lit : début (^), un chiffre de 1 à 9, puis cinq chiffres de 0 à 9, fin ($).
+function codePermanentInvalide(valeur) {
+  if (typeof valeur !== "string") {
+    return true;
+  }
+  return !/^[1-9][0-9]{5}$/.test(valeur.trim());
 }
 
 // Un champ facultatif : absent, null, ou un texte d'au plus « longueurMaximale » caractères
@@ -115,8 +125,8 @@ function lireIdentite(corps) {
 
 function verifierProfil(role, corps) {
   if (role === "etudiant") {
-    if (texteObligatoireInvalide(corps.matricule, 30)) {
-      return "Le matricule est obligatoire pour un étudiant (30 caractères au maximum).";
+    if (codePermanentInvalide(corps.code_permanent)) {
+      return "Le code permanent est obligatoire pour un étudiant : 6 chiffres, le premier (la promo) n'est pas 0 (ex. 501699).";
     }
     if (texteFacultatifInvalide(corps.filiere, 100)) {
       return "La filière doit être un texte de 100 caractères au maximum.";
@@ -144,7 +154,7 @@ function verifierProfil(role, corps) {
 // Les champs du profil, prêts pour la base (les champs des autres profils sont ignorés)
 function lireProfil(corps) {
   return {
-    matricule: texteOuNull(corps.matricule),
+    code_permanent: texteOuNull(corps.code_permanent),
     filiere: texteOuNull(corps.filiere),
     niveau: texteOuNull(corps.niveau),
     specialite: texteOuNull(corps.specialite),

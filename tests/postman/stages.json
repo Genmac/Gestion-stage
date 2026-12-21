@@ -1433,7 +1433,7 @@
                   "  pm.expect(dossier.etudiant.id).to.equal(3);",
                   "  pm.expect(dossier.etudiant.nom).to.equal(\"Faye\");",
                   "  pm.expect(dossier.etudiant.prenom).to.equal(\"Cheikh\");",
-                  "  pm.expect(dossier.etudiant.matricule).to.equal(\"PD-2024-0003\");",
+                  "  pm.expect(dossier.etudiant.code_permanent).to.equal(\"501603\");",
                   "  pm.expect(dossier.etudiant.niveau).to.equal(\"L3\");",
                   "  pm.expect(dossier.etudiant.departement).to.equal(\"Informatique\");",
                   "});",

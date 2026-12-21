@@ -17,8 +17,8 @@ const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 const CHEMIN_MODELE = path.join(__dirname, '..', '..', 'ressources', 'modele-convention.pdf');
 
 const HAUTEUR_PAGE = 841.92;
-const TAILLE_TEXTE = 10;
-const TAILLE_MINIMALE = 7;          // en dessous, un texte trop long deviendrait illisible
+const TAILLE_TEXTE = 12;          // comme le texte imprimé du modèle (décidé le 21 décembre : 10 était trop petit)
+const TAILLE_MINIMALE = 8;          // en dessous, un texte trop long deviendrait illisible
 const REMONTEE_DU_TEXTE = 6;        // le texte se pose un peu AU-DESSUS des pointillés
 const NOIR = rgb(0, 0, 0);
 
@@ -38,7 +38,7 @@ const ENTREPRISE_SECTEUR = { x: 190, basDeLigne: 403.0, largeurMax: 295 };
 // Page 2 : l'étudiant (article 1)
 const ETUDIANT_NOM = { x: 110, basDeLigne: 471.9, largeurMax: 155 };
 const ETUDIANT_DIPLOME = { x: 187, basDeLigne: 487.1, largeurMax: 365 };
-const ETUDIANT_MATRICULE = { x: 118, basDeLigne: 532.7, largeurMax: 95 };
+const ETUDIANT_CODE_PERMANENT = { x: 118, basDeLigne: 532.7, largeurMax: 95 };
 const ETUDIANT_TELEPHONE = { x: 246, basDeLigne: 532.7, largeurMax: 75 };
 
 // Page 2 : le sujet (article 2, deux lignes pointillées) et la durée (article 3)
@@ -57,7 +57,7 @@ const ENSEIGNANT_PRENOM = { x: 382, basDeLigne: 555.6, largeurMax: 170 };
 // le texte s'écrit sur la même base que le libellé (d'où les 3,4 points ajoutés, qui annulent la remontée).
 const FICHE_NOM = { x: 66, basDeLigne: 127.2, largeurMax: 300 };
 const FICHE_PRENOMS = { x: 86, basDeLigne: 168.6, largeurMax: 300 };
-const FICHE_MATRICULE = { x: 128, basDeLigne: 230.7, largeurMax: 300 };
+const FICHE_CODE_PERMANENT = { x: 128, basDeLigne: 230.7, largeurMax: 300 };
 
 // ===================== PETITES FONCTIONS =====================
 
@@ -225,7 +225,7 @@ function remplirEntreprise(contexte, page, donnees) {
 function remplirEtudiant(contexte, page, donnees) {
   ecrireChamp(contexte, page, joindreNonVides([donnees.etudiant_prenom, donnees.etudiant_nom], ' '), ETUDIANT_NOM);
   ecrireChamp(contexte, page, joindreNonVides([donnees.etudiant_filiere, donnees.etudiant_niveau], ' - '), ETUDIANT_DIPLOME);
-  ecrireChamp(contexte, page, donnees.etudiant_matricule, ETUDIANT_MATRICULE);
+  ecrireChamp(contexte, page, donnees.etudiant_code_permanent, ETUDIANT_CODE_PERMANENT);
   ecrireChamp(contexte, page, donnees.etudiant_telephone, ETUDIANT_TELEPHONE);
 }
 
@@ -261,7 +261,7 @@ function remplirPage3(contexte, page, donnees) {
 function remplirPage4(contexte, page, donnees) {
   ecrireChamp(contexte, page, donnees.etudiant_nom, FICHE_NOM);
   ecrireChamp(contexte, page, donnees.etudiant_prenom, FICHE_PRENOMS);
-  ecrireChamp(contexte, page, donnees.etudiant_matricule, FICHE_MATRICULE);
+  ecrireChamp(contexte, page, donnees.etudiant_code_permanent, FICHE_CODE_PERMANENT);
 }
 
 // ===================== LA FONCTION PUBLIQUE =====================

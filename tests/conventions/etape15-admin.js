@@ -8,6 +8,10 @@
 const { describe, it, before } = require('node:test');
 const assert = require('node:assert/strict');
 const aide = require('./aide');
+const { listerAnneesUniversitairesPossibles } = require('../../src/services/dates');
+
+// L'année du stage est choisie à la déclaration (décidé le 20 décembre)
+const ANNEE_EN_COURS = listerAnneesUniversitairesPossibles(new Date())[1];
 
 const PDF_VALIDE = Buffer.from('%PDF-1.4\n% faux fichier pour les tests\n');
 const UN_PDF = { octets: PDF_VALIDE, nom: 'document.pdf', typeMime: 'application/pdf' };
@@ -274,14 +278,14 @@ describe('Étape 15g : l\'admin change l\'encadrant et déclare un stage à la p
   });
 
   it('déclarer : l\'étudiant est obligatoire (400), et doit être de son département (404)', async () => {
-    const champs = { entreprise_id: 1, poste: 'Développeur', date_acceptation: '2026-12-01', maitre_stage_id: 8 };
+    const champs = { entreprise_id: 1, poste: 'Développeur', date_acceptation: '2026-12-01', annee_universitaire: ANNEE_EN_COURS, maitre_stage_id: 8 };
     aide.verifierRefus(await aide.envoyerFichier('/api/stages', 'adminInformatique', UN_PDF, 'fichier', champs), 400);
     const autreDepartement = Object.assign({ etudiant_id: 7 }, champs);   // Ibrahima est en Gestion
     aide.verifierRefus(await aide.envoyerFichier('/api/stages', 'adminInformatique', UN_PDF, 'fichier', autreDepartement), 404);
   });
 
   it('déclarer pour Binta (201) : le stage est à elle, la preuve et l\'historique portent l\'admin, elle est prévenue', async () => {
-    const champs = { etudiant_id: 22, entreprise_id: 1, poste: 'Développeuse', date_acceptation: '2026-12-01', maitre_stage_id: 8 };
+    const champs = { etudiant_id: 22, entreprise_id: 1, poste: 'Développeuse', date_acceptation: '2026-12-01', annee_universitaire: ANNEE_EN_COURS, maitre_stage_id: 8 };
     const reponse = await aide.envoyerFichier('/api/stages', 'adminInformatique', UN_PDF, 'fichier', champs);
     aide.verifierSucces(reponse, 201);
     const stages = await aide.interrogerBase('SELECT id, etudiant_id, departement_id FROM stages WHERE etudiant_id = 22');

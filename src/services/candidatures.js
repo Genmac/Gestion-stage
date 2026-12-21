@@ -11,7 +11,7 @@ async function trouverCandidatureVivante(campagneId, etudiantId) {
      FROM candidatures
      WHERE campagne_id = $1
        AND etudiant_id = $2
-       AND statut NOT IN ('retiree', 'annulee')`,
+       AND statut <> 'retiree'`,
     [campagneId, etudiantId],
   );
   if (resultat.rows.length === 0) {
@@ -21,22 +21,37 @@ async function trouverCandidatureVivante(campagneId, etudiantId) {
   return resultat.rows[0];
 }
 
-// Enregistre la candidature avec son CV. Renvoie la ligne créée.
-// donnees : { campagneId, etudiantId, message }. fichier : req.file (rempli par multer).
+// Enregistre la candidature avec son CV et, s'il y en a une, sa lettre de motivation. Renvoie la ligne créée.
+// cv et lettre : les fichiers reçus par multer (lettre vaut null s'il n'y en a pas).
 // Si l'étudiant double-clique, l'index uq_candidature_active lève l'erreur 23505 : le contrôleur la traduit en 409.
-async function creerCandidature(donnees, fichier) {
+async function creerCandidature(campagneId, etudiantId, cv, lettre) {
+  // Sans lettre, les quatre colonnes de la lettre restent vides
+  let lettreNom = null;
+  let lettreChemin = null;
+  let lettreType = null;
+  let lettreTaille = null;
+  if (lettre !== null) {
+    lettreNom = lettre.originalname.slice(0, 255);
+    lettreChemin = lettre.path;
+    lettreType = lettre.mimetype.slice(0, 100);
+    lettreTaille = lettre.size;
+  }
   const resultat = await db.query(
-    `INSERT INTO candidatures (campagne_id, etudiant_id, message, cv_nom_original, cv_chemin, cv_mime_type, cv_taille)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
-     RETURNING id, campagne_id, statut, message, cv_nom_original, created_at`,
+    `INSERT INTO candidatures (campagne_id, etudiant_id, cv_nom_original, cv_chemin, cv_mime_type, cv_taille,
+                               lettre_nom_original, lettre_chemin, lettre_mime_type, lettre_taille)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     RETURNING id, campagne_id, statut, cv_nom_original, lettre_nom_original, created_at`,
     [
-      donnees.campagneId,
-      donnees.etudiantId,
-      donnees.message,
-      fichier.originalname.slice(0, 255),
-      fichier.path,
-      fichier.mimetype.slice(0, 100),
-      fichier.size,
+      campagneId,
+      etudiantId,
+      cv.originalname.slice(0, 255),
+      cv.path,
+      cv.mimetype.slice(0, 100),
+      cv.size,
+      lettreNom,
+      lettreChemin,
+      lettreType,
+      lettreTaille,
     ],
   );
   return resultat.rows[0];
@@ -48,11 +63,11 @@ async function listerCandidaturesDeLEtudiant(etudiantId) {
   const resultat = await db.query(
     `SELECT ca.id, ca.campagne_id, c.titre AS campagne_titre, c.type AS campagne_type,
             en.raison_sociale AS entreprise, c.statut AS campagne_statut, c.date_limite AS campagne_date_limite,
-            ca.statut, ca.message, ca.cv_nom_original, ca.stage_id,
+            ca.statut, ca.cv_nom_original, ca.lettre_nom_original, ca.stage_id,
             ca.created_at, ca.transmise_le, ca.decidee_le
      FROM candidatures ca
      JOIN campagnes c ON c.id = ca.campagne_id
-     JOIN entreprises en ON en.id = c.entreprise_id
+     LEFT JOIN entreprises en ON en.id = c.entreprise_id   -- un envoi de CV n'a pas d'entreprise
      WHERE ca.etudiant_id = $1
      ORDER BY ca.created_at DESC, ca.id DESC`,
     [etudiantId],
@@ -63,8 +78,9 @@ async function listerCandidaturesDeLEtudiant(etudiantId) {
 // Une candidature avec le département et le titre de sa campagne (pour les règles d'accès), ou null
 async function trouverCandidature(candidatureId) {
   const resultat = await db.query(
-    `SELECT ca.id, ca.campagne_id, ca.etudiant_id, ca.statut, ca.message,
-            ca.cv_nom_original, ca.cv_chemin, ca.cv_mime_type, ca.stage_id,
+    `SELECT ca.id, ca.campagne_id, ca.etudiant_id, ca.statut,
+            ca.cv_nom_original, ca.cv_chemin, ca.cv_mime_type,
+            ca.lettre_nom_original, ca.lettre_chemin, ca.stage_id,
             c.departement_id AS campagne_departement_id, c.titre AS campagne_titre, u.prenom AS etudiant_prenom,
             u.nom AS etudiant_nom,
             u.email AS etudiant_email
@@ -97,6 +113,7 @@ async function retirerCandidature(candidatureId, etudiantId) {
 // Le stage est « declare », comme après une déclaration, mais sans preuve d'acceptation : la décision de l'admin
 // en tient lieu (campagnes-et-emails.md §4.5). On ne réutilise pas declarerStage, qui exige cette preuve.
 // - departement_id : celui de l'étudiant aujourd'hui (comme à la déclaration), recopié puis figé ;
+// - entreprise : celle de l'offre, ou celle choisie par l'admin pour un envoi de CV (décidé le 20 décembre) ;
 // - origine : le type de la campagne ('offre' ou 'envoi_cv') ; campagne_id : la campagne ;
 // - pas de maître de stage : l'admin le rattache ensuite, comme au parcours 1.
 // Écrit aussi la première ligne d'historique (null → declare). Renvoie l'id du stage créé.
@@ -104,6 +121,7 @@ async function creerStageDepuisCandidature(
   client,
   candidature,
   campagne,
+  entrepriseId,
   poste,
   auteurId,
 ) {
@@ -120,7 +138,7 @@ async function creerStageDepuisCandidature(
       candidature.etudiant_id,
       etudiant.rows[0].departement_id,
       campagne.annee_universitaire,
-      campagne.entreprise_id,
+      entrepriseId,
       poste,
       campagne.type,
       campagne.id,
@@ -152,10 +170,16 @@ async function retirerLesAutresCandidatures(
 // Retient une candidature et crée le stage, en UNE transaction : ou tout est écrit, ou rien.
 // Renvoie { retenue: true, stageId } ou { retenue: false, raison } avec raison :
 //   'deja_decidee' : la candidature n'est plus envoyee ni transmise (double clic, retrait, annulation…) ;
-//   'deja_un_stage' : l'étudiant a déjà un stage non annulé cette année.
+//   'deja_un_stage' : l'étudiant a déjà un stage non annulé cette année, ou un stage pas fini d'une autre année.
 // Si deux demandes arrivent ensemble, la seconde attend la première, relit la ligne et trouve rowCount = 0.
 // L'erreur 23505 (index uq_stage_par_annee) peut sortir d'ici : le contrôleur la traduit en 409.
-async function retenirCandidature(candidature, campagne, poste, auteurId) {
+async function retenirCandidature(
+  candidature,
+  campagne,
+  entrepriseId,
+  poste,
+  auteurId,
+) {
   const client = await db.getTransactionClient();
   try {
     await client.query("BEGIN");
@@ -168,9 +192,12 @@ async function retenirCandidature(candidature, campagne, poste, auteurId) {
       await client.query("ROLLBACK");
       return { retenue: false, raison: "deja_decidee" };
     }
+    // Deux raisons de refuser : un stage non annulé pour l'année de la campagne, ou un stage pas encore
+    // fini (déclaré ou en cours) d'une autre année : « un stage à la fois » (décidé le 20 décembre)
     const stageExistant = await client.query(
       `SELECT id FROM stages
-       WHERE etudiant_id = $1 AND annee_universitaire = $2 AND statut <> 'annule'`,
+       WHERE etudiant_id = $1
+         AND ((annee_universitaire = $2 AND statut <> 'annule') OR statut IN ('declare', 'en_cours'))`,
       [candidature.etudiant_id, campagne.annee_universitaire],
     );
     if (stageExistant.rows.length > 0) {
@@ -181,6 +208,7 @@ async function retenirCandidature(candidature, campagne, poste, auteurId) {
       client,
       candidature,
       campagne,
+      entrepriseId,
       poste,
       auteurId,
     );

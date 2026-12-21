@@ -73,7 +73,7 @@ function afficherInformations(dossier) {
     creerLigne('Statut', '', creerBadgeStatutStage(dossier.statut)),
     creerLigne('Origine', libelleOrigine(dossier.origine)
       + (dossier.campagne_titre ? ' · Campagne : ' + dossier.campagne_titre : '')),
-    creerLigne('Étudiant', nomComplet(etudiant.prenom, etudiant.nom, '') + ' · ' + (etudiant.matricule || 'sans matricule')),
+    creerLigne('Étudiant', nomComplet(etudiant.prenom, etudiant.nom, '') + ' · ' + (etudiant.code_permanent || 'sans code permanent')),
     creerLigne('Formation', [etudiant.filiere, etudiant.niveau, etudiant.departement].filter(Boolean).join(' · ')),
     creerLigne('Entreprise', dossier.entreprise.raison_sociale + ' · ' + decrireLieu(dossier.entreprise.ville, dossier.entreprise.pays)),
     creerLigne('Poste', dossier.poste + ' · accepté le ' + formaterDate(dossier.date_acceptation)),

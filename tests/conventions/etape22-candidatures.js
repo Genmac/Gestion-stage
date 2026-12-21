@@ -1,16 +1,28 @@
 // Étape 22 : ce que voit l'étudiant (campagnes), candidater avec un CV, ses candidatures, retirer, ouvrir un CV.
-// Comptes du seed : Awa (4) n'a aucun stage 2026-2027 : elle peut candidater. Cheikh (3) a un stage cette année.
+// Comptes du seed : Awa (4) n'a aucun stage 2026-2027 ; son stage 2025-2026 est clôturé au début de chaque
+// partie (aide.cloturerLeStageDAwa) : elle peut candidater. Cheikh (3) a un stage en cours cette année.
 // Ibrahima (7) est en Gestion. Fatou (6) a un stage « déclaré » (on l'annule dans un test).
 
 const fs = require("fs");
 const { describe, it, before, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const aide = require("./aide");
+const {
+  listerAnneesUniversitairesPossibles,
+} = require("../../src/services/dates");
 
 const FILIERE = "Ingénierie informatique";
+// L'année universitaire en cours, choisie par l'admin à la création (décidé le 20 décembre)
+const ANNEE_EN_COURS = listerAnneesUniversitairesPossibles(new Date())[1];
 const CV = {
   octets: Buffer.from("%PDF-1.4\n% faux CV pour les tests\n"),
   nom: "Mon CV.pdf",
+  typeMime: "application/pdf",
+};
+
+const LETTRE = {
+  octets: Buffer.from("%PDF-1.4\n% fausse lettre de motivation pour les tests\n"),
+  nom: "Ma lettre.pdf",
   typeMime: "application/pdf",
 };
 
@@ -24,6 +36,7 @@ function corpsCampagne(changements) {
     niveau: "L3",
     places: 3,
     date_limite: "2099-12-31",
+    annee_universitaire: ANNEE_EN_COURS,
     ...changements,
   };
 }
@@ -40,14 +53,16 @@ async function creerCampagne(changements, admin) {
 }
 
 // Dépose un CV, comme le ferait le formulaire de la page étudiant
-function candidater(campagneId, compte, fichier, champs) {
+// lettre (facultatif) : la lettre de motivation, envoyée dans le champ « lettre »
+function candidater(campagneId, compte, fichier, lettre) {
   const cv = fichier === undefined ? CV : fichier;
   return aide.envoyerFichier(
     "/api/campagnes/" + campagneId + "/candidatures",
     compte,
     cv,
     "cv",
-    champs,
+    undefined,
+    lettre,
   );
 }
 
@@ -57,7 +72,7 @@ function compterFichiersDeposes() {
 
 async function lireCandidatures(campagneId) {
   return aide.interrogerBase(
-    "SELECT id, etudiant_id, statut, message, cv_nom_original FROM candidatures WHERE campagne_id = $1 ORDER BY id",
+    "SELECT id, etudiant_id, statut, cv_nom_original, lettre_nom_original FROM candidatures WHERE campagne_id = $1 ORDER BY id",
     [campagneId],
   );
 }
@@ -67,6 +82,7 @@ describe("Étape 22a : les campagnes vues par un étudiant", () => {
 
   before(async () => {
     aide.reinitialiserBase();
+    await aide.cloturerLeStageDAwa();
     ouverte = await creerCampagne({ titre: "Offre visible" });
   });
 
@@ -235,7 +251,8 @@ describe("Étape 22a : les campagnes vues par un étudiant", () => {
     const liste = (await aide.appeler("GET", "/api/campagnes", "awa")).json
       .data;
     assert.ok(liste.some((campagne) => campagne.id === suivie.id));
-    // Annulée par l'admin : l'étudiant la voit encore, sa candidature est « annulee »
+    // Annulée par l'admin : elle est supprimée avec ses candidatures (décidé le 20 décembre) ;
+    // l'étudiante garde seulement la notification
     aide.verifierSucces(
       await aide.appeler(
         "PUT",
@@ -244,13 +261,24 @@ describe("Étape 22a : les campagnes vues par un étudiant", () => {
       ),
       200,
     );
-    const annulee = await aide.appeler(
-      "GET",
-      "/api/campagnes/" + suivie.id,
-      "awa",
+    aide.verifierRefus(
+      await aide.appeler("GET", "/api/campagnes/" + suivie.id, "awa"),
+      404,
     );
-    assert.equal(annulee.json.data.statut, "annulee");
-    assert.equal(annulee.json.data.ma_candidature.statut, "annulee");
+    const listeApres = (await aide.appeler("GET", "/api/campagnes", "awa"))
+      .json.data;
+    assert.ok(!listeApres.some((campagne) => campagne.id === suivie.id));
+    const mesCandidatures = (
+      await aide.appeler("GET", "/api/candidatures", "awa")
+    ).json.data;
+    assert.ok(
+      !mesCandidatures.some((candidature) => candidature.campagne_id === suivie.id),
+    );
+    const enBase = await aide.interrogerBase(
+      "SELECT statut FROM candidatures WHERE campagne_id = $1",
+      [suivie.id],
+    );
+    assert.equal(enBase.length, 0);
   });
 
   it("ma_candidature montre la candidature vivante, sinon la plus récente (retirée par exemple)", async () => {
@@ -307,28 +335,32 @@ describe("Étape 22b : candidater", () => {
 
   before(async () => {
     aide.reinitialiserBase();
+    await aide.cloturerLeStageDAwa();
     offre = await creerCampagne({ titre: "Développeur web" });
   });
 
-  it("dépose un CV PDF et un message : 201, candidature « envoyee », le chemin du CV n'est jamais renvoyé", async () => {
-    const reponse = await candidater(offre.id, "awa", CV, {
-      message: "  Je suis très motivée.  ",
-    });
+  it("dépose un CV PDF et une lettre de motivation PDF : 201, candidature « envoyee », aucun chemin n'est renvoyé", async () => {
+    const reponse = await candidater(offre.id, "awa", CV, LETTRE);
     aide.verifierSucces(reponse, 201);
     const candidature = reponse.json.data;
     assert.equal(candidature.campagne_id, offre.id);
     assert.equal(candidature.statut, "envoyee");
-    assert.equal(candidature.message, "Je suis très motivée.");
     assert.equal(candidature.cv_nom_original, "Mon CV.pdf");
+    assert.equal(candidature.lettre_nom_original, "Ma lettre.pdf");
     assert.equal("cv_chemin" in candidature, false);
+    assert.equal("lettre_chemin" in candidature, false);
     const lignes = await aide.interrogerBase(
-      "SELECT etudiant_id, cv_mime_type, cv_taille, cv_chemin FROM candidatures WHERE id = $1",
+      `SELECT etudiant_id, cv_mime_type, cv_taille, cv_chemin, lettre_mime_type, lettre_taille, lettre_chemin
+       FROM candidatures WHERE id = $1`,
       [candidature.id],
     );
     assert.equal(lignes[0].etudiant_id, 4);
     assert.equal(lignes[0].cv_mime_type, "application/pdf");
     assert.equal(lignes[0].cv_taille, CV.octets.length);
     assert.ok(fs.existsSync(lignes[0].cv_chemin));
+    assert.equal(lignes[0].lettre_mime_type, "application/pdf");
+    assert.equal(lignes[0].lettre_taille, LETTRE.octets.length);
+    assert.ok(fs.existsSync(lignes[0].lettre_chemin));
   });
 
   it("les admins du département sont prévenus (cloche), pas ceux des autres départements", async () => {
@@ -347,17 +379,17 @@ describe("Étape 22b : candidater", () => {
     assert.equal(autres[0].nombre, 0);
   });
 
-  it("le message est facultatif, et un envoi de CV se candidate de la même façon", async () => {
+  it("la lettre est facultative, et un envoi de CV se candidate avec le CV seul", async () => {
     const vivier = await creerCampagne({
       type: "envoi_cv",
-      entreprise_id: 2,
+      entreprise_id: null,
       titre: "Vivier Sahel",
       filieres: [],
       niveau: null,
     });
     const reponse = await candidater(vivier.id, "awa");
     aide.verifierSucces(reponse, 201);
-    assert.equal(reponse.json.data.message, null);
+    assert.equal(reponse.json.data.lettre_nom_original, null);
   });
 
   it("vérification 1 : campagne inconnue, invisible ou identifiant invalide → 404 / 400, et le fichier est supprimé", async () => {
@@ -504,18 +536,41 @@ describe("Étape 22b : candidater", () => {
     assert.equal(reponse.json.error.code, "FICHIER_TROP_GROS");
   });
 
-  it("vérification 4 : un message de plus de 2 000 caractères → 400 ; 2 000 exactement est accepté", async () => {
-    const campagne = await creerCampagne({ titre: "Message long" });
+  it("vérification 4 : la lettre doit être un PDF, et pas de lettre pour un envoi de CV → 400, et les deux fichiers sont supprimés", async () => {
+    const campagne = await creerCampagne({ titre: "Lettre en image" });
+    const vivier = await creerCampagne({
+      type: "envoi_cv",
+      entreprise_id: null,
+      titre: "Vivier sans lettre",
+      filieres: [],
+      niveau: null,
+    });
+    const lettreEnImage = {
+      octets: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]),
+      nom: "lettre.png",
+      typeMime: "image/png",
+    };
     const avant = compterFichiersDeposes();
-    aide.verifierRefus(
-      await candidater(campagne.id, "awa", CV, { message: "x".repeat(2001) }),
-      400,
-    );
+    const enImage = await candidater(campagne.id, "awa", CV, lettreEnImage);
+    aide.verifierRefus(enImage, 400);
+    assert.match(enImage.json.error.message, /lettre de motivation doit être un fichier PDF/);
+    const pourUnVivier = await candidater(vivier.id, "awa", CV, LETTRE);
+    aide.verifierRefus(pourUnVivier, 400);
+    assert.match(pourUnVivier.json.error.message, /Pas de lettre de motivation pour un envoi de CV/);
     assert.equal(compterFichiersDeposes(), avant);
-    aide.verifierSucces(
-      await candidater(campagne.id, "awa", CV, { message: "x".repeat(2000) }),
-      201,
+  });
+
+  it("un fichier dans un champ inconnu → 400, et rien ne reste sur le disque", async () => {
+    const campagne = await creerCampagne({ titre: "Champ inconnu" });
+    const avant = compterFichiersDeposes();
+    const reponse = await aide.envoyerFichier(
+      "/api/campagnes/" + campagne.id + "/candidatures",
+      "awa",
+      CV,
+      "photo",
     );
+    aide.verifierRefus(reponse, 400);
+    assert.equal(compterFichiersDeposes(), avant);
   });
 
   it("vérification 5 : un étudiant qui a déjà un stage cette année → 409", async () => {
@@ -523,9 +578,10 @@ describe("Étape 22b : candidater", () => {
     const avant = compterFichiersDeposes();
     const reponse = await candidater(campagne.id, "cheikh");
     aide.verifierRefus(reponse, 409);
+    // Son stage est en cours : c'est la règle « un stage à la fois » qui répond d'abord
     assert.equal(
       reponse.json.error.message,
-      "Vous avez déjà un stage cette année.",
+      "Vous avez déjà un stage en cours : vous pourrez candidater une fois qu'il sera clôturé.",
     );
     assert.equal(compterFichiersDeposes(), avant);
     assert.deepEqual(await lireCandidatures(campagne.id), []);
@@ -540,8 +596,37 @@ describe("Étape 22b : candidater", () => {
     aide.verifierSucces(await candidater(campagne.id, "fatou"), 201);
   });
 
-  it("vérification 5 : le stage compte pour l'année de la campagne (un stage d'une autre année ne bloque pas)", async () => {
-    // Awa a un stage 2025-2026 dans le seed : elle a pu candidater plus haut (année de la campagne : en cours)
+  it("vérification 5 : un stage clôturé ou annulé de la même année bloque encore (un stage par année)", async () => {
+    const campagne = await creerCampagne({ titre: "Même année" });
+    await aide.interrogerBase(
+      "UPDATE stages SET statut = 'cloture' WHERE etudiant_id = 3",
+    );
+    const reponse = await candidater(campagne.id, "cheikh");
+    aide.verifierRefus(reponse, 409);
+    assert.equal(
+      reponse.json.error.message,
+      "Vous avez déjà un stage cette année.",
+    );
+    // On remet son stage en cours : le test suivant en a besoin
+    await aide.interrogerBase(
+      "UPDATE stages SET statut = 'en_cours' WHERE etudiant_id = 3",
+    );
+  });
+
+  // Décidé le 20 décembre : un stage à la fois
+  it("vérification 5 : un stage en cours d'une AUTRE année bloque aussi (un stage à la fois)", async () => {
+    // Cheikh : stage 9 en cours, de l'année en cours ; la campagne est de l'année PRÉCÉDENTE, où il n'a rien
+    const campagne = await creerCampagne({
+      titre: "Un stage à la fois",
+      annee_universitaire: listerAnneesUniversitairesPossibles(new Date())[0],
+    });
+    const reponse = await candidater(campagne.id, "cheikh");
+    aide.verifierRefus(reponse, 409);
+    assert.match(reponse.json.error.message, /stage en cours/);
+  });
+
+  it("vérification 5 : le stage compte pour l'année de la campagne (un stage clôturé d'une autre année ne bloque pas)", async () => {
+    // Awa : son stage 2025-2026 est clôturé au début de ces tests (cloturerLeStageDAwa)
     const campagne = await creerCampagne({ titre: "Autre année" });
     const lignes = await aide.interrogerBase(
       "SELECT annee_universitaire FROM stages WHERE etudiant_id = 4",
@@ -644,10 +729,9 @@ describe("Étape 22c : mes candidatures, retirer, le CV", () => {
 
   before(async () => {
     aide.reinitialiserBase();
+    await aide.cloturerLeStageDAwa();
     campagne = await creerCampagne({ titre: "Suivi" });
-    const reponse = await candidater(campagne.id, "awa", CV, {
-      message: "Bonjour",
-    });
+    const reponse = await candidater(campagne.id, "awa", CV, LETTRE);
     candidatureAwa = reponse.json.data;
   });
 
@@ -711,6 +795,37 @@ describe("Étape 22c : mes candidatures, retirer, le CV", () => {
         reponse.disposition.includes("Mon CV.pdf"),
     );
     assert.deepEqual(reponse.octets, CV.octets);
+  });
+
+  it("la lettre : lisible par l'étudiant et l'admin du département, avec le nom d'origine ; 404 pour un autre étudiant", async () => {
+    const chemin = "/api/candidatures/" + candidatureAwa.id + "/lettre";
+    const reponse = await aide.appelerFichier(chemin, "awa");
+    assert.equal(reponse.statut, 200);
+    assert.ok(reponse.typeContenu.includes("application/pdf"));
+    assert.ok(
+      reponse.disposition.includes("Ma%20lettre.pdf") ||
+        reponse.disposition.includes("Ma lettre.pdf"),
+    );
+    assert.deepEqual(reponse.octets, LETTRE.octets);
+    assert.equal((await aide.appelerFichier(chemin, "adminInformatique")).statut, 200);
+    assert.equal((await aide.appelerFichier(chemin, "cheikh")).statut, 404);
+    assert.equal((await aide.appelerFichier(chemin, "mamadou")).statut, 403);
+  });
+
+  it("la lettre : une candidature sans lettre → 404 « Aucune lettre de motivation »", async () => {
+    const lignes = await aide.interrogerBase(
+      `INSERT INTO candidatures (campagne_id, etudiant_id, cv_nom_original, cv_chemin, cv_mime_type, cv_taille)
+       VALUES ($1, 3, 'cv.pdf', 'uploads/demo/sans-lettre.pdf', 'application/pdf', 100) RETURNING id`,
+      [campagne.id],
+    );
+    const reponse = await aide.appeler(
+      "GET",
+      "/api/candidatures/" + lignes[0].id + "/lettre",
+      "cheikh",
+    );
+    aide.verifierRefus(reponse, 404);
+    assert.match(reponse.json.error.message, /Aucune lettre de motivation/);
+    await aide.interrogerBase("DELETE FROM candidatures WHERE id = $1", [lignes[0].id]);
   });
 
   it("le CV : lisible par l'admin du département et par l'administration générale", async () => {
@@ -871,8 +986,8 @@ describe("Étape 22c : mes candidatures, retirer, le CV", () => {
     );
   });
 
-  it("retirer : une candidature déjà décidée (retenue, non retenue) ou annulée → 409", async () => {
-    for (const statut of ["retenue", "non_retenue", "annulee"]) {
+  it("retirer : une candidature déjà décidée (retenue, non retenue) → 409", async () => {
+    for (const statut of ["retenue", "non_retenue"]) {
       // Une campagne par statut : une seule candidature « vivante » par étudiant et par campagne
       const autre = await creerCampagne({ titre: "Décidée " + statut });
       const lignes = await aide.interrogerBase(

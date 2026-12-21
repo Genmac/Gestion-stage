@@ -5,8 +5,9 @@
 // La fenêtre de la note du jury sert aussi à l'onglet « Soutenances » (ouvrirNoteJury).
 
 import { appelerApi } from '../commun/api.js';
-import { creerElement, viderElement, formaterDate, ouvrirFenetre } from '../commun/outils.js';
-import { creerResultatJury, calculerMention } from '../commun/soutenance.js';
+import { creerElement, viderElement, ouvrirFenetre } from '../commun/outils.js';
+import { calculerMention } from '../commun/soutenance.js';
+import { creerCarteNoteStage, creerCarteResultatJury } from '../commun/notes.js';
 import { creerPetitBouton } from './badges.js';
 import { peutEcrire } from './etat.js';
 import { brancherFormulaire } from './formulaires.js';
@@ -16,7 +17,7 @@ const zoneNiveaux = document.getElementById('niveaux-note-stage');
 const champNoteJury = document.getElementById('champ-note-jury');
 const texteMention = document.getElementById('mention-note-jury');
 
-// Les niveaux d'un critère, dans l'ordre (mêmes valeurs que le serveur)
+// Les niveaux d'un critère, dans l'ordre (mêmes valeurs que le serveur), pour la liste de la fenêtre de saisie
 const NIVEAUX = ['insuffisant', 'passable', 'assez_bien', 'bien', 'tres_bien'];
 const LIBELLES_NIVEAUX = {
   insuffisant: 'Insuffisant',
@@ -30,42 +31,15 @@ const LIBELLES_NIVEAUX = {
 let stageIdNote = null;
 let apresNote = null;
 
-function formaterNote(note) {
-  return String(note).replace('.', ',') + ' / 20';
-}
-
 // ===================== L'affichage dans le dossier =====================
-
-function creerResumeNoteStage(noteStage) {
-  const bloc = creerElement('div', 'flex flex-col gap-1');
-  bloc.appendChild(creerElement('p', 'font-label text-label-md text-text-primary', 'Note de stage (maître de stage)'));
-  if (noteStage === null) {
-    bloc.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', 'Pas encore saisie'));
-    return bloc;
-  }
-  bloc.appendChild(creerElement('p', 'font-headline text-headline-sm text-text-primary tabular-nums', formaterNote(noteStage.note)));
-  for (const element of noteStage.niveaux) {
-    bloc.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary',
-      element.critere + ' : ' + (LIBELLES_NIVEAUX[element.niveau] || element.niveau)));
-  }
-  if (noteStage.missions_realisees) {
-    bloc.appendChild(creerElement('p', 'font-body text-body-sm text-text-primary whitespace-pre-line', 'Missions réalisées : ' + noteStage.missions_realisees));
-  }
-  if (noteStage.appreciation) {
-    bloc.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', '« ' + noteStage.appreciation + ' »'));
-  }
-  bloc.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary',
-    'Saisie par ' + noteStage.saisie_par_nom + ' le ' + formaterDate(noteStage.saisie_le)));
-  return bloc;
-}
 
 // evaluation : la réponse de GET /evaluations/:stageId ; apres : redessiner le dossier
 // enCours : les notes ne se saisissent que sur un stage en cours (jamais déclaré, annulé ou clôturé),
 // comme le vérifie le serveur ; sinon on les montre sans bouton.
 export function afficherNotes(stageId, evaluation, nomEtudiant, enCours, apres) {
   viderElement(zoneNotes);
-  zoneNotes.appendChild(creerResumeNoteStage(evaluation.note_stage));
-  zoneNotes.appendChild(creerResultatJury(evaluation.note_jury));
+  zoneNotes.appendChild(creerCarteNoteStage(evaluation.note_stage));
+  zoneNotes.appendChild(creerCarteResultatJury(evaluation.note_jury));
   if (!peutEcrire() || !enCours) {
     return;
   }

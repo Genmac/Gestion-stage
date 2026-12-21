@@ -118,7 +118,7 @@ const NOUVEL_ETUDIANT = {
   prenom: "Acces",
   email: "Acces.Essai@ecole.test",
   role: "etudiant",
-  matricule: "PD-2026-9001",
+  code_permanent: "900001",
   filiere: "Ingénierie informatique",
   niveau: "L3",
 };
@@ -159,7 +159,7 @@ describe("Étape 20b : les accès envoyés par e-mail", () => {
       {
         ...NOUVEL_ETUDIANT,
         email: "rate@ecole.test",
-        matricule: "PD-2026-9002",
+        code_permanent: "900002",
       },
     );
     aide.verifierSucces(reponse, 201);
@@ -174,7 +174,7 @@ describe("Étape 20b : les accès envoyés par e-mail", () => {
       "POST",
       "/api/utilisateurs",
       "adminInformatique",
-      { ...NOUVEL_ETUDIANT, matricule: "PD-2026-9003" },
+      { ...NOUVEL_ETUDIANT, code_permanent: "900003" },
     );
     aide.verifierRefus(doublon, 409);
     const invalide = await aide.appeler(

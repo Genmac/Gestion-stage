@@ -1,198 +1,92 @@
+// « Marquer comme transmis » (décidé le 20 décembre) : l'admin a envoyé les CV lui-même, hors plateforme ;
+// il l'enregistre ici. Lit la requête, vérifie, appelle le service, répond. Aucun SQL ici.
 
 const campagnesService = require("../services/campagnes");
 const transmissionsService = require("../services/transmissions");
 const { notifier } = require("../services/notifications");
 
-// Réponse JSON uniforme pour les erreurs.
 function repondreErreur(res, statut, code, message) {
   return res.status(statut).json({
     success: false,
-    error: {
-      code,
-      message,
-    },
+    error: { code: code, message: message },
   });
 }
 
-// Lit un identifiant positif.
-function lireIdentifiant(value) {
-  const id = Number(value);
-
-  if (!Number.isInteger(id) || id <= 0) {
+// Lit l'identifiant de l'URL. Renvoie l'entier, ou null s'il est invalide.
+function lireIdentifiantCampagne(req) {
+  const campagneId = Number(req.params.id);
+  if (!Number.isInteger(campagneId) || campagneId <= 0) {
     return null;
   }
-
-  return id;
+  return campagneId;
 }
 
-// Vérifie la liste des candidatures sélectionnées.
+// La liste des candidatures cochées : au moins une, des entiers positifs, sans doublon.
+// Renvoie un message d'erreur, ou null.
 function verifierListeCandidatures(corps) {
-  if (
-    !corps ||
-    !Array.isArray(corps.candidature_ids) ||
-    corps.candidature_ids.length === 0
-  ) {
-    return "Sélectionnez au moins une candidature.";
-  }
-
-  if (
-    corps.candidature_ids.length >
-    transmissionsService.NOMBRE_MAX_CV
-  ) {
-    return "Vous ne pouvez pas transmettre plus de 20 CV à la fois.";
-  }
-
   const ids = corps.candidature_ids;
-
-  if (
-    ids.some(
-      (id) => !Number.isInteger(id) || id <= 0,
-    )
-  ) {
-    return "La liste des candidatures contient un identifiant invalide.";
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return "Cochez au moins une candidature.";
   }
-
+  for (const id of ids) {
+    if (!Number.isInteger(id) || id <= 0) {
+      return "La liste des candidatures contient un identifiant invalide.";
+    }
+  }
   if (new Set(ids).size !== ids.length) {
     return "La liste contient des candidatures en double.";
   }
-
   return null;
 }
 
-// PUT /api/campagnes/:id/transmettre
+// Le message de l'étudiant : une offre a son entreprise, un envoi de CV n'en a pas
+function composerMessage(campagne) {
+  if (campagne.entreprise === null) {
+    return `Votre CV (campagne « ${campagne.titre} ») a été transmis aux entreprises par l'école.`;
+  }
+  return `Votre CV a été transmis à l'entreprise ${campagne.entreprise} pour la campagne « ${campagne.titre} ».`;
+}
+
+// PUT /api/campagnes/:id/transmettre   corps : { candidature_ids: [1, 2, …] }   (admin du département)
+// Les candidatures passent de « envoyee » à « transmise » ; leurs étudiants sont prévenus APRÈS le COMMIT.
 async function transmettre(req, res, next) {
   try {
-    // 1. Vérifier l'identifiant de la campagne.
-    const campagneId = lireIdentifiant(req.params.id);
-
+    const campagneId = lireIdentifiantCampagne(req);
     if (campagneId === null) {
-      return repondreErreur(
-        res,
-        400,
-        "VALIDATION_ERROR",
-        "Identifiant de campagne invalide.",
-      );
+      return repondreErreur(res, 400, "VALIDATION_ERROR", "Identifiant de campagne invalide.");
     }
-
-    // 2. Vérifier la liste des candidatures.
     const erreurListe = verifierListeCandidatures(req.body);
-
     if (erreurListe !== null) {
-      return repondreErreur(
-        res,
-        400,
-        "VALIDATION_ERROR",
-        erreurListe,
-      );
+      return repondreErreur(res, 400, "VALIDATION_ERROR", erreurListe);
+    }
+    const campagne = await campagnesService.trouverCampagne(campagneId);
+    if (campagne === null || campagne.departement_id !== req.utilisateur.departement_id) {
+      return repondreErreur(res, 404, "INTROUVABLE", "Cette campagne est introuvable.");
     }
 
-    // 3. Vérifier que la campagne existe et appartient
-    // au département de l'administrateur connecté.
-    const campagne =
-      await campagnesService.trouverCampagne(campagneId);
-
-    if (
-      campagne === null ||
-      campagne.departement_id !== req.utilisateur.departement_id
-    ) {
-      return repondreErreur(
-        res,
-        404,
-        "INTROUVABLE",
-        "Cette campagne est introuvable.",
-      );
+    const resultat = await transmissionsService.marquerCommeTransmises(
+      campagneId,
+      req.body.candidature_ids,
+    );
+    if (resultat.erreur === "CAMPAGNE_INTROUVABLE") {
+      return repondreErreur(res, 404, "INTROUVABLE", "Cette campagne est introuvable.");
+    }
+    if (resultat.erreur === "CANDIDATURE_INVALIDE") {
+      return repondreErreur(res, 400, "VALIDATION_ERROR", "Une des candidatures cochées n'est pas dans cette campagne.");
+    }
+    if (resultat.erreur === "CANDIDATURE_NON_TRANSMISSIBLE") {
+      return repondreErreur(res, 409, "CONFLIT", "Une des candidatures cochées est déjà transmise, décidée ou retirée.");
     }
 
-    // 4. Transmettre les CV.
-    const resultat =
-      await transmissionsService.transmettreCandidatures(
-        campagneId,
-        req.body.candidature_ids,
-      );
-
-    // 5. Traduire les erreurs du service en réponses HTTP.
-    if (resultat.erreur) {
-      const erreurs = {
-        ENTREPRISE_SANS_EMAIL: [
-          400,
-          "VALIDATION_ERROR",
-          "L'entreprise ne possède pas d'adresse e-mail.",
-        ],
-
-        CANDIDATURE_INVALIDE: [
-          400,
-          "VALIDATION_ERROR",
-          "Une candidature est absente de cette campagne.",
-        ],
-
-        CANDIDATURE_NON_TRANSMISSIBLE: [
-          400,
-          "VALIDATION_ERROR",
-          "Une candidature a déjà été transmise ou ne peut plus l'être.",
-        ],
-
-        CV_INVALIDE: [
-          400,
-          "VALIDATION_ERROR",
-          "Un CV n'est pas au format PDF.",
-        ],
-
-        CV_INDISPONIBLE: [
-          400,
-          "VALIDATION_ERROR",
-          "Un des CV sélectionnés n'est plus disponible.",
-        ],
-
-        CAMPAGNE_INTROUVABLE: [
-          404,
-          "INTROUVABLE",
-          "Cette campagne est introuvable.",
-        ],
-
-        ECHEC_EMAIL: [
-          500,
-          "ERREUR_SERVEUR",
-          "L'e-mail n'a pas pu être envoyé. Aucun statut n'a été modifié.",
-        ],
-      };
-
-      const erreur = erreurs[resultat.erreur];
-
-      if (erreur) {
-        return repondreErreur(
-          res,
-          erreur[0],
-          erreur[1],
-          erreur[2],
-        );
-      }
-
-      throw new Error("Erreur de transmission inconnue.");
-    }
-
-    // 6. La transaction est déjà validée.
-    // Les notifications ne doivent jamais annuler une transmission réussie.
+    const message = composerMessage(campagne);
     for (const candidature of resultat.candidatures) {
-      try {
-        await notifier(
-          candidature.etudiant_id,
-          `Votre CV a été transmis à l'entreprise ${resultat.campagne.entreprise} pour la campagne « ${resultat.campagne.titre} ».`,
-          "etudiant.html#obtenir-stage",
-        );
-      } catch (err) {
-        console.error(
-          `Erreur de notification pour l'étudiant ${candidature.etudiant_id} :`,
-          err,
-        );
-      }
+      await notifier(candidature.etudiant_id, message, "etudiant.html#obtenir-stage");
     }
-
-    // 7. Réponse de succès.
     return res.json({
       success: true,
       data: {
         campagne_id: campagneId,
-        nombre_transmis: resultat.nombre,
+        nombre_transmis: resultat.candidatures.length,
         statut: "transmise",
       },
     });

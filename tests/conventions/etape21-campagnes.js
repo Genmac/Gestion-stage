@@ -6,10 +6,15 @@
 const { describe, it, before, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const aide = require("./aide");
+const {
+  listerAnneesUniversitairesPossibles,
+} = require("../../src/services/dates");
 const annonces = require("../../src/services/annonces");
 const campagnesService = require("../../src/services/campagnes");
 
 const FILIERE = "Ingénierie informatique";
+// L'année universitaire en cours, choisie par l'admin à la création (décidé le 20 décembre)
+const ANNEE_EN_COURS = listerAnneesUniversitairesPossibles(new Date())[1];
 
 // Une campagne valide ; chaque test change seulement ce qui l'intéresse
 function corpsCampagne(changements) {
@@ -22,6 +27,7 @@ function corpsCampagne(changements) {
     niveau: "L3",
     places: 3,
     date_limite: "2099-12-31",
+    annee_universitaire: ANNEE_EN_COURS,
     ...changements,
   };
 }
@@ -242,7 +248,7 @@ describe("Étape 21a : lire les campagnes", () => {
     assert.equal(premiere.etudiant_id, 3);
     assert.equal(premiere.etudiant_nom, "Faye");
     assert.equal(premiere.etudiant_prenom, "Cheikh");
-    assert.equal(premiere.matricule, "PD-2024-0003");
+    assert.equal(premiere.code_permanent, "501603");
     assert.equal(premiere.filiere, FILIERE);
     assert.equal(premiere.niveau, "L3");
     assert.equal(premiere.statut, "envoyee");
@@ -342,7 +348,7 @@ describe("Étape 21b : créer une campagne", () => {
   it("crée un envoi de CV sans filière, sans niveau et sans nombre de places (tout le département, indicatif)", async () => {
     const campagne = await creerCampagne({
       type: "envoi_cv",
-      entreprise_id: 2,
+      entreprise_id: null,
       titre: "Vivier Sahel",
       description: undefined,
       filieres: undefined,
@@ -390,6 +396,42 @@ describe("Étape 21b : créer une campagne", () => {
         corpsCampagne({ entreprise_id: entreprise }),
       );
       aide.verifierRefus(reponse, 400);
+    }
+  });
+
+  it("un envoi de CV avec une entreprise : 400 (il n'en a jamais)", async () => {
+    aide.verifierRefus(
+      await aide.appeler(
+        "POST",
+        "/api/campagnes",
+        "adminInformatique",
+        corpsCampagne({ type: "envoi_cv", entreprise_id: 1 }),
+      ),
+      400,
+    );
+  });
+
+  // Décidé le 20 décembre : l'admin choisit l'année, la précédente ou celle en cours
+  it("l'année universitaire est choisie : la précédente est acceptée, une autre ou aucune donne 400", async () => {
+    const anneesPossibles = listerAnneesUniversitairesPossibles(new Date());
+    const precedente = await creerCampagne({
+      annee_universitaire: anneesPossibles[0],
+    });
+    assert.equal(precedente.annee_universitaire, anneesPossibles[0]);
+
+    const premiereAnnee = Number(anneesPossibles[1].slice(0, 4));
+    const suivante = premiereAnnee + 1 + "-" + (premiereAnnee + 2);
+    const tropAncienne = premiereAnnee - 2 + "-" + (premiereAnnee - 1);
+    for (const annee of [undefined, "", suivante, tropAncienne, 2026]) {
+      aide.verifierRefus(
+        await aide.appeler(
+          "POST",
+          "/api/campagnes",
+          "adminInformatique",
+          corpsCampagne({ annee_universitaire: annee }),
+        ),
+        400,
+      );
     }
   });
 
@@ -524,19 +566,19 @@ describe("Étape 21c : modifier, fermer, annuler", () => {
     campagneId = campagne.id;
   });
 
-  it("modifie les champs et remplace les filières ; le type et l'entreprise ne changent pas", async () => {
+  it("modifie les champs et remplace les filières ; même type et même entreprise : rien ne change pour eux", async () => {
     const reponse = await aide.appeler(
       "PUT",
       "/api/campagnes/" + campagneId,
       "adminInformatique",
-      {
+      corpsCampagne({
         titre: "Titre modifié",
         description: "Nouveau texte",
         filieres: [],
         niveau: null,
         places: 5,
         date_limite: "2100-01-15",
-      },
+      }),
     );
     aide.verifierSucces(reponse, 200);
     const campagne = reponse.json.data;
@@ -550,32 +592,97 @@ describe("Étape 21c : modifier, fermer, annuler", () => {
     assert.equal(campagne.entreprise_id, 1);
   });
 
-  it("envoyer le même type et la même entreprise est accepté ; un autre est refusé (400)", async () => {
-    const memes = await aide.appeler(
+  // Décidé le 20 décembre : le type et l'entreprise se modifient à tout moment
+  it("change l'entreprise, puis le type (offre → envoi de CV, sans entreprise), puis revient à une offre", async () => {
+    const autreEntreprise = await aide.appeler(
       "PUT",
       "/api/campagnes/" + campagneId,
       "adminInformatique",
-      corpsCampagne({}),
+      corpsCampagne({ entreprise_id: 2 }),
     );
-    aide.verifierSucces(memes, 200);
-    aide.verifierRefus(
+    aide.verifierSucces(autreEntreprise, 200);
+    assert.equal(autreEntreprise.json.data.entreprise, "Sahel Finance");
+
+    const envoiDeCv = await aide.appeler(
+      "PUT",
+      "/api/campagnes/" + campagneId,
+      "adminInformatique",
+      corpsCampagne({ type: "envoi_cv", entreprise_id: null }),
+    );
+    aide.verifierSucces(envoiDeCv, 200);
+    assert.equal(envoiDeCv.json.data.type, "envoi_cv");
+    assert.equal(envoiDeCv.json.data.entreprise_id, null);
+    assert.equal(envoiDeCv.json.data.entreprise, null);
+
+    const offre = await aide.appeler(
+      "PUT",
+      "/api/campagnes/" + campagneId,
+      "adminInformatique",
+      corpsCampagne({ type: "offre", entreprise_id: 1 }),
+    );
+    aide.verifierSucces(offre, 200);
+    assert.equal(offre.json.data.entreprise, "Teranga Digital");
+  });
+
+  it("une offre sans entreprise ou un envoi de CV avec une entreprise : 400, rien ne change", async () => {
+    for (const changement of [
+      { type: "offre", entreprise_id: null },
+      { type: "envoi_cv", entreprise_id: 2 },
+      { type: undefined },
+    ]) {
+      aide.verifierRefus(
+        await aide.appeler(
+          "PUT",
+          "/api/campagnes/" + campagneId,
+          "adminInformatique",
+          corpsCampagne(changement),
+        ),
+        400,
+      );
+    }
+    const lignes = await aide.interrogerBase(
+      "SELECT type, entreprise_id FROM campagnes WHERE id = $1",
+      [campagneId],
+    );
+    assert.deepEqual(lignes[0], { type: "offre", entreprise_id: 1 });
+  });
+
+  it("type ou entreprise changé : les étudiants en attente sont prévenus, pas les autres", async () => {
+    await ajouterCandidature(campagneId, 4, "envoyee");
+    await ajouterCandidature(campagneId, 14, "transmise");
+    await ajouterCandidature(campagneId, 15, "retiree");
+    const compterNotifications = async (etudiantId) =>
+      (
+        await aide.interrogerBase(
+          "SELECT COUNT(*)::int AS nombre FROM notifications WHERE utilisateur_id = $1 AND message LIKE '%a changé%'",
+          [etudiantId],
+        )
+      )[0].nombre;
+
+    // Seul le titre change : personne n'est prévenu
+    aide.verifierSucces(
       await aide.appeler(
         "PUT",
         "/api/campagnes/" + campagneId,
         "adminInformatique",
-        corpsCampagne({ type: "envoi_cv" }),
+        corpsCampagne({ titre: "Autre titre" }),
       ),
-      400,
+      200,
     );
-    aide.verifierRefus(
+    assert.equal(await compterNotifications(4), 0);
+
+    aide.verifierSucces(
       await aide.appeler(
         "PUT",
         "/api/campagnes/" + campagneId,
         "adminInformatique",
         corpsCampagne({ entreprise_id: 2 }),
       ),
-      400,
+      200,
     );
+    assert.equal(await compterNotifications(4), 1);
+    assert.equal(await compterNotifications(14), 1);
+    assert.equal(await compterNotifications(15), 0);
   });
 
   it("les mêmes vérifications qu'à la création (400), et rien ne change", async () => {
@@ -625,7 +732,7 @@ describe("Étape 21c : modifier, fermer, annuler", () => {
     );
   });
 
-  it("modifier une campagne fermée est permis (rouvrir n'existe pas : elle reste fermée)", async () => {
+  it("modifier une campagne fermée est permis : elle reste fermée (rouvrir est une action à part)", async () => {
     aide.verifierSucces(
       await aide.appeler(
         "PUT",
@@ -663,62 +770,82 @@ describe("Étape 21c : modifier, fermer, annuler", () => {
     );
   });
 
-  it("annuler : les candidatures envoyées ou transmises sont annulées, les retenues et retirées ne bougent pas", async () => {
+  // Décidé le 20 décembre : annuler = SUPPRIMER, et seulement si rien n'a été transmis ni décidé
+  it("annuler supprime la campagne, ses filières et ses candidatures ; les étudiants qui attendaient sont prévenus", async () => {
+    await aide.interrogerBase("DELETE FROM notifications");
     await ajouterCandidature(campagneId, 3, "envoyee");
-    await ajouterCandidature(campagneId, 4, "transmise");
-    await ajouterCandidature(campagneId, 5, "retenue");
+    await ajouterCandidature(campagneId, 4, "envoyee");
     await ajouterCandidature(campagneId, 6, "retiree");
-    await ajouterCandidature(campagneId, 14, "non_retenue");
     const reponse = await aide.appeler(
       "PUT",
       "/api/campagnes/" + campagneId + "/annuler",
       "adminInformatique",
-      { motif: "Offre retirée par l'entreprise" },
+      { motif: "Plus de budget" },
     );
     aide.verifierSucces(reponse, 200);
-    assert.equal(reponse.json.data.statut, "annulee");
-    assert.equal(
-      reponse.json.data.motif_annulation,
-      "Offre retirée par l'entreprise",
+    assert.deepEqual(reponse.json.data, { id: campagneId });
+    for (const table of ["campagnes WHERE id", "campagne_filieres WHERE campagne_id", "candidatures WHERE campagne_id"]) {
+      const lignes = await aide.interrogerBase(
+        "SELECT COUNT(*)::int AS nombre FROM " + table + " = $1",
+        [campagneId],
+      );
+      assert.equal(lignes[0].nombre, 0, table);
+    }
+    const notifications = await aide.interrogerBase(
+      "SELECT utilisateur_id, message, lien FROM notifications ORDER BY utilisateur_id",
     );
-    assert.deepEqual(await lireStatutsDesCandidatures(campagneId), [
-      "3:annulee",
-      "4:annulee",
-      "5:retenue",
-      "6:retiree",
-      "14:non_retenue",
-    ]);
+    assert.deepEqual(
+      notifications.map((ligne) => ligne.utilisateur_id),
+      [3, 4],
+    );
+    assert.ok(notifications[0].message.includes("À modifier"));
+    assert.ok(notifications[0].message.includes("Teranga Digital"));
+    assert.ok(notifications[0].message.includes("Plus de budget"));
+    assert.equal(notifications[0].lien, "etudiant.html#obtenir-stage");
   });
 
-  it("annuler prévient les étudiants dont la candidature était vivante, et eux seuls", async () => {
-    await aide.interrogerBase("DELETE FROM notifications");
-    await ajouterCandidature(campagneId, 3, "envoyee");
-    await ajouterCandidature(campagneId, 4, "transmise");
-    await ajouterCandidature(campagneId, 5, "retenue");
-    await ajouterCandidature(campagneId, 6, "retiree");
+  it("annuler est refusé (409) dès qu'un CV est transmis ou qu'une candidature est décidée, et rien n'est supprimé", async () => {
+    for (const statut of ["transmise", "retenue", "non_retenue"]) {
+      await ajouterCandidature(campagneId, 4, statut);
+      const reponse = await aide.appeler(
+        "PUT",
+        "/api/campagnes/" + campagneId + "/annuler",
+        "adminInformatique",
+      );
+      aide.verifierRefus(reponse, 409);
+      assert.match(reponse.json.error.message, /Fermez-la/);
+      assert.deepEqual(await lireStatutsDesCandidatures(campagneId), [
+        "4:" + statut,
+      ]);
+      await aide.interrogerBase(
+        "DELETE FROM candidatures WHERE campagne_id = $1",
+        [campagneId],
+      );
+    }
+  });
+
+  it("les CV des candidatures supprimées sont effacés du disque", async () => {
+    const fs = require("fs");
+    const chemin = "uploads/test-cv-campagne-annulee.pdf";
+    fs.mkdirSync("uploads", { recursive: true });
+    fs.writeFileSync(chemin, "%PDF-1.4\n% CV de test\n");
+    await aide.interrogerBase(
+      `INSERT INTO candidatures (campagne_id, etudiant_id, cv_nom_original, cv_chemin, cv_mime_type, cv_taille)
+       VALUES ($1, 3, 'cv.pdf', $2, 'application/pdf', 100)`,
+      [campagneId, chemin],
+    );
     aide.verifierSucces(
       await aide.appeler(
         "PUT",
         "/api/campagnes/" + campagneId + "/annuler",
         "adminInformatique",
-        { motif: "Plus de budget" },
       ),
       200,
     );
-    const lignes = await aide.interrogerBase(
-      "SELECT utilisateur_id, message, lien FROM notifications ORDER BY utilisateur_id",
-    );
-    assert.deepEqual(
-      lignes.map((ligne) => ligne.utilisateur_id),
-      [3, 4],
-    );
-    assert.ok(lignes[0].message.includes("À modifier"));
-    assert.ok(lignes[0].message.includes("Teranga Digital"));
-    assert.ok(lignes[0].message.includes("Plus de budget"));
-    assert.equal(lignes[0].lien, "etudiant.html#obtenir-stage");
+    assert.equal(fs.existsSync(chemin), false);
   });
 
-  it("annuler sans motif est permis ; une campagne fermée peut être annulée ; une deuxième annulation : 409", async () => {
+  it("annuler sans motif est permis, une campagne fermée aussi ; ensuite elle n'existe plus : 404 partout", async () => {
     aide.verifierSucces(
       await aide.appeler(
         "PUT",
@@ -727,20 +854,33 @@ describe("Étape 21c : modifier, fermer, annuler", () => {
       ),
       200,
     );
-    const reponse = await aide.appeler(
-      "PUT",
-      "/api/campagnes/" + campagneId + "/annuler",
-      "adminInformatique",
-    );
-    aide.verifierSucces(reponse, 200);
-    assert.equal(reponse.json.data.motif_annulation, null);
-    aide.verifierRefus(
+    aide.verifierSucces(
       await aide.appeler(
         "PUT",
         "/api/campagnes/" + campagneId + "/annuler",
         "adminInformatique",
       ),
-      409,
+      200,
+    );
+    for (const action of ["/annuler", "/fermer", "/rouvrir"]) {
+      aide.verifierRefus(
+        await aide.appeler(
+          "PUT",
+          "/api/campagnes/" + campagneId + action,
+          "adminInformatique",
+          {},
+        ),
+        404,
+      );
+    }
+    aide.verifierRefus(
+      await aide.appeler(
+        "PUT",
+        "/api/campagnes/" + campagneId,
+        "adminInformatique",
+        corpsCampagne({}),
+      ),
+      404,
     );
   });
 
@@ -771,7 +911,7 @@ describe("Étape 21c : modifier, fermer, annuler", () => {
     assert.equal(lue.json.data.statut, "ouverte");
   });
 
-  it("une campagne annulée ne se modifie plus et ne se ferme plus (409)", async () => {
+  it("une campagne annulée disparaît de la liste des deux admins et son détail répond 404", async () => {
     aide.verifierSucces(
       await aide.appeler(
         "PUT",
@@ -780,22 +920,104 @@ describe("Étape 21c : modifier, fermer, annuler", () => {
       ),
       200,
     );
-    aide.verifierRefus(
-      await aide.appeler(
-        "PUT",
-        "/api/campagnes/" + campagneId,
-        "adminInformatique",
-        corpsCampagne({}),
-      ),
-      409,
-    );
-    aide.verifierRefus(
+    for (const compte of ["adminInformatique", "adminTous"]) {
+      const liste = (await aide.appeler("GET", "/api/campagnes", compte)).json
+        .data;
+      assert.ok(!liste.some((campagne) => campagne.id === campagneId));
+      aide.verifierRefus(
+        await aide.appeler("GET", "/api/campagnes/" + campagneId, compte),
+        404,
+      );
+    }
+  });
+
+  // Décidé le 20 décembre : une campagne fermée peut être rouverte
+  it("rouvrir une campagne fermée dont la date limite n'est pas passée : elle redevient ouverte, même date", async () => {
+    aide.verifierSucces(
       await aide.appeler(
         "PUT",
         "/api/campagnes/" + campagneId + "/fermer",
         "adminInformatique",
       ),
+      200,
+    );
+    const reponse = await aide.appeler(
+      "PUT",
+      "/api/campagnes/" + campagneId + "/rouvrir",
+      "adminInformatique",
+      {},
+    );
+    aide.verifierSucces(reponse, 200);
+    assert.equal(reponse.json.data.statut, "ouverte");
+    assert.equal(reponse.json.data.ouverte_aux_candidatures, true);
+    assert.equal(reponse.json.data.date_limite, "2099-12-31");
+    // Elle est ouverte : la rouvrir encore est un conflit
+    aide.verifierRefus(
+      await aide.appeler(
+        "PUT",
+        "/api/campagnes/" + campagneId + "/rouvrir",
+        "adminInformatique",
+        {},
+      ),
       409,
+    );
+  });
+
+  it("rouvrir une campagne dont la date limite est passée : une nouvelle date est obligatoire, et pas dans le passé", async () => {
+    await aide.interrogerBase(
+      "UPDATE campagnes SET statut = 'fermee', date_limite = CURRENT_DATE - 3 WHERE id = $1",
+      [campagneId],
+    );
+    for (const corps of [{}, { date_limite: "2020-01-01" }, { date_limite: "31/12/2099" }]) {
+      aide.verifierRefus(
+        await aide.appeler(
+          "PUT",
+          "/api/campagnes/" + campagneId + "/rouvrir",
+          "adminInformatique",
+          corps,
+        ),
+        400,
+      );
+    }
+    const encoreFermee = await aide.interrogerBase(
+      "SELECT statut FROM campagnes WHERE id = $1",
+      [campagneId],
+    );
+    assert.equal(encoreFermee[0].statut, "fermee");
+
+    const reponse = await aide.appeler(
+      "PUT",
+      "/api/campagnes/" + campagneId + "/rouvrir",
+      "adminInformatique",
+      { date_limite: "2100-06-30" },
+    );
+    aide.verifierSucces(reponse, 200);
+    assert.equal(reponse.json.data.statut, "ouverte");
+    assert.equal(reponse.json.data.date_limite, "2100-06-30");
+  });
+
+  it("rouvrir : admin d'un autre département 404 ; administration générale 403", async () => {
+    await aide.interrogerBase(
+      "UPDATE campagnes SET statut = 'fermee' WHERE id = $1",
+      [campagneId],
+    );
+    aide.verifierRefus(
+      await aide.appeler(
+        "PUT",
+        "/api/campagnes/" + campagneId + "/rouvrir",
+        "adminGestion",
+        {},
+      ),
+      404,
+    );
+    aide.verifierRefus(
+      await aide.appeler(
+        "PUT",
+        "/api/campagnes/" + campagneId + "/rouvrir",
+        "adminTous",
+        {},
+      ),
+      403,
     );
   });
 
@@ -877,8 +1099,8 @@ describe("Étape 21d : les étudiants visés par une campagne (pour l'annonce de
        ('Master', 'Marc', 'marc.master@ecole.test', 'x', 'etudiant', 2)`,
     );
     await aide.interrogerBase(
-      `INSERT INTO etudiants (utilisateur_id, matricule, filiere, niveau)
-       SELECT id, 'PD-2026-' || id, CASE WHEN email LIKE 'rama%' THEN 'Réseaux et télécoms' ELSE 'Ingénierie informatique' END,
+      `INSERT INTO etudiants (utilisateur_id, code_permanent, filiere, niveau)
+       SELECT id, (900000 + id)::text, CASE WHEN email LIKE 'rama%' THEN 'Réseaux et télécoms' ELSE 'Ingénierie informatique' END,
               CASE WHEN email LIKE 'marc%' THEN 'M2' ELSE 'L3' END
        FROM utilisateurs WHERE email IN ('rama.reseau@ecole.test', 'marc.master@ecole.test')`,
     );

@@ -19,6 +19,11 @@
 //     Sinon, une erreur plus loin (notification, relecture) ferait supprimer par gererErreurUpload
 //     un fichier que la table documents référence déjà.
 //
+// Une seule route reçoit DEUX fichiers : la candidature (le CV et la lettre de motivation, ajoutée le 21 décembre).
+// Elle utilise uploadCandidature au lieu de upload.single : multer range alors les fichiers dans
+// req.files.cv[0] et req.files.lettre[0] (au lieu de req.file). Les trois contrôles ci-dessus marchent
+// pour les deux cas (listerFichiersRecus) ; après le COMMIT, le contrôleur écrit « req.files = null; ».
+//
 // Le dossier uploads/ n'est JAMAIS servi en statique : un fichier ne sort que par une route
 // qui vérifie la règle d'accès au stage (services/acces.js).
 
@@ -64,6 +69,33 @@ const upload = multer({
   fileFilter: filtrerExtension,
   limits: { fileSize: TAILLE_MAXIMALE, files: 1 },
 });
+
+// La candidature : au plus un CV (champ « cv ») et une lettre de motivation (champ « lettre »).
+const uploadCandidature = multer({
+  storage: stockage,
+  fileFilter: filtrerExtension,
+  limits: { fileSize: TAILLE_MAXIMALE, files: 2 },
+}).fields([
+  { name: 'cv', maxCount: 1 },
+  { name: 'lettre', maxCount: 1 },
+]);
+
+// Tous les fichiers reçus par la requête, dans un tableau :
+// celui de upload.single (req.file) ou ceux de uploadCandidature (req.files, rangés par nom de champ).
+function listerFichiersRecus(req) {
+  const fichiers = [];
+  if (req.file) {
+    fichiers.push(req.file);
+  }
+  if (req.files) {
+    for (const nomDuChamp of Object.keys(req.files)) {
+      for (const fichier of req.files[nomDuChamp]) {
+        fichiers.push(fichier);
+      }
+    }
+  }
+  return fichiers;
+}
 
 // ----- 2. Vérification du contenu réel -----
 
@@ -114,25 +146,25 @@ function typeMimeSelonExtension(extension) {
   return 'image/webp';
 }
 
-// Middleware : à placer juste après upload.single('fichier').
+// Middleware : à placer juste après upload.single('fichier') ou uploadCandidature.
 // Sans fichier, on laisse passer : c'est le contrôleur qui décide si le fichier est obligatoire.
+// Un seul fichier faux suffit à tout refuser (et à supprimer tous les fichiers reçus).
 async function validerContenuFichier(req, res, next) {
-  if (!req.file) {
-    return next();
-  }
   try {
-    const debut = await lireDebutFichier(req.file.path);
-    const extension = path.extname(req.file.filename).toLowerCase();
-    if (!contenuCorrespondAExtension(debut, extension)) {
-      await supprimerFichierDepose(req);
-      return res.status(400).json({
-        success: false,
-        error: { code: 'VALIDATION_ERROR', message: 'Le contenu du fichier ne correspond pas à son type. Formats acceptés : PDF, JPEG, PNG, WEBP.' },
-      });
+    for (const fichier of listerFichiersRecus(req)) {
+      const debut = await lireDebutFichier(fichier.path);
+      const extension = path.extname(fichier.filename).toLowerCase();
+      if (!contenuCorrespondAExtension(debut, extension)) {
+        await supprimerFichierDepose(req);
+        return res.status(400).json({
+          success: false,
+          error: { code: 'VALIDATION_ERROR', message: 'Le contenu du fichier ne correspond pas à son type. Formats acceptés : PDF, JPEG, PNG, WEBP.' },
+        });
+      }
+      // Le contenu est vérifié : on remplace le type annoncé par le navigateur (que n'importe qui peut
+      // falsifier) par le vrai type. C'est lui qui sera enregistré dans documents.mime_type.
+      fichier.mimetype = typeMimeSelonExtension(extension);
     }
-    // Le contenu est vérifié : on remplace le type annoncé par le navigateur (que n'importe qui peut
-    // falsifier) par le vrai type. C'est lui qui sera enregistré dans documents.mime_type.
-    req.file.mimetype = typeMimeSelonExtension(extension);
     next();
   } catch (err) {
     next(err);
@@ -145,13 +177,29 @@ async function validerContenuFichier(req, res, next) {
 // À appeler aussi dans le contrôleur avant chaque « return res.status(400 / 403 / 404 / 409) »
 // qui suit le dépôt. Ne lève jamais d'erreur : un fichier déjà absent n'est pas un problème.
 async function supprimerFichierDepose(req) {
-  if (!req.file) {
+  for (const fichier of listerFichiersRecus(req)) {
+    try {
+      await fs.promises.unlink(fichier.path);
+    } catch (err) {
+      console.error('Fichier déposé non supprimé :', fichier.path, err.message);
+    }
+  }
+}
+
+// Supprime du disque un fichier qui vient d'être retiré de la base, APRÈS le COMMIT (documents, CV d'une
+// campagne annulée). Ne lève jamais d'erreur : un fichier déjà absent (ceux du seed n'existent pas sur le disque)
+// n'est pas un problème, la réponse ne doit pas échouer. Garde-fou : rien en dehors du dossier uploads/.
+async function supprimerFichierDuDisque(chemin) {
+  const cheminComplet = path.resolve(chemin);
+  if (!cheminComplet.startsWith(path.resolve('uploads') + path.sep)) {
     return;
   }
   try {
-    await fs.promises.unlink(req.file.path);
+    await fs.promises.unlink(cheminComplet);
   } catch (err) {
-    console.error('Fichier déposé non supprimé :', req.file.path, err.message);
+    if (err.code !== 'ENOENT') {
+      console.error('Fichier retiré non supprimé du disque :', cheminComplet, err.message);
+    }
   }
 }
 
@@ -174,7 +222,7 @@ async function gererErreurUpload(err, req, res, next) {
   if (err.code === 'LIMIT_UNEXPECTED_FILE' || err.code === 'LIMIT_FILE_COUNT') {
     return res.status(400).json({
       success: false,
-      error: { code: 'VALIDATION_ERROR', message: 'Envoyez un seul fichier, dans le champ « fichier ».' },
+      error: { code: 'VALIDATION_ERROR', message: 'Envoyez un seul fichier par champ, dans le champ attendu (« fichier », ou « cv » et « lettre » pour une candidature).' },
     });
   }
   if (err instanceof multer.MulterError) {
@@ -185,7 +233,9 @@ async function gererErreurUpload(err, req, res, next) {
 
 module.exports = {
   upload,
+  uploadCandidature,
   validerContenuFichier,
   supprimerFichierDepose,
+  supprimerFichierDuDisque,
   gererErreurUpload,
 };

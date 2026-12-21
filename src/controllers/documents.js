@@ -7,6 +7,7 @@ const path = require('path');
 const documentsService = require('../services/documents');
 const jalonsService = require('../services/jalons');
 const { trouverStageAccessible } = require('../services/acces');
+const { supprimerFichierDuDisque } = require('../middleware/upload');
 const {
   notifier,
   notifierAdminsDuDepartement,
@@ -99,26 +100,6 @@ async function telecharger(req, res, next) {
     });
   } catch (err) {
     next(err);
-  }
-}
-
-// Supprime le fichier du disque, APRÈS le COMMIT. Ne lève jamais d'erreur : un fichier déjà absent
-// (les documents du seed n'existent pas sur le disque) n'est pas un problème, la réponse ne doit pas échouer.
-async function supprimerFichierDuDisque(chemin) {
-  const cheminComplet = path.resolve(chemin);
-  if (!estDansUploads(cheminComplet)) {
-    return;
-  }
-  try {
-    await fs.promises.unlink(cheminComplet);
-  } catch (err) {
-    if (err.code !== 'ENOENT') {
-      console.error(
-        'Fichier retiré non supprimé du disque :',
-        cheminComplet,
-        err.message,
-      );
-    }
   }
 }
 

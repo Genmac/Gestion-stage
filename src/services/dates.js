@@ -48,9 +48,19 @@ function calculerAnneeUniversitaire(date) {
   return `${annee - 1}-${annee}`;
 }
 
+// Les années universitaires qu'on peut choisir (décidé le 20 décembre) : la précédente et celle en cours.
+// Exemple : le 20 décembre 2026, ['2025-2026', '2026-2027'].
+function listerAnneesUniversitairesPossibles(date) {
+  const anneeEnCours = calculerAnneeUniversitaire(date);
+  const premiereAnnee = Number(anneeEnCours.slice(0, 4));
+  const anneePrecedente = `${premiereAnnee - 1}-${premiereAnnee}`;
+  return [anneePrecedente, anneeEnCours];
+}
+
 module.exports = {
   dateDuJour,
   verifierDate,
   formaterDate,
   calculerAnneeUniversitaire,
+  listerAnneesUniversitairesPossibles,
 };

@@ -1,7 +1,7 @@
 // L'envoi des e-mails de la plateforme (nodemailer). Une seule fonction publique : envoyerEmail.
 // Règle de l'équipe, comme pour une notification : un e-mail ne bloque jamais l'action qui l'a déclenché.
 // Si l'envoi échoue, on le note dans la console et on renvoie false, sans lever d'erreur.
-// (La seule exception se trouve côté contrôleur : la transmission des CV, dont l'e-mail EST l'action.)
+// (Les CV ne passent plus par ici : depuis le 20 décembre, l'admin les envoie lui-même, hors plateforme.)
 // À appeler APRÈS le commit d'une transaction, jamais dedans.
 
 // Pendant les tests (NODE_ENV=test) : rien ne part, chaque e-mail est rangé ici pour que les tests le lisent.

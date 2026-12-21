@@ -802,7 +802,6 @@
                   <option value="">Tous les statuts</option>
                   <option value="ouverte">Ouvertes</option>
                   <option value="fermee">Fermées</option>
-                  <option value="annulee">Annulées</option>
                 </select>
                 <button
                   type="button"
@@ -938,7 +937,7 @@
                 <input
                   type="text"
                   id="recherche-utilisateur"
-                  placeholder="Nom, e-mail ou matricule..."
+                  placeholder="Nom, e-mail ou code permanent..."
                   class="w-56 px-3.5 py-2 rounded border border-border-strong font-body text-body-md"
                 />
                 <select
@@ -1277,7 +1276,7 @@
                 Notes
               </h3>
             </div>
-            <div id="dossier-notes" class="flex flex-col gap-2"></div>
+            <div id="dossier-notes" class="flex flex-col gap-3"></div>
           </div>
           <div>
             <div class="flex items-center justify-between gap-2 mb-2">
@@ -2491,8 +2490,8 @@
               <input
                 type="search"
                 id="recherche-etudiant-declaration"
-                aria-label="Rechercher l'étudiant (nom ou matricule)"
-                placeholder="Rechercher par nom ou matricule…"
+                aria-label="Rechercher l'étudiant (nom ou code permanent)"
+                placeholder="Rechercher par nom ou code permanent…"
                 class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
               />
               <select
@@ -2508,6 +2507,18 @@
               >
               <select
                 id="champ-entreprise-declaration"
+                class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+              ></select>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label
+                for="champ-annee-declaration"
+                class="font-label text-label-md text-text-primary"
+                >Année universitaire du stage</label
+              >
+              <select
+                id="champ-annee-declaration"
+                required
                 class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
               ></select>
             </div>
@@ -2949,11 +2960,11 @@
             >
               <span>La première ligne doit être exactement :</span>
               <code class="font-mono text-text-primary"
-                >nom;prenom;email;telephone;matricule;filiere;niveau</code
+                >nom;prenom;email;telephone;code_permanent;filiere;niveau</code
               >
               <span
                 >Séparateur « ; » (Excel en français) ou « , ». Obligatoires :
-                nom, prénom, e-mail, matricule.</span
+                nom, prénom, e-mail, code permanent.</span
               >
               <span
                 >Les étudiants recevront leurs accès par e-mail quand l'envoi
@@ -3149,14 +3160,16 @@
             >
               <div class="flex flex-col gap-1.5">
                 <label
-                  for="champ-matricule"
+                  for="champ-code-permanent"
                   class="font-label text-label-md text-text-primary"
-                  >Matricule</label
+                  >Code permanent</label
                 >
                 <input
-                  id="champ-matricule"
+                  id="champ-code-permanent"
                   type="text"
-                  maxlength="50"
+                  inputmode="numeric"
+                  maxlength="6"
+                  placeholder="ex. 501699"
                   class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
                 />
               </div>
@@ -3381,16 +3394,18 @@
               ></select>
             </div>
             <!-- Ce que le nouveau rôle demande (le serveur refuse sinon) : affiché selon le rôle choisi par admin/utilisateurs.js -->
-            <div id="bloc-role-matricule" class="hidden flex flex-col gap-1.5">
+            <div id="bloc-role-code-permanent" class="hidden flex flex-col gap-1.5">
               <label
-                for="champ-role-matricule"
+                for="champ-role-code-permanent"
                 class="font-label text-label-md text-text-primary"
-                >Matricule</label
+                >Code permanent</label
               >
               <input
-                id="champ-role-matricule"
+                id="champ-role-code-permanent"
                 type="text"
-                maxlength="30"
+                inputmode="numeric"
+                maxlength="6"
+                placeholder="ex. 501699"
                 class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
               />
             </div>
@@ -3882,7 +3897,7 @@
               class="flex flex-col gap-2"
             ></div>
           </section>
-          <!-- Zone de C : la transmission des CV à l'entreprise (js/admin/campagne-transmission.js). Laissée vide par B. -->
+          <!-- La transmission des CV, faite hors plateforme : « Marquer comme transmis » (js/admin/campagne-transmission.js) -->
           <div id="zone-transmission-campagne"></div>
         </div>
       </div>
@@ -3948,7 +3963,7 @@
                   <option value="envoi_cv">Envoi de CV</option>
                 </select>
               </div>
-              <div class="flex flex-col gap-1.5">
+              <div id="bloc-entreprise-campagne" class="flex flex-col gap-1.5">
                 <label
                   for="champ-entreprise-campagne"
                   class="font-label text-label-md text-text-primary"
@@ -3956,18 +3971,26 @@
                 >
                 <select
                   id="champ-entreprise-campagne"
-                  required
-                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md disabled:bg-surface-muted"
+                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
                 ></select>
               </div>
             </div>
+            <!-- Le texte change avec le type (campagnes.js) -->
             <p
               id="aide-type-campagne"
-              class="hidden font-body text-body-sm text-text-secondary"
-            >
-              Le type et l'entreprise ne peuvent plus changer une fois la
-              campagne créée.
-            </p>
+              class="font-body text-body-sm text-text-secondary"
+            ></p>
+            <div class="flex flex-col gap-1.5">
+              <label
+                for="champ-annee-campagne"
+                class="font-label text-label-md text-text-primary"
+                >Année universitaire</label
+              >
+              <select
+                id="champ-annee-campagne"
+                class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+              ></select>
+            </div>
             <div class="flex flex-col gap-1.5">
               <label
                 for="champ-titre-campagne"
@@ -4126,6 +4149,22 @@
               l'année sont retirées. Cette décision ne se défait pas ici : une
               erreur se corrige en annulant le stage.
             </p>
+            <!-- Seulement pour un envoi de CV : l'entreprise qui a retenu l'étudiant (campagnes.js) -->
+            <div id="bloc-entreprise-retenir" class="hidden flex flex-col gap-1.5">
+              <label
+                for="champ-entreprise-retenir"
+                class="font-label text-label-md text-text-primary"
+                >Entreprise qui accueille l'étudiant</label
+              >
+              <select
+                id="champ-entreprise-retenir"
+                class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+              ></select>
+              <p class="font-body text-body-sm text-text-secondary">
+                Elle n'est pas dans la liste ? Créez-la d'abord dans l'onglet
+                « Entreprises ».
+              </p>
+            </div>
             <div class="flex flex-col gap-1.5">
               <label
                 for="champ-poste-retenir"
@@ -4163,6 +4202,96 @@
                 aria-hidden="true"
                 >how_to_reg</span
               >Retenir
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- Rouvrir une campagne fermée, avec sa date limite (campagnes.js) -->
+    <div
+      id="fenetre-rouvrir-campagne"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-rouvrir-campagne"
+        class="fenetre-centree bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-md overflow-hidden my-4"
+      >
+        <header
+          class="px-6 py-4 border-b border-border-subtle flex items-start justify-between gap-4"
+        >
+          <div>
+            <h2
+              id="titre-rouvrir-campagne"
+              class="font-headline text-headline-md text-text-primary"
+            >
+              Rouvrir la campagne
+            </h2>
+            <p
+              id="sous-titre-rouvrir-campagne"
+              class="font-body text-body-sm text-text-secondary"
+            ></p>
+          </div>
+          <button
+            type="button"
+            data-fermer-fenetre
+            aria-label="Fermer"
+            class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted"
+          >
+            <span
+              class="material-symbols-outlined text-headline-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+        <form id="formulaire-rouvrir-campagne">
+          <div class="p-6 flex flex-col gap-4">
+            <div
+              id="alerte-rouvrir-campagne"
+              role="alert"
+              class="hidden px-4 py-3 rounded border font-body text-body-sm"
+            ></div>
+            <p class="font-body text-body-sm text-text-secondary">
+              Les étudiants pourront de nouveau candidater jusqu'à la date
+              limite. Si l'ancienne date est passée, choisissez-en une nouvelle.
+            </p>
+            <div class="flex flex-col gap-1.5">
+              <label
+                for="champ-date-rouvrir-campagne"
+                class="font-label text-label-md text-text-primary"
+                >Date limite</label
+              >
+              <input
+                id="champ-date-rouvrir-campagne"
+                type="date"
+                required
+                class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+              />
+            </div>
+          </div>
+          <footer
+            class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3"
+          >
+            <button
+              type="button"
+              data-fermer-fenetre
+              class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              id="bouton-rouvrir-campagne"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60"
+            >
+              <span
+                class="material-symbols-outlined text-label-lg"
+                aria-hidden="true"
+                >lock_open</span
+              >Rouvrir
             </button>
           </footer>
         </form>

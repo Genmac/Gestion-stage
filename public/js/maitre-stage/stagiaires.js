@@ -1,12 +1,13 @@
 // public/js/maitre-stage/stagiaires.js
 // L'onglet « stagiaires » (maquette « version améliorée ») : les actions en attente, une carte par stagiaire
 // avec des filtres, les prochaines échéances, et le tiroir « Dossier stagiaire »
-// (convention en lecture seule, jalons, tous les documents, visites : le dossier complet, comme pour l'encadrant).
+// (convention en lecture seule, jalons, tous les documents, visites, et les deux notes en lecture seule :
+// le dossier complet, comme pour l'encadrant ; les notes ajoutées le 21 décembre).
 // Les actions en attente sont DÉDUITES des données ; chaque bouton ouvre la fenêtre concernée.
 // Routes : GET /stages et GET /jalons (voir donnees.js), GET /conventions/a-traiter, GET /evaluations/a-traiter :
 // quatre appels pour l'onglet, quel que soit le nombre de stagiaires.
 // À l'ouverture d'un dossier : GET /stages/:id (documents), GET /conventions/:id, GET /stages/:id/visites,
-// et GET /documents/:id pour un téléchargement.
+// GET /evaluations/:stageId (les notes), et GET /documents/:id pour un téléchargement.
 
 import { appelerApi, telechargerFichier } from '../commun/api.js';
 import { rendreLigneCliquable, dernierDocumentDuJalon } from '../commun/apercu.js';
@@ -14,6 +15,7 @@ import { creerElement, creerIcone, creerBouton, viderElement, formaterDate, form
 import { creerBadgeStagiaire, creerBadgeJalon, creerBadgeVisite, libelleMode, afficherCompteurOnglet } from './badges.js';
 import { chargerDossiers, garderStagesEnCours, dateDuJourADakar, nomEtudiantDuStage, decrireFiliere, trouverAttestation, attestationADeposer, trouverDossierParStage } from './donnees.js';
 import { ouvrirConvention, formaterGratification } from './conventions.js';
+import { creerCarteNoteStage, creerCarteResultatJury } from '../commun/notes.js';
 import { ouvrirEvaluation } from './evaluation.js';
 import { ouvrirDepotAttestation } from './attestation.js';
 
@@ -530,17 +532,27 @@ function afficherVisites(visites) {
   }
 }
 
+// La note de stage (la sienne) et le résultat du jury (dont il est membre), en lecture seule
+function afficherNotes(evaluation) {
+  const conteneur = document.getElementById('dossier-notes');
+  viderElement(conteneur);
+  conteneur.appendChild(creerCarteNoteStage(evaluation.note_stage));
+  conteneur.appendChild(creerCarteResultatJury(evaluation.note_jury));
+}
+
 // Le tiroir lit ce que la carte n'a pas : la convention complète (gratification, missions, numéro),
-// les documents et les visites. Trois appels, pour ce seul stagiaire.
+// les documents, les visites et les notes. Quatre appels, pour ce seul stagiaire.
 async function ouvrirDossier(dossier) {
   cacherMessage(alerteDossier);
   cacherMessage(alerteOnglet);
   let detail;
   let visites;
+  let evaluation;
   let convention = null;
   try {
     detail = await appelerApi('GET', '/stages/' + dossier.stage.id);
     visites = await appelerApi('GET', '/stages/' + dossier.stage.id + '/visites');
+    evaluation = await appelerApi('GET', '/evaluations/' + dossier.stage.id);
     if (dossier.convention !== null) {
       convention = await appelerApi('GET', '/conventions/' + dossier.convention.id);
     }
@@ -555,5 +567,6 @@ async function ouvrirDossier(dossier) {
   afficherJalons(dossier.jalons);
   afficherDocuments(detail);
   afficherVisites(visites);
+  afficherNotes(evaluation);
   ouvrirFenetre('fenetre-dossier-stagiaire');
 }

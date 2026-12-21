@@ -22,14 +22,22 @@ function formaterDateLimite(date) {
   return `${jour}/${mois}/${annee}`;
 }
 
-// Prépare le texte commun aux notifications et aux e-mails.
+// Prépare le texte de la notification. Un envoi de CV n'a pas d'entreprise (décidé le 20 décembre).
 function construireMessage(campagne) {
   const dateLimite = formaterDateLimite(campagne.date_limite);
+  let debut = `Une nouvelle campagne « ${campagne.titre} »`;
+  if (campagne.entreprise !== null) {
+    debut = debut + ` de ${campagne.entreprise}`;
+  }
+  return debut + ` est disponible. Date limite : ${dateLimite}.`;
+}
 
-  return (
-    `Une nouvelle campagne « ${campagne.titre} » de ${campagne.entreprise} ` +
-    `est disponible. Date limite : ${dateLimite}.`
-  );
+// La ligne « Entreprise » de l'e-mail : pour un envoi de CV, l'école transmet elle-même les CV
+function decrireEntreprise(campagne) {
+  if (campagne.entreprise === null) {
+    return "Envoi de CV : l'école transmettra les CV aux entreprises";
+  }
+  return `Entreprise : ${campagne.entreprise}`;
 }
 
 // Prépare le contenu de l'e-mail envoyé aux étudiants.
@@ -44,7 +52,7 @@ function construireTexteEmail(campagne) {
     "Bonjour,\n\n" +
     "Une nouvelle campagne est disponible sur la plateforme des stages.\n\n" +
     `Titre : ${campagne.titre}\n` +
-    `Entreprise : ${campagne.entreprise}\n` +
+    decrireEntreprise(campagne) + "\n" +
     `Date limite : ${formaterDateLimite(campagne.date_limite)}\n\n` +
     `Consultez la campagne et déposez votre candidature ou votre CV :\n${lien}\n\n` +
     "La plateforme des stages, Polytech Diamniadio"

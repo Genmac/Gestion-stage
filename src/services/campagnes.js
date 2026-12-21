@@ -14,7 +14,7 @@ const db = require("../config/db");
 const COLONNES_CAMPAGNE_ETUDIANT = `
   c.id, c.type, c.departement_id, c.entreprise_id, en.raison_sociale AS entreprise,
   c.titre, c.description, c.niveau, c.places, c.date_limite, c.annee_universitaire,
-  c.statut, c.motif_annulation, c.created_at,
+  c.statut, c.created_at,
   (c.statut = 'ouverte' AND c.date_limite >= CURRENT_DATE) AS ouverte_aux_candidatures,
   ARRAY(SELECT cf.filiere FROM campagne_filieres cf WHERE cf.campagne_id = c.id ORDER BY cf.filiere) AS filieres`;
 
@@ -23,9 +23,10 @@ const COLONNES_CAMPAGNE =
   `,
   c.creee_par`;
 
+// LEFT JOIN : un envoi de CV n'a pas d'entreprise (entreprise = null), il doit quand même être lu
 const JOINTURES_CAMPAGNE = `
   FROM campagnes c
-  JOIN entreprises en ON en.id = c.entreprise_id`;
+  LEFT JOIN entreprises en ON en.id = c.entreprise_id`;
 
 // ===================== LECTURE =====================
 
@@ -76,8 +77,8 @@ async function trouverCampagne(campagneId) {
 async function listerCandidaturesDeLaCampagne(campagneId) {
   const resultat = await db.query(
     `SELECT ca.id, ca.etudiant_id, u.prenom AS etudiant_prenom, u.nom AS etudiant_nom,
-            et.matricule, et.filiere, et.niveau,
-            ca.statut, ca.message, ca.cv_nom_original, ca.stage_id,
+            et.code_permanent, et.filiere, et.niveau,
+            ca.statut, ca.cv_nom_original, ca.lettre_nom_original, ca.stage_id,
             ca.created_at, ca.transmise_le, ca.decidee_le
      FROM candidatures ca
      JOIN utilisateurs u ON u.id = ca.etudiant_id
@@ -154,9 +155,9 @@ async function trouverProfilEtudiant(etudiantId) {
   return resultat.rows[0];
 }
 
-// Les campagnes qu'un étudiant voit : celles où il a déjà une candidature (même fermées ou annulées,
-// pour suivre ses candidatures), et celles de son département qui sont ouvertes aux candidatures et visent
-// sa filière (ou aucune) et son niveau (ou aucun).
+// Les campagnes qu'un étudiant voit : celles où il a déjà une candidature (même fermées, pour suivre ses
+// candidatures), et celles de son département qui sont ouvertes aux candidatures et visent
+// sa filière (ou aucune) et son niveau (ou aucun). Une campagne annulée n'existe plus (elle est supprimée).
 // ma_candidature : { id, statut } de sa candidature vivante, sinon de la plus récente (par exemple « retiree »),
 // sinon null. La ville et le pays de l'entreprise y sont, jamais son e-mail (les CV passent par l'école).
 // campagneId : une seule campagne (null = toutes). Les plus récentes d'abord.
@@ -167,7 +168,7 @@ async function listerCampagnesPourEtudiant(profil, campagneId) {
             (SELECT json_build_object('id', ca.id, 'statut', ca.statut)
              FROM candidatures ca
              WHERE ca.campagne_id = c.id AND ca.etudiant_id = $1
-             ORDER BY (ca.statut IN ('retiree', 'annulee')), ca.id DESC
+             ORDER BY (ca.statut = 'retiree'), ca.id DESC
              LIMIT 1) AS ma_candidature
      ${JOINTURES_CAMPAGNE}
      WHERE ($5::int IS NULL OR c.id = $5)
@@ -250,19 +251,24 @@ async function creerCampagne(donnees, adminId) {
   }
 }
 
-// Modifie les champs modifiables et les filières, en une transaction. Le type et l'entreprise ne changent jamais.
-// « statut <> 'annulee' » dans l'UPDATE : si la campagne vient d'être annulée par quelqu'un d'autre, rien ne change.
-// Renvoie true si la campagne a été modifiée, false si elle est annulée.
+// Modifie la campagne et ses filières, en une transaction. Le type et l'entreprise se modifient aussi
+// (décidé le 20 décembre) ; la base vérifie qu'une offre a une entreprise et un envoi de CV aucune.
+// Renvoie true si la campagne a été modifiée, false si elle n'existe plus (annulée, donc supprimée, entre-temps).
+// donnees : { type, entrepriseId, anneeUniversitaire, titre, description, niveau, places, dateLimite, filieres }
 async function modifierCampagne(campagneId, donnees) {
   const client = await db.getTransactionClient();
   try {
     await client.query("BEGIN");
     const resultat = await client.query(
       `UPDATE campagnes
-       SET titre = $2, description = $3, niveau = $4, places = $5, date_limite = $6
-       WHERE id = $1 AND statut <> 'annulee'`,
+       SET type = $2, entreprise_id = $3, annee_universitaire = $4,
+           titre = $5, description = $6, niveau = $7, places = $8, date_limite = $9
+       WHERE id = $1`,
       [
         campagneId,
+        donnees.type,
+        donnees.entrepriseId,
+        donnees.anneeUniversitaire,
         donnees.titre,
         donnees.description,
         donnees.niveau,
@@ -294,34 +300,70 @@ async function fermerCampagne(campagneId) {
   return resultat.rowCount === 1;
 }
 
-// ouverte ou fermee → annulee, et les candidatures « envoyee » ou « transmise » passent « annulee »,
-// dans la MÊME transaction. Les candidatures déjà retenues ne bougent pas (leur stage existe).
-// Renvoie { annulee: false } si la campagne n'était ni ouverte ni fermée,
-// sinon { annulee: true, etudiantIds } : les étudiants dont la candidature vient d'être annulée (à prévenir).
-async function annulerCampagne(campagneId, motif) {
+// fermee → ouverte, avec la date limite donnée (décidé le 20 décembre). Renvoie true si elle était fermée,
+// false sinon (« statut = 'fermee' » dans l'UPDATE : deux clics ensemble, un seul passe).
+async function rouvrirCampagne(campagneId, dateLimite) {
+  const resultat = await db.query(
+    `UPDATE campagnes SET statut = 'ouverte', date_limite = $2
+     WHERE id = $1 AND statut = 'fermee'`,
+    [campagneId, dateLimite],
+  );
+  return resultat.rowCount === 1;
+}
+
+// Annuler une campagne = la SUPPRIMER (décidé le 20 décembre) : la campagne, ses filières et ses candidatures
+// partent ensemble (ON DELETE CASCADE). Annuler veut dire « on ne transmet pas les CV » : c'est refusé si un CV
+// a déjà été transmis ou si une candidature a été décidée (l'admin ferme alors la campagne).
+// FOR UPDATE verrouille la campagne et ses candidatures : un « Marquer comme transmis » ou un « Retenir »
+// envoyé au même moment attend la fin de cette transaction, il ne peut pas se glisser entre la vérification
+// et la suppression.
+// Renvoie { resultat: 'introuvable' }, { resultat: 'deja_traitee' },
+// ou { resultat: 'supprimee', etudiantIds, cheminsFichiers } : les étudiants à prévenir (candidature envoyée)
+// et les fichiers (CV et lettres de motivation) à effacer du disque APRÈS le COMMIT.
+async function annulerCampagne(campagneId) {
   const client = await db.getTransactionClient();
   try {
     await client.query("BEGIN");
     const campagne = await client.query(
-      `UPDATE campagnes SET statut = 'annulee', motif_annulation = $2
-       WHERE id = $1 AND statut IN ('ouverte', 'fermee')`,
-      [campagneId, motif],
-    );
-    if (campagne.rowCount === 0) {
-      await client.query("ROLLBACK");
-      return { annulee: false, etudiantIds: [] };
-    }
-    const candidatures = await client.query(
-      `UPDATE candidatures SET statut = 'annulee'
-       WHERE campagne_id = $1 AND statut IN ('envoyee', 'transmise')
-       RETURNING etudiant_id`,
+      "SELECT id FROM campagnes WHERE id = $1 FOR UPDATE",
       [campagneId],
     );
+    if (campagne.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return { resultat: "introuvable" };
+    }
+    const candidatures = await client.query(
+      `SELECT etudiant_id, statut, cv_chemin, lettre_chemin FROM candidatures
+       WHERE campagne_id = $1
+       FOR UPDATE`,
+      [campagneId],
+    );
+    const dejaTraitee = candidatures.rows.some(function (candidature) {
+      return (
+        candidature.statut === "transmise" ||
+        candidature.statut === "retenue" ||
+        candidature.statut === "non_retenue"
+      );
+    });
+    if (dejaTraitee) {
+      await client.query("ROLLBACK");
+      return { resultat: "deja_traitee" };
+    }
+    await client.query("DELETE FROM campagnes WHERE id = $1", [campagneId]);
     await client.query("COMMIT");
-    return {
-      annulee: true,
-      etudiantIds: candidatures.rows.map((ligne) => ligne.etudiant_id),
-    };
+
+    const etudiantIds = [];
+    const cheminsFichiers = [];
+    for (const candidature of candidatures.rows) {
+      cheminsFichiers.push(candidature.cv_chemin);
+      if (candidature.lettre_chemin !== null) {
+        cheminsFichiers.push(candidature.lettre_chemin);
+      }
+      if (candidature.statut === "envoyee") {
+        etudiantIds.push(candidature.etudiant_id);
+      }
+    }
+    return { resultat: "supprimee", etudiantIds: etudiantIds, cheminsFichiers: cheminsFichiers };
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;
@@ -343,5 +385,6 @@ module.exports = {
   creerCampagne,
   modifierCampagne,
   fermerCampagne,
+  rouvrirCampagne,
   annulerCampagne,
 };

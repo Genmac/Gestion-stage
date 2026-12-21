@@ -72,3 +72,11 @@ require("./conventions/etape26-annonce-campagne");
 // ===================== C5 : ORIGINE DES STAGES =====================
 
 require("./conventions/etape27-origine-stage");
+
+// ===================== 20 DÉCEMBRE : ANNÉE CHOISIE ET UN STAGE À LA FOIS =====================
+
+require("./conventions/etape28-annees");
+
+// ===================== 21 DÉCEMBRE : SUPPRIMER UN STAGE DÉCLARÉ PAR ERREUR =====================
+
+require("./conventions/etape29-supprimer-declaration");
