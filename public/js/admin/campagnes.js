@@ -1,6 +1,8 @@
 // L'onglet « Campagnes » : une carte par campagne (offre d'entreprise ou envoi de CV), le formulaire
 // « Nouvelle campagne / Modifier », et la fenêtre de détail avec les candidatures (voir le CV, retenir, ne pas retenir).
 // Retenir crée le stage de l'étudiant (côté serveur, en une transaction) : la page montre seulement le résultat.
+// Décidé le 20 décembre : une offre a une entreprise, un envoi de CV n'en a pas (l'école envoie les CV elle-même) ;
+// type, entreprise et année se modifient toujours ; une campagne fermée se rouvre ; annuler = supprimer.
 // L'admin « ALL » regarde seulement : les boutons d'action ne sont pas fabriqués (peutEcrire).
 
 import { appelerApi } from "../commun/api.js";
@@ -12,6 +14,8 @@ import {
   afficherErreur,
   cacherMessage,
   ouvrirFenetre,
+  fermerFenetre,
+  listerAnneesPossibles,
 } from "../commun/outils.js";
 import {
   creerBadge,
@@ -86,9 +90,6 @@ function creerBadgeType(type) {
 }
 
 function creerBadgeStatutCampagne(campagne) {
-  if (campagne.statut === "annulee") {
-    return creerBadge("Annulée", "refuse");
-  }
   if (campagne.statut === "fermee") {
     return creerBadge("Fermée", "brouillon");
   }
@@ -153,6 +154,14 @@ function creerLigneDateLimite(campagne) {
   return ligne;
 }
 
+// « Teranga Digital » pour une offre ; un envoi de CV n'a pas d'entreprise
+function decrireEntreprise(campagne) {
+  if (campagne.entreprise === null) {
+    return "Sans entreprise : l'école envoie les CV elle-même";
+  }
+  return campagne.entreprise;
+}
+
 // ===================== La liste =====================
 
 function creerCarteCampagne(campagne) {
@@ -179,7 +188,7 @@ function creerCarteCampagne(campagne) {
     creerElement(
       "span",
       "font-body text-body-sm text-text-secondary",
-      campagne.entreprise,
+      decrireEntreprise(campagne),
     ),
   );
 
@@ -297,15 +306,21 @@ function afficherInformations(campagne) {
   const lieu = [campagne.entreprise_ville, campagne.entreprise_pays]
     .filter(Boolean)
     .join(", ");
+  if (campagne.entreprise !== null) {
+    grille.append(
+      creerInformation(
+        "Entreprise",
+        campagne.entreprise + (lieu !== "" ? " (" + lieu + ")" : ""),
+      ),
+      creerInformation(
+        "E-mail de l'entreprise",
+        campagne.entreprise_email || "non renseigné",
+      ),
+    );
+  } else {
+    grille.append(creerInformation("Entreprise", decrireEntreprise(campagne)));
+  }
   grille.append(
-    creerInformation(
-      "Entreprise",
-      campagne.entreprise + (lieu !== "" ? " (" + lieu + ")" : ""),
-    ),
-    creerInformation(
-      "E-mail de l'entreprise",
-      campagne.entreprise_email || "non renseigné",
-    ),
     creerInformation("Étudiants visés", decrireCible(campagne)),
     creerInformation(
       "Places (indicatif)",
@@ -315,17 +330,60 @@ function afficherInformations(campagne) {
     creerInformation("Année universitaire", campagne.annee_universitaire),
   );
   contenuDetail.appendChild(grille);
-  if (campagne.statut === "annulee" && campagne.motif_annulation) {
-    contenuDetail.appendChild(
-      creerInformation("Motif de l'annulation", campagne.motif_annulation),
-    );
-  }
 }
 
-// Modifier tant que la campagne n'est pas annulée ; Fermer si elle est ouverte ; Annuler si elle n'est pas déjà annulée
+// Annuler supprime la campagne : le serveur le refuse dès qu'un CV a été transmis ou qu'une candidature a été décidée.
+// On ne montre le bouton que si c'est encore possible.
+function peutEtreAnnulee(campagne) {
+  return campagne.candidatures.every(function (candidature) {
+    return candidature.statut === "envoyee" || candidature.statut === "retiree";
+  });
+}
+
+function creerBoutonFermer(campagne) {
+  return creerPetitBouton("Fermer", "lock", "secondaire", function () {
+    demanderConfirmation(
+      {
+        titre: "Fermer la campagne",
+        texte:
+          "Les étudiants ne pourront plus candidater. Vous pourrez encore décider des candidatures reçues, et rouvrir la campagne plus tard.",
+        bouton: "Fermer la campagne",
+        motif: "aucun",
+      },
+      async function () {
+        await appelerApi("PUT", "/campagnes/" + campagne.id + "/fermer", {});
+        await rechargerDetail();
+      },
+    );
+  });
+}
+
+function creerBoutonAnnuler(campagne) {
+  return creerPetitBouton("Annuler la campagne", "delete", "danger", function () {
+    demanderConfirmation(
+      {
+        titre: "Annuler la campagne",
+        texte:
+          "La campagne et ses candidatures sont supprimées, avec les CV déposés. Les étudiants qui ont candidaté sont prévenus. Cette action ne se défait pas.",
+        bouton: "Annuler la campagne",
+        motif: "facultatif",
+      },
+      async function (motif) {
+        await appelerApi("PUT", "/campagnes/" + campagne.id + "/annuler", {
+          motif: motif,
+        });
+        // La campagne n'existe plus : on ferme son détail et on relit la liste
+        fermerFenetre("fenetre-detail-campagne");
+        await chargerCampagnes();
+      },
+    );
+  });
+}
+
+// Modifier toujours ; Fermer si elle est ouverte, Rouvrir si elle est fermée ; Annuler tant que rien n'est transmis ni décidé
 function afficherActions(campagne) {
   viderElement(actionsDetail);
-  if (!peutEcrire() || campagne.statut === "annulee") {
+  if (!peutEcrire()) {
     return;
   }
   actionsDetail.appendChild(
@@ -334,48 +392,41 @@ function afficherActions(campagne) {
     }),
   );
   if (campagne.statut === "ouverte") {
+    actionsDetail.appendChild(creerBoutonFermer(campagne));
+  } else {
     actionsDetail.appendChild(
-      creerPetitBouton("Fermer", "lock", "secondaire", function () {
-        demanderConfirmation(
-          {
-            titre: "Fermer la campagne",
-            texte:
-              "Les étudiants ne pourront plus candidater. Vous pourrez encore décider des candidatures reçues.",
-            bouton: "Fermer la campagne",
-            motif: "aucun",
-          },
-          async function () {
-            await appelerApi(
-              "PUT",
-              "/campagnes/" + campagne.id + "/fermer",
-              {},
-            );
-            await rechargerDetail();
-          },
-        );
+      creerPetitBouton("Rouvrir", "lock_open", "secondaire", function () {
+        ouvrirReouverture(campagne);
       }),
     );
   }
-  actionsDetail.appendChild(
-    creerPetitBouton("Annuler la campagne", "cancel", "danger", function () {
-      demanderConfirmation(
-        {
-          titre: "Annuler la campagne",
-          texte:
-            "Les candidatures envoyées ou transmises sont annulées et les étudiants sont prévenus. Les étudiants déjà retenus gardent leur stage.",
-          bouton: "Annuler la campagne",
-          motif: "facultatif",
-        },
-        async function (motif) {
-          await appelerApi("PUT", "/campagnes/" + campagne.id + "/annuler", {
-            motif: motif,
-          });
-          await rechargerDetail();
-        },
-      );
-    }),
-  );
+  if (peutEtreAnnulee(campagne)) {
+    actionsDetail.appendChild(creerBoutonAnnuler(campagne));
+  }
 }
+
+// ===================== Rouvrir une campagne fermée =====================
+
+const champDateReouverture = document.getElementById("champ-date-rouvrir-campagne");
+
+// La date proposée : l'ancienne si elle n'est pas passée, sinon rien (l'admin doit en choisir une)
+function ouvrirReouverture(campagne) {
+  const aujourdhui = dateDuJourADakar();
+  const ancienneDate = campagne.date_limite.slice(0, 10);
+  document.getElementById("sous-titre-rouvrir-campagne").textContent = campagne.titre;
+  ouvrirFenetre("fenetre-rouvrir-campagne");
+  champDateReouverture.min = aujourdhui;
+  if (ancienneDate >= aujourdhui) {
+    champDateReouverture.value = ancienneDate;
+  }
+}
+
+brancherFormulaire("rouvrir-campagne", async function () {
+  await appelerApi("PUT", "/campagnes/" + campagneOuverte.id + "/rouvrir", {
+    date_limite: champDateReouverture.value,
+  });
+  await rechargerDetail();
+});
 
 // ===================== Le détail : les candidatures =====================
 
@@ -385,7 +436,6 @@ const LIBELLES_STATUT_CANDIDATURE = {
   retenue: "Retenu(e)",
   non_retenue: "Non retenu(e)",
   retiree: "Retirée",
-  annulee: "Campagne annulée",
 };
 
 const COULEURS_STATUT_CANDIDATURE = {
@@ -394,17 +444,15 @@ const COULEURS_STATUT_CANDIDATURE = {
   retenue: "valide",
   non_retenue: "refuse",
   retiree: "brouillon",
-  annulee: "brouillon",
 };
 
-// Celles qui attendent une décision en premier, les retirées et annulées en bas
+// Celles qui attendent une décision en premier, les retirées en bas
 const ORDRE_STATUT_CANDIDATURE = [
   "envoyee",
   "transmise",
   "retenue",
   "non_retenue",
   "retiree",
-  "annulee",
 ];
 
 function trierCandidatures(candidatures) {
@@ -444,22 +492,13 @@ function creerLigneCandidature(candidature, campagne) {
     creerElement(
       "span",
       "font-body text-body-sm text-text-secondary",
-      [candidature.matricule, candidature.filiere, candidature.niveau]
+      [candidature.code_permanent, candidature.filiere, candidature.niveau]
         .filter(Boolean)
         .join(" · ") +
         " · candidature du " +
         formaterDate(candidature.created_at),
     ),
   );
-  if (candidature.message) {
-    texte.appendChild(
-      creerElement(
-        "span",
-        "font-body text-body-sm text-text-primary italic whitespace-pre-line",
-        candidature.message,
-      ),
-    );
-  }
   if (candidature.statut === "retenue" && candidature.stage_id !== null) {
     texte.appendChild(
       creerElement(
@@ -479,11 +518,18 @@ function creerLigneCandidature(candidature, campagne) {
       );
     }),
   );
-  if (
-    peutEcrire() &&
-    estEnAttenteDeDecision(candidature) &&
-    campagne.statut !== "annulee"
-  ) {
+  // La lettre de motivation est facultative (offre seulement) : le bouton n'existe que si elle a été déposée
+  if (candidature.lettre_nom_original !== null) {
+    boutons.appendChild(
+      creerPetitBouton("Voir la lettre", "draft", "secondaire", function () {
+        ouvrirApercuDeChemin(
+          "/candidatures/" + candidature.id + "/lettre",
+          candidature.lettre_nom_original,
+        );
+      }),
+    );
+  }
+  if (peutEcrire() && estEnAttenteDeDecision(candidature)) {
     boutons.appendChild(
       creerPetitBouton("Ne pas retenir", "person_off", "danger", function () {
         demanderNePasRetenir(candidature);
@@ -519,7 +565,7 @@ function afficherCandidatures(campagne) {
 function afficherDetail(campagne) {
   campagneOuverte = campagne;
   titreDetail.textContent = campagne.titre;
-  sousTitreDetail.textContent = campagne.entreprise;
+  sousTitreDetail.textContent = decrireEntreprise(campagne);
   afficherInformations(campagne);
   afficherActions(campagne);
   afficherCandidatures(campagne);
@@ -554,27 +600,59 @@ async function rechargerDetail() {
 
 const champPoste = document.getElementById("champ-poste-retenir");
 const sousTitreRetenir = document.getElementById("sous-titre-retenir");
+const blocEntrepriseRetenir = document.getElementById("bloc-entreprise-retenir");
+const champEntrepriseRetenir = document.getElementById("champ-entreprise-retenir");
 
-function ouvrirRetenir(candidature) {
+// Pour un envoi de CV, l'admin choisit l'entreprise qui a retenu l'étudiant (décidé le 20 décembre).
+// Pour une offre, c'est l'entreprise de la campagne : pas de liste.
+async function ouvrirRetenir(candidature) {
   candidatureARetenir = candidature;
+  const envoiDeCv = campagneOuverte.type === "envoi_cv";
   sousTitreRetenir.textContent =
-    nomComplet(
-      candidature.etudiant_prenom,
-      candidature.etudiant_nom,
-      "Étudiant",
-    ) +
+    nomComplet(candidature.etudiant_prenom, candidature.etudiant_nom, "Étudiant") +
     " · " +
-    campagneOuverte.entreprise;
+    decrireEntreprise(campagneOuverte);
+  blocEntrepriseRetenir.classList.toggle("hidden", !envoiDeCv);
   ouvrirFenetre("fenetre-retenir");
   champPoste.value = campagneOuverte.titre;
+  if (!envoiDeCv) {
+    return;
+  }
+  try {
+    const entreprises = await appelerApi("GET", "/entreprises");
+    remplirListeDeroulante(
+      champEntrepriseRetenir,
+      "Choisir l'entreprise",
+      entreprises,
+      (entreprise) => entreprise.raison_sociale + (entreprise.ville ? " · " + entreprise.ville : ""),
+      (entreprise) => String(entreprise.id),
+    );
+  } catch (err) {
+    afficherErreur(document.getElementById("alerte-retenir"), err.message);
+  }
+}
+
+// Le corps envoyé : le poste s'il est rempli, et l'entreprise pour un envoi de CV
+function lireRetenir() {
+  const corps = {};
+  const poste = champPoste.value.trim();
+  if (poste !== "") {
+    corps.poste = poste;
+  }
+  if (campagneOuverte.type === "envoi_cv") {
+    if (champEntrepriseRetenir.value === "") {
+      throw new Error("Choisissez l'entreprise qui accueille l'étudiant.");
+    }
+    corps.entreprise_id = Number(champEntrepriseRetenir.value);
+  }
+  return corps;
 }
 
 brancherFormulaire("retenir", async function () {
-  const poste = champPoste.value.trim();
   await appelerApi(
     "PUT",
     "/candidatures/" + candidatureARetenir.id + "/retenir",
-    poste === "" ? {} : { poste: poste },
+    lireRetenir(),
   );
   await rechargerDetail();
 });
@@ -612,6 +690,8 @@ const texteBoutonFormulaire = document.getElementById("bouton-campagne-texte");
 const aideType = document.getElementById("aide-type-campagne");
 const champType = document.getElementById("champ-type-campagne");
 const champEntreprise = document.getElementById("champ-entreprise-campagne");
+const blocEntreprise = document.getElementById("bloc-entreprise-campagne");
+const champAnnee = document.getElementById("champ-annee-campagne");
 const champTitre = document.getElementById("champ-titre-campagne");
 const champDescription = document.getElementById("champ-description-campagne");
 const groupeFilieres = document.getElementById("groupe-filieres-campagne");
@@ -655,12 +735,24 @@ function lireFilieresCochees() {
   return cochees;
 }
 
-// Une campagne existante : le type et l'entreprise sont figés (le serveur les refuserait)
-function preparerChampsFiges(campagne) {
+// Une offre a une entreprise ; un envoi de CV n'en a pas : on cache la liste et on explique
+function afficherChampEntreprise() {
+  const envoiDeCv = champType.value === "envoi_cv";
+  blocEntreprise.classList.toggle("hidden", envoiDeCv);
+  if (envoiDeCv) {
+    aideType.textContent =
+      "Envoi de CV : vous collectez les CV d'une filière, puis vous les envoyez vous-même aux entreprises de votre choix (sur la plateforme ou non).";
+  } else {
+    aideType.textContent =
+      "Offre d'entreprise : les étudiants candidatent à l'offre de cette entreprise.";
+  }
+}
+
+champType.addEventListener("change", afficherChampEntreprise);
+
+// Les textes du formulaire : nouvelle campagne ou modification (le type, l'entreprise et l'année se modifient toujours)
+function preparerTextes(campagne) {
   const enModification = campagne !== null;
-  champType.disabled = enModification;
-  champEntreprise.disabled = enModification;
-  aideType.classList.toggle("hidden", !enModification);
   titreFormulaire.textContent = enModification
     ? "Modifier la campagne"
     : "Nouvelle campagne";
@@ -708,7 +800,8 @@ async function ouvrirFormulaire(campagne) {
       valeurs.filieres,
       campagne === null ? [] : campagne.filieres,
     );
-    preparerChampsFiges(campagne);
+    remplirListeAnnees(campagne);
+    preparerTextes(campagne);
     reglerDateMinimale(campagne);
     ouvrirFenetre("fenetre-campagne");
     remplirChamps(campagne);
@@ -717,13 +810,26 @@ async function ouvrirFormulaire(campagne) {
   }
 }
 
+// L'année précédente ou celle en cours, sans valeur par défaut pour une nouvelle campagne (décidé le 20 décembre).
+// En modification, l'année de la campagne reste dans la liste, même si elle est plus ancienne.
+function remplirListeAnnees(campagne) {
+  const annees = listerAnneesPossibles();
+  if (campagne !== null && !annees.includes(campagne.annee_universitaire)) {
+    annees.unshift(campagne.annee_universitaire);
+  }
+  remplirListeDeroulante(champAnnee, "Choisir l'année", annees, (annee) => annee, (annee) => annee);
+}
+
 function remplirChamps(campagne) {
   if (campagne === null) {
     champType.value = "offre";
+    afficherChampEntreprise();
     return;
   }
   champType.value = campagne.type;
-  champEntreprise.value = String(campagne.entreprise_id);
+  afficherChampEntreprise();
+  champEntreprise.value = campagne.entreprise_id === null ? "" : String(campagne.entreprise_id);
+  champAnnee.value = campagne.annee_universitaire;
   champTitre.value = campagne.titre;
   champDescription.value = campagne.description || "";
   champNiveau.value = campagne.niveau === null ? "" : campagne.niveau;
@@ -731,9 +837,23 @@ function remplirChamps(campagne) {
   champDateLimite.value = campagne.date_limite.slice(0, 10);
 }
 
-// Les champs communs à la création et à la modification
-function lireChampsCommuns() {
+// Les champs de la création et de la modification (les mêmes, depuis le 20 décembre).
+// Lève une erreur si le type ou l'année manque (le serveur revérifie tout).
+function lireChamps() {
+  if (champAnnee.value === "") {
+    throw new Error("Choisissez l'année universitaire de la campagne.");
+  }
+  let entrepriseId = null;
+  if (champType.value === "offre") {
+    if (champEntreprise.value === "") {
+      throw new Error("Choisissez l'entreprise de l'offre.");
+    }
+    entrepriseId = Number(champEntreprise.value);
+  }
   return {
+    type: champType.value,
+    entreprise_id: entrepriseId,
+    annee_universitaire: champAnnee.value,
     titre: champTitre.value.trim(),
     description: champDescription.value.trim(),
     filieres: lireFilieresCochees(),
@@ -750,13 +870,9 @@ document
   });
 
 brancherFormulaire("campagne", async function () {
-  const champs = lireChampsCommuns();
+  const champs = lireChamps();
   if (campagneModifiee === null) {
-    const creee = await appelerApi("POST", "/campagnes", {
-      ...champs,
-      type: champType.value,
-      entreprise_id: Number(champEntreprise.value),
-    });
+    const creee = await appelerApi("POST", "/campagnes", champs);
     await chargerCampagnes();
     ouvrirDetail(creee.id);
     return;

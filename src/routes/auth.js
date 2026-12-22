@@ -80,7 +80,7 @@ router.post(
   limiteDemandesParEmail,
   motDePasseOublieController.demander,
 );
-+router.post(
+router.post(
   "/reinitialiser-mot-de-passe",
   motDePasseOublieController.reinitialiser,
 );

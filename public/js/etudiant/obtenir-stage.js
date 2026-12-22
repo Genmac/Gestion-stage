@@ -19,6 +19,7 @@ import {
   ouvrirFenetre,
   fermerFenetre,
   decrireLieu,
+  listerAnneesPossibles,
 } from "../commun/outils.js";
 import {
   LIBELLES_STAGE,
@@ -26,11 +27,16 @@ import {
   remplacerBadge,
   dateDuJour,
 } from "./libelles.js";
-import { lireContexte } from "./contexte.js";
+import { lireContexte, peutDeclarerUnStage } from "./contexte.js";
 
 const ID_DECLARER = "fenetre-declarer-stage";
 const ID_PROPOSER = "fenetre-proposer-entreprise";
 const ID_ENTREPRISES = "fenetre-entreprises";
+const ID_SUPPRIMER = "fenetre-supprimer-stage";
+
+// Les statuts de convention qui permettent encore de supprimer un stage déclaré par erreur
+// (mêmes règles que le serveur, décidées le 21 décembre) : le maître de stage n'a pas encore confirmé.
+const STATUTS_CONVENTION_AVANT_CONFIRMATION = ["brouillon", "soumise", "a_corriger"];
 
 let rafraichirPage = null;
 let entreprisesValidees = []; // la liste du serveur
@@ -162,7 +168,18 @@ function afficherBlocMaitreStage() {
   element("declarer-bloc-sans-compte").classList.toggle("hidden", avecCompte);
 }
 
+// La liste des années, sans valeur choisie d'office : l'étudiant doit choisir (le serveur l'exige)
+function remplirListeAnnees() {
+  const select = element("declarer-annee");
+  viderElement(select);
+  select.append(creerOption("", "Choisir l'année"));
+  for (const annee of listerAnneesPossibles()) {
+    select.append(creerOption(annee, annee));
+  }
+}
+
 export async function ouvrirDeclaration() {
+  remplirListeAnnees();
   element("declarer-date").max = dateDuJour(); // pas dans le futur (le serveur le vérifie aussi)
   element("declarer-recherche").value = "";
   element("declarer-nom-fichier").textContent = "PDF ou image, 10 Mo max";
@@ -178,6 +195,7 @@ export async function ouvrirDeclaration() {
 
 // Lit et vérifie le formulaire. Renvoie { erreur } ou { donnees } (un FormData prêt à envoyer).
 function lireFormulaireDeclaration() {
+  const anneeUniversitaire = element("declarer-annee").value;
   const entrepriseId = element("declarer-entreprise").value;
   const poste = element("declarer-poste").value.trim();
   const dateAcceptation = element("declarer-date").value;
@@ -186,6 +204,9 @@ function lireFormulaireDeclaration() {
 
   if (entrepriseId === "") {
     return { erreur: "Choisissez l'entreprise." };
+  }
+  if (anneeUniversitaire === "") {
+    return { erreur: "Choisissez l'année universitaire du stage." };
   }
   if (poste === "" || poste.length > 150) {
     return { erreur: "Le poste est obligatoire (150 caractères au plus)." };
@@ -201,6 +222,7 @@ function lireFormulaireDeclaration() {
   }
 
   const donnees = new FormData();
+  donnees.append("annee_universitaire", anneeUniversitaire);
   donnees.append("entreprise_id", entrepriseId);
   donnees.append("poste", poste);
   donnees.append("date_acceptation", dateAcceptation);
@@ -388,21 +410,66 @@ function ouvrirEntreprises() {
   chargerListeEntreprises("");
 }
 
+// ===================== SUPPRIMER UN STAGE DÉCLARÉ PAR ERREUR =====================
+
+// Le bouton ne s'affiche que si le serveur l'accepterait : stage encore déclaré, déclaré par l'étudiant
+// lui-même (pas créé par l'école après une campagne), convention absente ou pas encore confirmée.
+function peutSupprimerLeStage(ctx) {
+  if (ctx.stage.statut !== "declare" || ctx.stage.origine !== "individuelle") {
+    return false;
+  }
+  if (ctx.convention === null) {
+    return true;
+  }
+  return STATUTS_CONVENTION_AVANT_CONFIRMATION.includes(ctx.convention.statut);
+}
+
+function ouvrirSuppression() {
+  const stage = lireContexte().stage;
+  element("supprimer-stage-nom").textContent =
+    stage.entreprise.raison_sociale + " — " + stage.poste + " (" + stage.annee_universitaire + ")";
+  ouvrirFenetre(ID_SUPPRIMER);
+}
+
+async function confirmerSuppression(evenement) {
+  evenement.preventDefault();
+  const zone = zoneErreur(ID_SUPPRIMER);
+  cacherMessage(zone);
+  const bouton = element("supprimer-stage-confirmer");
+  bouton.disabled = true;
+  try {
+    await appelerApi("DELETE", "/stages/" + lireContexte().stage.id + "/declaration");
+    fermerFenetre(ID_SUPPRIMER);
+    await rafraichirPage();
+    afficherSucces(element("message-page"), "Le stage a été supprimé. Vous pouvez en déclarer un autre.");
+  } catch (err) {
+    afficherErreur(zone, err.message);
+  } finally {
+    bouton.disabled = false;
+  }
+}
+
 // ===================== L'ONGLET =====================
 
-// Affiche soit la carte « Déclarer mon stage », soit la carte du stage déjà déclaré
+// Affiche la carte du stage affiché (s'il y en a un), et la carte « Déclarer » si l'étudiant peut en déclarer un :
+// les deux à la fois quand son stage est clôturé (il peut alors en déclarer un nouveau).
 export function chargerObtenirStage(ctx) {
   const stage = ctx.stage;
-  element("carte-declarer").classList.toggle("hidden", stage !== null);
+  element("carte-declarer").classList.toggle("hidden", !peutDeclarerUnStage(ctx));
   element("carte-stage-declare").classList.toggle("hidden", stage === null);
   if (stage === null) {
+    element("bouton-declarer-texte").textContent = "Déclarer mon stage";
     return;
   }
+  element("bouton-declarer-texte").textContent = "Déclarer un nouveau stage";
 
   element("stage-declare-titre").textContent =
     stage.entreprise.raison_sociale + " — " + stage.poste;
   element("stage-declare-date").textContent =
-    "Accepté le " + formaterDate(stage.date_acceptation);
+    "Accepté le " +
+    formaterDate(stage.date_acceptation) +
+    " · " +
+    stage.annee_universitaire;
   remplacerBadge(
     element("stage-declare-statut"),
     LIBELLES_STAGE[stage.statut],
@@ -415,6 +482,10 @@ export function chargerObtenirStage(ctx) {
   element("stage-declare-preuve").classList.toggle(
     "hidden",
     preuve === undefined,
+  );
+  element("bouton-supprimer-stage").classList.toggle(
+    "hidden",
+    !peutSupprimerLeStage(ctx),
   );
 
   let texteBouton = "Créer ma convention";
@@ -450,6 +521,10 @@ export function initialiserObtenirStage(rafraichir) {
       afficherErreur(element("message-page"), err.message);
     }
   });
+
+  // Fenêtre « Supprimer ce stage » (stage déclaré par erreur)
+  element("bouton-supprimer-stage").addEventListener("click", ouvrirSuppression);
+  element("formulaire-supprimer-stage").addEventListener("submit", confirmerSuppression);
 
   // Fenêtre « Déclarer »
   element("formulaire-declarer").addEventListener("submit", envoyerDeclaration);

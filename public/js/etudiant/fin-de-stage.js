@@ -6,13 +6,12 @@
 import { appelerApi } from '../commun/api.js';
 import { rendreLigneCliquable, dernierDocumentDuJalon } from '../commun/apercu.js';
 import { creerElement, creerBouton, viderElement, formaterDate } from '../commun/outils.js';
-import { creerJurySoutenance, creerResultatJury } from '../commun/soutenance.js';
+import { creerJurySoutenance } from '../commun/soutenance.js';
+import { creerCarteNoteStage, creerCarteResultatJury } from '../commun/notes.js';
 import {
   LIBELLES_JALON,
   TONS_JALON,
-  LIBELLES_NIVEAU,
   creerBadge,
-  formaterNote,
 } from './libelles.js';
 import { ouvrirDepotJalon } from './depot.js';
 
@@ -159,79 +158,6 @@ function afficherSoutenance(ctx) {
 
 // ---------- Les notes ----------
 
-function creerBlocNote(titre, note) {
-  const bloc = creerElement('div', 'flex flex-col gap-1');
-  bloc.append(
-    creerElement('p', 'font-label text-label-md text-text-primary', titre),
-  );
-  if (note === null) {
-    bloc.append(
-      creerElement(
-        'p',
-        'font-body text-body-sm text-text-secondary',
-        'Pas encore saisie',
-      ),
-    );
-    return bloc;
-  }
-
-  bloc.append(
-    creerElement(
-      'p',
-      'font-headline text-headline-sm text-text-primary tabular-nums',
-      formaterNote(note.note) + ' / 20',
-    ),
-  );
-  if (note.appreciation) {
-    bloc.append(
-      creerElement(
-        'p',
-        'font-body text-body-sm text-text-secondary',
-        '« ' + note.appreciation + ' »',
-      ),
-    );
-  }
-  // Les niveaux par critère ; ceux que le maître de stage a ajoutés pour cette fiche sont signalés
-  if (note.niveaux.length > 0) {
-    const liste = creerElement('ul', 'flex flex-col gap-0.5 mt-1');
-    for (const niveau of note.niveaux) {
-      let texte = niveau.critere + ' : ' + LIBELLES_NIVEAU[niveau.niveau];
-      if (niveau.ajoute) {
-        texte = texte + ' (critère ajouté par le maître de stage)';
-      }
-      liste.append(
-        creerElement('li', 'font-body text-body-sm text-text-secondary', texte),
-      );
-    }
-    bloc.append(liste);
-  }
-  if (note.missions_realisees) {
-    bloc.append(
-      creerElement(
-        'p',
-        'font-label text-label-sm text-text-primary mt-1',
-        'Missions réalisées',
-      ),
-    );
-    // whitespace-pre-line : les retours à la ligne écrits par le maître de stage sont gardés
-    bloc.append(
-      creerElement(
-        'p',
-        'font-body text-body-sm text-text-secondary whitespace-pre-line',
-        note.missions_realisees,
-      ),
-    );
-  }
-  bloc.append(
-    creerElement(
-      'p',
-      'font-body text-body-sm text-text-secondary',
-      'Saisie par ' + note.saisie_par_nom + ' le ' + formaterDate(note.saisie_le),
-    ),
-  );
-  return bloc;
-}
-
 function afficherNotes(notes) {
   const conteneur = element('fin-notes');
   viderElement(conteneur);
@@ -245,8 +171,8 @@ function afficherNotes(notes) {
     );
     return;
   }
-  conteneur.append(creerBlocNote('Note de stage', notes.note_stage));
-  conteneur.append(creerResultatJury(notes.note_jury));
+  conteneur.append(creerCarteNoteStage(notes.note_stage));
+  conteneur.append(creerCarteResultatJury(notes.note_jury));
 }
 
 // ---------- L'onglet ----------

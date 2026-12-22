@@ -7,7 +7,7 @@ const {
 } = require("../middleware/authentifier");
 
 const {
-  upload,
+  uploadCandidature,
   validerContenuFichier,
   gererErreurUpload,
 } = require("../middleware/upload");
@@ -71,6 +71,14 @@ router.put(
   campagnesController.fermer,
 );
 
+// Rouvrir une campagne fermée (décidé le 20 décembre).
+router.put(
+  "/:id/rouvrir",
+  authentifier,
+  exigerRole("admin"),
+  campagnesController.rouvrir,
+);
+
 // Annuler une campagne.
 router.put(
   "/:id/annuler",
@@ -81,8 +89,7 @@ router.put(
 
 // ===================== C2 : TRANSMISSION DES CV =====================
 
-// Transmettre les CV sélectionnés à l'entreprise par e-mail.
-// Un seul e-mail est envoyé pour toutes les candidatures sélectionnées.
+// Marquer comme transmis les CV que l'admin a envoyés lui-même, hors plateforme (décidé le 20 décembre).
 router.put(
   "/:id/transmettre",
   authentifier,
@@ -92,12 +99,13 @@ router.put(
 
 // ===================== CANDIDATURES =====================
 
-// Déposer une candidature avec un CV PDF.
+// Déposer une candidature : le CV (PDF, champ « cv ») et, pour une offre, la lettre de motivation facultative
+// (PDF, champ « lettre »). Deux fichiers dans une requête : uploadCandidature au lieu de upload.single.
 router.post(
   "/:id/candidatures",
   authentifier,
   exigerRole("etudiant"),
-  upload.single("cv"),
+  uploadCandidature,
   validerContenuFichier,
   candidaturesController.candidater,
   gererErreurUpload,

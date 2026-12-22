@@ -20,6 +20,7 @@ const COMPTES = {
   seydou: 'seydou.cisse@ecole.test',          // encadrant Gestion (id 12)
   cheikh: 'cheikh.faye@ecole.test',           // étudiant (id 3)
   awa: 'awa.diop@ecole.test',                 // étudiante (id 4)
+  moussa: 'moussa.camara@ecole.test',         // étudiant (id 5), stage 2025-2026 clôturé
   fatou: 'fatou.ndiaye@ecole.test',           // étudiante (id 6)
   ibrahima: 'ibrahima.ba@ecole.test',         // étudiant Gestion (id 7)
   aminata: 'aminata.sow@ecole.test',          // étudiante (id 14)
@@ -64,6 +65,13 @@ async function interrogerBase(texteSql, parametres) {
   const db = require('../../src/config/db');
   const resultat = await db.query(texteSql, parametres);
   return resultat.rows;
+}
+
+// Les tests des campagnes font candidater Awa (compte 4). Dans le seed, son stage n° 10 est en cours (2025-2026) :
+// avec la règle « un stage à la fois » (décidé le 20 décembre), elle ne pourrait pas candidater.
+// On clôture donc son stage, directement en base, juste après reinitialiserBase().
+async function cloturerLeStageDAwa() {
+  await interrogerBase("UPDATE stages SET statut = 'cloture' WHERE id = 10");
 }
 
 // La dernière ligne d'historique d'une convention.
@@ -170,10 +178,11 @@ async function appelerFichier(chemin, qui) {
 
 // Envoie un fichier comme le ferait un formulaire HTML (multipart), avec POST.
 // fichier : { octets, nom, typeMime }, ou null pour n'envoyer aucun fichier.
-// nomChamp : le nom du champ du formulaire (« fichier » est le seul accepté par l'API).
+// nomChamp : le nom du champ du formulaire (« fichier », ou « cv » pour une candidature).
 // champs (facultatif) : les autres champs du formulaire, ex. { poste: 'Développeur' } (déclaration d'un stage).
+// lettre (facultatif) : un second fichier, envoyé dans le champ « lettre » (lettre de motivation d'une candidature).
 // Renvoie { statut, json }.
-async function envoyerFichier(chemin, qui, fichier, nomChamp, champs) {
+async function envoyerFichier(chemin, qui, fichier, nomChamp, champs, lettre) {
   const entetes = fabriquerEntetes(qui, false);   // pas de Content-Type : fetch le fabrique avec la bonne limite
 
   const formulaire = new FormData();
@@ -186,6 +195,9 @@ async function envoyerFichier(chemin, qui, fichier, nomChamp, champs) {
     formulaire.append('commentaire', 'aucun fichier dans cette requête');
   } else {
     formulaire.append(nomChamp, new Blob([fichier.octets], { type: fichier.typeMime }), fichier.nom);
+  }
+  if (lettre) {
+    formulaire.append('lettre', new Blob([lettre.octets], { type: lettre.typeMime }), lettre.nom);
   }
 
   const reponse = await fetch(adresse + chemin, { method: 'POST', headers: entetes, body: formulaire });
@@ -235,6 +247,7 @@ function listerIds(reponse) {
 module.exports = {
   reinitialiserBase,
   interrogerBase,
+  cloturerLeStageDAwa,
   derniereLigneHistorique,
   dernierMessage,
   demarrerServeur,

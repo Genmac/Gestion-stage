@@ -10,12 +10,12 @@ async function listerEmailsExistants(emails) {
   return resultat.rows.map((ligne) => ligne.email);
 }
 
-async function listerMatriculesExistants(matricules) {
-  const resultat = await db.query('SELECT matricule FROM etudiants WHERE matricule = ANY($1)', [matricules]);
-  return resultat.rows.map((ligne) => ligne.matricule);
+async function listerCodesPermanentsExistants(codesPermanents) {
+  const resultat = await db.query('SELECT code_permanent FROM etudiants WHERE code_permanent = ANY($1)', [codesPermanents]);
+  return resultat.rows.map((ligne) => ligne.code_permanent);
 }
 
-// etudiants : [{ nom, prenom, email, telephone, matricule, filiere, niveau }]
+// etudiants : [{ nom, prenom, email, telephone, code_permanent, filiere, niveau }]
 // Tous reçoivent la même empreinte d'un secret que personne ne connaît : aucun ne peut se connecter
 // avant de recevoir ses accès (réinitialisation par l'admin, ou plus tard par e-mail).
 // Une seule erreur (doublon envoyé entre-temps…) annule tout : ROLLBACK.
@@ -31,8 +31,8 @@ async function creerEtudiants(etudiants, departementId, empreinte) {
         [etudiant.nom, etudiant.prenom, etudiant.email, etudiant.telephone, empreinte, departementId]
       );
       await client.query(
-        'INSERT INTO etudiants (utilisateur_id, matricule, filiere, niveau) VALUES ($1, $2, $3, $4)',
-        [resultat.rows[0].id, etudiant.matricule, etudiant.filiere, etudiant.niveau]
+        'INSERT INTO etudiants (utilisateur_id, code_permanent, filiere, niveau) VALUES ($1, $2, $3, $4)',
+        [resultat.rows[0].id, etudiant.code_permanent, etudiant.filiere, etudiant.niveau]
       );
     }
     await client.query('COMMIT');
@@ -44,4 +44,4 @@ async function creerEtudiants(etudiants, departementId, empreinte) {
   }
 }
 
-module.exports = { listerEmailsExistants, listerMatriculesExistants, creerEtudiants };
+module.exports = { listerEmailsExistants, listerCodesPermanentsExistants, creerEtudiants };

@@ -1,8 +1,10 @@
 // public/js/encadrant/etudiants.js
 // L'onglet « etudiants » : une carte par stage encadré (recherche par nom, filtres par filière et par statut),
-// les prochaines échéances, et le tiroir « Dossier de stage » (convention, jalons, documents, visites).
+// les prochaines échéances, et le tiroir « Dossier de stage » (convention, jalons, documents, visites,
+// et les deux notes en lecture seule, ajoutées le 21 décembre).
 // Routes : GET /stages et GET /jalons pour les cartes (deux appels, quel que soit le nombre d'étudiants) ;
-// GET /stages/:id, GET /stages/:id/jalons, GET /stages/:id/visites, GET /conventions/:id à l'ouverture d'un dossier.
+// GET /stages/:id, GET /stages/:id/jalons, GET /stages/:id/visites, GET /evaluations/:stageId, GET /conventions/:id
+// à l'ouverture d'un dossier.
 
 import { appelerApi, telechargerFichier } from '../commun/api.js';
 import { rendreLigneCliquable, dernierDocumentDuJalon } from '../commun/apercu.js';
@@ -10,6 +12,7 @@ import { creerElement, creerIcone, creerBouton, viderElement, garderLesElementsD
 import { creerBadgeStatutStage, creerBadgeJalon, creerBadgeVisite, libelleMode } from './badges.js';
 import { chargerStagesSuivis, nomEtudiantDuStage } from './donnees.js';
 import { LIBELLES_STATUTS, formaterGratification } from './conventions.js';
+import { creerCarteNoteStage, creerCarteResultatJury } from '../commun/notes.js';
 
 const alerteListe = document.getElementById('alerte-etudiants');
 const champRecherche = document.getElementById('champ-recherche-etudiant');
@@ -470,6 +473,14 @@ function afficherVisites(visites) {
   }
 }
 
+// La note de stage (du maître de stage) et le résultat du jury, en lecture seule
+function afficherNotes(evaluation) {
+  const conteneur = document.getElementById('dossier-notes');
+  viderElement(conteneur);
+  conteneur.appendChild(creerCarteNoteStage(evaluation.note_stage));
+  conteneur.appendChild(creerCarteResultatJury(evaluation.note_jury));
+}
+
 async function ouvrirDossier(ligne) {
   ligneOuverte = ligne;
   cacherMessage(alerteDossier);
@@ -478,11 +489,13 @@ async function ouvrirDossier(ligne) {
   let detail;
   let jalons;
   let visites;
+  let evaluation;
   let convention = null;
   try {
     detail = await appelerApi('GET', '/stages/' + stageId);
     jalons = await appelerApi('GET', '/stages/' + stageId + '/jalons');
     visites = await appelerApi('GET', '/stages/' + stageId + '/visites');
+    evaluation = await appelerApi('GET', '/evaluations/' + stageId);
     // Un seul appel de plus, à l'ouverture du tiroir (pas un par étudiant de la liste)
     if (detail.convention !== null) {
       convention = await appelerApi('GET', '/conventions/' + detail.convention.id);
@@ -498,5 +511,6 @@ async function ouvrirDossier(ligne) {
   afficherJalons(jalons, detail.statut === 'en_cours');
   afficherDocuments(detail.documents);
   afficherVisites(visites);
+  afficherNotes(evaluation);
   ouvrirFenetre('fenetre-dossier-etudiant');
 }

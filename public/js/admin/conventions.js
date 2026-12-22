@@ -169,7 +169,7 @@ function creerBlocInformations(convention) {
   const grille = creerElement('div', 'grid grid-cols-1 sm:grid-cols-2 gap-4');
   const etudiant = convention.etudiant;
   grille.append(
-    creerInformation('Étudiant', nomComplet(etudiant.prenom, etudiant.nom, '') + ' (' + (etudiant.matricule || 'sans matricule') + ')'),
+    creerInformation('Étudiant', nomComplet(etudiant.prenom, etudiant.nom, '') + ' (' + (etudiant.code_permanent || 'sans code permanent') + ')'),
     creerInformation('Filière', [etudiant.filiere, etudiant.niveau].filter(Boolean).join(' · ')),
     creerInformation('Entreprise', convention.entreprise.raison_sociale + ' · ' + decrireLieu(convention.entreprise.ville, convention.entreprise.pays)),
     creerInformation('Poste', convention.stage.poste),

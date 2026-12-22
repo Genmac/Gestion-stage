@@ -5,6 +5,7 @@
 import { appelerApi, envoyerFichier } from '../commun/api.js';
 import {
   creerElement, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre,
+  listerAnneesPossibles,
 } from '../commun/outils.js';
 import { creerBadgeStatutStage, creerBadgeStatutConvention, creerPetitBouton, creerLigneDeListe, nomComplet, remplirListeDeroulante } from './badges.js';
 import { peutEcrire, estDuDepartementChoisi, lireDepartementFiltre } from './etat.js';
@@ -183,6 +184,7 @@ filtreStatut.addEventListener('change', rechargerDepuisLaPremierePage);
 const champEtudiant = document.getElementById('champ-etudiant-declaration');
 const rechercheEtudiant = document.getElementById('recherche-etudiant-declaration');
 const champEntreprise = document.getElementById('champ-entreprise-declaration');
+const champAnnee = document.getElementById('champ-annee-declaration');
 const champPoste = document.getElementById('champ-poste-declaration');
 const champDate = document.getElementById('champ-date-acceptation');
 const champMaitre = document.getElementById('champ-maitre-declaration');
@@ -204,7 +206,7 @@ async function chargerMaitresDeLEntreprise() {
 }
 
 // Les étudiants actifs qui correspondent à la recherche : la première page (50 au plus).
-// Avec des milliers d'étudiants, une liste complète serait trop longue : on cherche par nom ou matricule.
+// Avec des milliers d'étudiants, une liste complète serait trop longue : on cherche par nom ou code permanent.
 async function chercherEtudiants() {
   const parametres = new URLSearchParams({ page: '1', role: 'etudiant', statut: 'actif' });
   if (rechercheEtudiant.value.trim() !== '') {
@@ -216,7 +218,7 @@ async function chercherEtudiants() {
     premierTexte = 'Choisir l\'étudiant (' + reponse.comptes.length + ' sur ' + reponse.total + ' : précisez la recherche)';
   }
   remplirListeDeroulante(champEtudiant, premierTexte, reponse.comptes,
-    (etudiant) => nomComplet(etudiant.prenom, etudiant.nom, '') + ' (' + (etudiant.matricule || 'sans matricule') + ')', (etudiant) => etudiant.id);
+    (etudiant) => nomComplet(etudiant.prenom, etudiant.nom, '') + ' (' + (etudiant.code_permanent || 'sans code permanent') + ')', (etudiant) => etudiant.id);
 }
 
 let minuterieEtudiants = null;
@@ -232,6 +234,8 @@ rechercheEtudiant.addEventListener('input', function () {
 });
 
 async function ouvrirDeclaration() {
+  // L'année précédente ou celle en cours, sans valeur choisie d'office : l'admin doit choisir (le serveur l'exige)
+  remplirListeDeroulante(champAnnee, 'Choisir l\'année', listerAnneesPossibles(), (annee) => annee, (annee) => annee);
   ouvrirFenetre('fenetre-declarer-stage');
   try {
     await chercherEtudiants();
@@ -247,6 +251,7 @@ async function ouvrirDeclaration() {
 function lireDeclaration() {
   const donnees = new FormData();
   donnees.append('etudiant_id', champEtudiant.value);
+  donnees.append('annee_universitaire', champAnnee.value);
   donnees.append('entreprise_id', champEntreprise.value);
   donnees.append('poste', champPoste.value.trim());
   donnees.append('date_acceptation', champDate.value);
@@ -265,6 +270,10 @@ document.getElementById('formulaire-declarer-stage').addEventListener('submit', 
   evenement.preventDefault();
   if (champEtudiant.value === '' || champEntreprise.value === '') {
     afficherErreur(alerteDeclaration, 'Choisissez l\'étudiant et l\'entreprise.');
+    return;
+  }
+  if (champAnnee.value === '') {
+    afficherErreur(alerteDeclaration, 'Choisissez l\'année universitaire du stage.');
     return;
   }
   if (champPreuve.files.length === 0) {

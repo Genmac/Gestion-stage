@@ -8,9 +8,10 @@ const campagnesService = require("../services/campagnes");
 const entreprisesService = require("../services/entreprises");
 const pages = require("../services/pages");
 const { notifier } = require("../services/notifications");
+const { supprimerFichierDuDisque } = require("../middleware/upload");
 const annonces = require("../services/annonces");
 const {
-  calculerAnneeUniversitaire,
+  listerAnneesUniversitairesPossibles,
   verifierDate,
 } = require("../services/dates");
 
@@ -187,9 +188,33 @@ function verifierDateLimite(corps, dateDuJour, dateActuelle) {
   return null;
 }
 
+// L'année universitaire est choisie par l'admin (décidé le 20 décembre) : la précédente ou celle en cours.
+// À la modification, l'année actuelle de la campagne reste acceptée, même si elle n'est plus dans la liste
+// (comme la date limite) : anneeActuelle, null à la création.
+function verifierAnneeUniversitaire(corps, anneeActuelle) {
+  if (anneeActuelle !== null && corps.annee_universitaire === anneeActuelle) {
+    return null;
+  }
+  const anneesPossibles = listerAnneesUniversitairesPossibles(new Date());
+  if (!anneesPossibles.includes(corps.annee_universitaire)) {
+    return (
+      "Choisissez l'année universitaire : " +
+      anneesPossibles.join(" ou ") +
+      "."
+    );
+  }
+  return null;
+}
+
 // Les champs communs à la création et à la modification.
+// dateActuelle et anneeActuelle : les valeurs de la campagne modifiée (null à la création).
 // Renvoie { message } (erreur 400) ou { donnees } prêtes pour le service.
-async function lireChampsCommuns(corps, departementId, dateActuelle) {
+async function lireChampsCommuns(
+  corps,
+  departementId,
+  dateActuelle,
+  anneeActuelle,
+) {
   const existants =
     await campagnesService.listerFilieresEtNiveaux(departementId);
   const dateDuJour = await campagnesService.lireDateDuJour();
@@ -199,12 +224,14 @@ async function lireChampsCommuns(corps, departementId, dateActuelle) {
     verifierFilieres(corps, existants.filieres) ||
     verifierNiveau(corps, existants.niveaux) ||
     verifierPlaces(corps) ||
-    verifierDateLimite(corps, dateDuJour, dateActuelle);
+    verifierDateLimite(corps, dateDuJour, dateActuelle) ||
+    verifierAnneeUniversitaire(corps, anneeActuelle);
   if (message) {
     return { message: message };
   }
   return {
     donnees: {
+      anneeUniversitaire: corps.annee_universitaire,
       titre: corps.titre.trim(),
       description:
         typeof corps.description === "string" && corps.description.trim() !== ""
@@ -223,26 +250,83 @@ async function lireChampsCommuns(corps, departementId, dateActuelle) {
   };
 }
 
-// Le type et l'entreprise (création seulement) : le type est connu, l'entreprise existe et est validée.
-// Renvoie un message d'erreur, ou null.
-async function verifierTypeEtEntreprise(corps) {
+// Le type et l'entreprise, à la création comme à la modification (décidé le 20 décembre) :
+// une offre a une entreprise validée ; un envoi de CV (collecte des CV d'une filière) n'en a jamais.
+// Renvoie { message } (erreur 400) ou { entrepriseId } (null pour un envoi de CV).
+async function lireTypeEtEntreprise(corps) {
   if (!TYPES_DE_CAMPAGNE.includes(corps.type)) {
-    return "Le type doit être « offre » ou « envoi_cv ».";
+    return { message: "Le type doit être « offre » ou « envoi_cv »." };
+  }
+  if (corps.type === "envoi_cv") {
+    if (corps.entreprise_id !== undefined && corps.entreprise_id !== null) {
+      return {
+        message:
+          "Un envoi de CV ne concerne pas une entreprise : n'en choisissez pas.",
+      };
+    }
+    return { entrepriseId: null };
   }
   if (
     typeof corps.entreprise_id !== "number" ||
     !Number.isInteger(corps.entreprise_id) ||
     corps.entreprise_id <= 0
   ) {
-    return "Précisez l'entreprise (entreprise_id).";
+    return { message: "Une offre doit préciser son entreprise." };
   }
   const entreprise = await entreprisesService.trouverEntrepriseParId(
     corps.entreprise_id,
   );
   if (entreprise === null || entreprise.statut !== "validee") {
-    return "Choisissez une entreprise validée.";
+    return { message: "Choisissez une entreprise validée." };
   }
-  return null;
+  return { entrepriseId: corps.entreprise_id };
+}
+
+// Le nom d'une campagne dans un message : « Développeur web » (Teranga Digital), ou seulement le titre
+// pour un envoi de CV, qui n'a pas d'entreprise.
+function nommerCampagne(campagne) {
+  if (campagne.entreprise === null) {
+    return "« " + campagne.titre + " »";
+  }
+  return "« " + campagne.titre + " » (" + campagne.entreprise + ")";
+}
+
+// Ce qu'est la campagne, pour le message envoyé quand le type ou l'entreprise change
+function decrireTypeEtEntreprise(campagne) {
+  if (campagne.type === "offre") {
+    return "une offre de l'entreprise " + campagne.entreprise;
+  }
+  return "un envoi de CV (sans entreprise précise)";
+}
+
+// Après une modification : si le type ou l'entreprise a changé, les étudiants dont la candidature est encore
+// en attente (envoyée ou transmise) sont prévenus, pour pouvoir la retirer (décidé le 20 décembre).
+// Appelée APRÈS le COMMIT ; notifier ne lève jamais d'erreur.
+async function prevenirSiTypeOuEntrepriseChange(ancienne, nouvelle) {
+  if (
+    ancienne.type === nouvelle.type &&
+    ancienne.entreprise_id === nouvelle.entreprise_id
+  ) {
+    return;
+  }
+  const message =
+    "La campagne « " +
+    nouvelle.titre +
+    " » a changé : c'est maintenant " +
+    decrireTypeEtEntreprise(nouvelle) +
+    ". Vous pouvez retirer votre candidature si elle ne vous convient plus.";
+  for (const candidature of nouvelle.candidatures) {
+    if (
+      candidature.statut === "envoyee" ||
+      candidature.statut === "transmise"
+    ) {
+      await notifier(
+        candidature.etudiant_id,
+        message,
+        "etudiant.html#obtenir-stage",
+      );
+    }
+  }
 }
 
 // Le motif d'annulation est facultatif : absent, null ou vide veut dire « pas de motif »
@@ -367,18 +451,19 @@ async function detail(req, res, next) {
 // ===================== LES ROUTES : ÉCRITURE =====================
 
 // POST /api/campagnes
-// corps : { type, entreprise_id, titre, description, filieres, niveau, places, date_limite }
+// corps : { type, entreprise_id (offre seulement), annee_universitaire, titre, description, filieres, niveau,
+//           places, date_limite }
 // La campagne appartient au département de l'admin qui la crée. Après le COMMIT, l'annonce aux étudiants visés
 // (notification et e-mail, écrite par C) : elle ne bloque jamais la création.
 async function creer(req, res, next) {
   try {
     const corps = req.body;
-    const messageType = await verifierTypeEtEntreprise(corps);
-    if (messageType !== null) {
-      return repondreErreurValidation(res, messageType);
+    const typeEtEntreprise = await lireTypeEtEntreprise(corps);
+    if (typeEtEntreprise.message) {
+      return repondreErreurValidation(res, typeEtEntreprise.message);
     }
     const departementId = req.utilisateur.departement_id;
-    const champs = await lireChampsCommuns(corps, departementId, null);
+    const champs = await lireChampsCommuns(corps, departementId, null, null);
     if (champs.message) {
       return repondreErreurValidation(res, champs.message);
     }
@@ -387,8 +472,7 @@ async function creer(req, res, next) {
       ...champs.donnees,
       type: corps.type,
       departementId: departementId,
-      entrepriseId: corps.entreprise_id,
-      anneeUniversitaire: calculerAnneeUniversitaire(new Date()),
+      entrepriseId: typeEtEntreprise.entrepriseId,
     };
     const campagneId = await campagnesService.creerCampagne(
       donnees,
@@ -411,54 +495,45 @@ async function creer(req, res, next) {
 }
 
 // PUT /api/campagnes/:id
-// corps : { titre, description, filieres, niveau, places, date_limite }. Le type et l'entreprise ne changent pas :
-// s'ils sont envoyés et différents, c'est une erreur plutôt qu'un changement ignoré en silence.
+// corps : les mêmes champs qu'à la création. Le type et l'entreprise se modifient à tout moment
+// (décidé le 20 décembre) ; s'ils changent, les étudiants qui attendent une réponse sont prévenus.
 async function modifier(req, res, next) {
   try {
     const campagne = await chargerCampagneAModifier(req, res);
     if (campagne === null) {
       return;
     }
-    if (campagne.statut === "annulee") {
-      return repondreConflit(
-        res,
-        "Cette campagne est annulée : elle ne peut plus être modifiée.",
-      );
-    }
     const corps = req.body;
-    if (
-      (corps.type !== undefined && corps.type !== campagne.type) ||
-      (corps.entreprise_id !== undefined &&
-        corps.entreprise_id !== campagne.entreprise_id)
-    ) {
-      return repondreErreurValidation(
-        res,
-        "Le type et l'entreprise d'une campagne ne peuvent pas être modifiés.",
-      );
+    const typeEtEntreprise = await lireTypeEtEntreprise(corps);
+    if (typeEtEntreprise.message) {
+      return repondreErreurValidation(res, typeEtEntreprise.message);
     }
     const champs = await lireChampsCommuns(
       corps,
       campagne.departement_id,
       campagne.date_limite,
+      campagne.annee_universitaire,
     );
     if (champs.message) {
       return repondreErreurValidation(res, champs.message);
     }
 
+    const donnees = {
+      ...champs.donnees,
+      type: corps.type,
+      entrepriseId: typeEtEntreprise.entrepriseId,
+    };
     const modifiee = await campagnesService.modifierCampagne(
       campagne.id,
-      champs.donnees,
+      donnees,
     );
+    // Annulée (donc supprimée) par quelqu'un d'autre pendant ce temps
     if (!modifiee) {
-      return repondreConflit(
-        res,
-        "Cette campagne est annulée : elle ne peut plus être modifiée.",
-      );
+      return repondreCampagneIntrouvable(res);
     }
-    return res.json({
-      success: true,
-      data: await lireCampagneAvecCandidatures(campagne.id),
-    });
+    const campagneModifiee = await lireCampagneAvecCandidatures(campagne.id);
+    await prevenirSiTypeOuEntrepriseChange(campagne, campagneModifiee);
+    return res.json({ success: true, data: campagneModifiee });
   } catch (err) {
     next(err);
   }
@@ -487,9 +562,72 @@ async function fermer(req, res, next) {
   }
 }
 
+// La date limite de la réouverture : celle envoyée (une vraie date, pas dans le passé), sinon la date actuelle
+// de la campagne, mais seulement si elle n'est pas passée. Renvoie { message } (erreur 400) ou { dateLimite }.
+async function choisirDateDeReouverture(corps, campagne) {
+  const dateDuJour = await campagnesService.lireDateDuJour();
+  const aucuneDateEnvoyee =
+    corps.date_limite === undefined ||
+    corps.date_limite === null ||
+    corps.date_limite === "";
+  if (aucuneDateEnvoyee) {
+    if (campagne.date_limite < dateDuJour) {
+      return {
+        message:
+          "La date limite de cette campagne est passée : donnez une nouvelle date limite.",
+      };
+    }
+    return { dateLimite: campagne.date_limite };
+  }
+  const erreur = verifierDateLimite(corps, dateDuJour, null);
+  if (erreur !== null) {
+    return { message: erreur };
+  }
+  return { dateLimite: corps.date_limite.trim() };
+}
+
+// PUT /api/campagnes/:id/rouvrir   corps : { date_limite } (obligatoire si l'ancienne est passée)
+// Une campagne fermée redevient ouverte (décidé le 20 décembre). Pas de nouvelle annonce aux étudiants :
+// ils l'ont déjà reçue à la création.
+async function rouvrir(req, res, next) {
+  try {
+    const campagne = await chargerCampagneAModifier(req, res);
+    if (campagne === null) {
+      return;
+    }
+    if (campagne.statut !== "fermee") {
+      return repondreConflit(
+        res,
+        "Seule une campagne fermée peut être rouverte.",
+      );
+    }
+    const choix = await choisirDateDeReouverture(req.body, campagne);
+    if (choix.message) {
+      return repondreErreurValidation(res, choix.message);
+    }
+    const rouverte = await campagnesService.rouvrirCampagne(
+      campagne.id,
+      choix.dateLimite,
+    );
+    if (!rouverte) {
+      return repondreConflit(
+        res,
+        "Seule une campagne fermée peut être rouverte.",
+      );
+    }
+    return res.json({
+      success: true,
+      data: await lireCampagneAvecCandidatures(campagne.id),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // PUT /api/campagnes/:id/annuler   corps : { motif } (facultatif)
-// Les candidatures envoyées ou transmises sont annulées dans la même transaction ; leurs étudiants sont
-// prévenus APRÈS le COMMIT (une notification ratée n'annule jamais l'annulation).
+// Annuler = SUPPRIMER la campagne et ses candidatures (décidé le 20 décembre), seulement si aucun CV n'a été
+// transmis et aucune candidature décidée. APRÈS le COMMIT : les CV sont effacés du disque et les étudiants
+// dont la candidature attendait sont prévenus (la notification est la seule trace qui leur reste).
 async function annuler(req, res, next) {
   try {
     const campagne = await chargerCampagneAModifier(req, res);
@@ -505,27 +643,32 @@ async function annuler(req, res, next) {
       motif = req.body.motif.trim();
     }
 
-    const resultat = await campagnesService.annulerCampagne(campagne.id, motif);
-    if (!resultat.annulee) {
-      return repondreConflit(res, "Cette campagne est déjà annulée.");
+    const resultat = await campagnesService.annulerCampagne(campagne.id);
+    if (resultat.resultat === "introuvable") {
+      return repondreCampagneIntrouvable(res);
+    }
+    if (resultat.resultat === "deja_traitee") {
+      return repondreConflit(
+        res,
+        "Des CV de cette campagne ont déjà été transmis, ou des candidatures décidées : elle ne peut plus être annulée. Fermez-la plutôt.",
+      );
+    }
+
+    for (const chemin of resultat.cheminsFichiers) {
+      await supprimerFichierDuDisque(chemin);
     }
 
     let message =
-      "La campagne « " +
-      campagne.titre +
-      " » (" +
-      campagne.entreprise +
-      ") est annulée : votre candidature est annulée.";
+      "La campagne " +
+      nommerCampagne(campagne) +
+      " est annulée : votre candidature est supprimée.";
     if (motif !== null) {
       message = message + " Motif : " + motif;
     }
     for (const etudiantId of resultat.etudiantIds) {
       await notifier(etudiantId, message, "etudiant.html#obtenir-stage");
     }
-    return res.json({
-      success: true,
-      data: await lireCampagneAvecCandidatures(campagne.id),
-    });
+    return res.json({ success: true, data: { id: campagne.id } });
   } catch (err) {
     next(err);
   }
@@ -538,5 +681,6 @@ module.exports = {
   creer,
   modifier,
   fermer,
+  rouvrir,
   annuler,
 };

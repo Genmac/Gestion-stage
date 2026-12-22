@@ -16,7 +16,7 @@ const COLONNES_COMPTE = `
   u.id, u.nom, u.prenom, u.email, u.telephone, u.role, u.statut,
   u.premiere_connexion, u.derniere_connexion, u.acces_envoyes_le, u.created_at,
   u.departement_id, d.nom AS departement,
-  e.matricule, e.filiere, e.niveau,
+  e.code_permanent, e.filiere, e.niveau,
   en.specialite,
   ms.entreprise_id, ent.raison_sociale AS entreprise, ms.fonction`;
 
@@ -84,7 +84,7 @@ async function listerTousLesComptes(filtres) {
     `SELECT ${COLONNES_COMPTE} ${JOINTURES_COMPTE}
      WHERE ($1::text IS NULL OR u.role = $1)
        AND ($2::text IS NULL OR u.statut = $2)
-       AND ($3::text IS NULL OR u.nom ILIKE $3 OR u.prenom ILIKE $3 OR u.email ILIKE $3 OR e.matricule ILIKE $3)
+       AND ($3::text IS NULL OR u.nom ILIKE $3 OR u.prenom ILIKE $3 OR u.email ILIKE $3 OR e.code_permanent ILIKE $3)
      ORDER BY u.nom, u.prenom, u.id
      LIMIT 500`,
     [filtres.role, filtres.statut, filtres.recherche],
@@ -100,7 +100,7 @@ async function listerComptesDuDepartement(departementId, filtres) {
             OR (u.role IN ('etudiant', 'encadrant') AND u.departement_id = $1))
        AND ($2::text IS NULL OR u.role = $2)
        AND ($3::text IS NULL OR u.statut = $3)
-       AND ($4::text IS NULL OR u.nom ILIKE $4 OR u.prenom ILIKE $4 OR u.email ILIKE $4 OR e.matricule ILIKE $4)
+       AND ($4::text IS NULL OR u.nom ILIKE $4 OR u.prenom ILIKE $4 OR u.email ILIKE $4 OR e.code_permanent ILIKE $4)
      ORDER BY u.nom, u.prenom, u.id
      LIMIT 500`,
     [departementId, filtres.role, filtres.statut, filtres.recherche],
@@ -120,7 +120,7 @@ const CONDITIONS_PAGE_COMPTES = `
     AND ($2::int IS NULL OR u.role = 'maitre_stage' OR u.departement_id = $2)
     AND ($3::text IS NULL OR u.role = $3)
     AND ($4::text IS NULL OR u.statut = $4)
-    AND ($5::text IS NULL OR u.nom ILIKE $5 OR u.prenom ILIKE $5 OR u.email ILIKE $5 OR e.matricule ILIKE $5)`;
+    AND ($5::text IS NULL OR u.nom ILIKE $5 OR u.prenom ILIKE $5 OR u.email ILIKE $5 OR e.code_permanent ILIKE $5)`;
 
 // recherche : { portee, departementChoisi, role, statut, recherche }
 function parametresPageComptes(recherche) {
@@ -203,8 +203,8 @@ async function etudiantAUnStageActif(etudiantId) {
 async function insererProfil(client, compteId, role, profil) {
   if (role === "etudiant") {
     await client.query(
-      "INSERT INTO etudiants (utilisateur_id, matricule, filiere, niveau) VALUES ($1, $2, $3, $4)",
-      [compteId, profil.matricule, profil.filiere, profil.niveau],
+      "INSERT INTO etudiants (utilisateur_id, code_permanent, filiere, niveau) VALUES ($1, $2, $3, $4)",
+      [compteId, profil.code_permanent, profil.filiere, profil.niveau],
     );
   }
   if (role === "encadrant") {
@@ -225,8 +225,8 @@ async function insererProfil(client, compteId, role, profil) {
 async function modifierProfil(client, compteId, role, profil) {
   if (role === "etudiant") {
     await client.query(
-      "UPDATE etudiants SET matricule = $2, filiere = $3, niveau = $4 WHERE utilisateur_id = $1",
-      [compteId, profil.matricule, profil.filiere, profil.niveau],
+      "UPDATE etudiants SET code_permanent = $2, filiere = $3, niveau = $4 WHERE utilisateur_id = $1",
+      [compteId, profil.code_permanent, profil.filiere, profil.niveau],
     );
   }
   if (role === "encadrant") {
@@ -246,7 +246,7 @@ async function modifierProfil(client, compteId, role, profil) {
 // ---------- Les écritures ----------
 
 // Crée le compte et son profil dans une même transaction. Renvoie l'id du compte.
-// Une erreur 23505 (email ou matricule déjà pris) remonte au contrôleur, qui répond 409.
+// Une erreur 23505 (email ou code permanent déjà pris) remonte au contrôleur, qui répond 409.
 async function creerCompte(
   identite,
   role,

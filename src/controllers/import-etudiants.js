@@ -11,7 +11,7 @@ const utilisateursService = require('../services/utilisateurs');
 const { genererMotDePasseProvisoire, calculerEmpreinte } = require('../services/mots-de-passe');
 const { verifierIdentite, lireIdentite, verifierProfil, lireProfil } = require('./utilisateurs');
 
-const COLONNES = ['nom', 'prenom', 'email', 'telephone', 'matricule', 'filiere', 'niveau'];
+const COLONNES = ['nom', 'prenom', 'email', 'telephone', 'code_permanent', 'filiere', 'niveau'];
 const LIGNES_MAXIMUM = 5000;
 const ERREURS_AFFICHEES = 50;
 
@@ -82,42 +82,42 @@ function lireEtudiant(ligne, separateur) {
     prenom: identite.prenom,
     email: identite.email,
     telephone: identite.telephone,
-    matricule: profil.matricule,
+    code_permanent: profil.code_permanent,
     filiere: profil.filiere,
     niveau: profil.niveau,
   };
   return { etudiant: etudiant, numero: ligne.numero };
 }
 
-// Deux lignes du fichier avec le même e-mail ou le même matricule
+// Deux lignes du fichier avec le même e-mail ou le même code permanent
 function chercherDoublonsDuFichier(lus) {
   const erreurs = [];
   const emailsVus = new Map();
-  const matriculesVus = new Map();
+  const codesPermanentsVus = new Map();
   for (const lu of lus) {
     if (emailsVus.has(lu.etudiant.email)) {
       erreurs.push(`Ligne ${lu.numero} : l'e-mail ${lu.etudiant.email} est déjà à la ligne ${emailsVus.get(lu.etudiant.email)}.`);
     }
-    if (matriculesVus.has(lu.etudiant.matricule)) {
-      erreurs.push(`Ligne ${lu.numero} : le matricule ${lu.etudiant.matricule} est déjà à la ligne ${matriculesVus.get(lu.etudiant.matricule)}.`);
+    if (codesPermanentsVus.has(lu.etudiant.code_permanent)) {
+      erreurs.push(`Ligne ${lu.numero} : le code permanent ${lu.etudiant.code_permanent} est déjà à la ligne ${codesPermanentsVus.get(lu.etudiant.code_permanent)}.`);
     }
     emailsVus.set(lu.etudiant.email, lu.numero);
-    matriculesVus.set(lu.etudiant.matricule, lu.numero);
+    codesPermanentsVus.set(lu.etudiant.code_permanent, lu.numero);
   }
   return erreurs;
 }
 
-// Les e-mails et matricules déjà utilisés dans la plateforme
+// Les e-mails et codes permanents déjà utilisés dans la plateforme
 async function chercherDoublonsDeLaBase(lus) {
   const erreurs = [];
   const emails = await importService.listerEmailsExistants(lus.map((lu) => lu.etudiant.email));
-  const matricules = await importService.listerMatriculesExistants(lus.map((lu) => lu.etudiant.matricule));
+  const codesPermanents = await importService.listerCodesPermanentsExistants(lus.map((lu) => lu.etudiant.code_permanent));
   for (const lu of lus) {
     if (emails.includes(lu.etudiant.email)) {
       erreurs.push(`Ligne ${lu.numero} : l'e-mail ${lu.etudiant.email} est déjà utilisé par un compte.`);
     }
-    if (matricules.includes(lu.etudiant.matricule)) {
-      erreurs.push(`Ligne ${lu.numero} : le matricule ${lu.etudiant.matricule} est déjà utilisé.`);
+    if (codesPermanents.includes(lu.etudiant.code_permanent)) {
+      erreurs.push(`Ligne ${lu.numero} : le code permanent ${lu.etudiant.code_permanent} est déjà utilisé.`);
     }
   }
   return erreurs;
@@ -188,9 +188,9 @@ async function importer(req, res, next) {
     try {
       await importService.creerEtudiants(fichier.lus.map((lu) => lu.etudiant), choix.departementId, empreinte);
     } catch (err) {
-      // 23505 : un e-mail ou un matricule enregistré entre-temps par quelqu'un d'autre
+      // 23505 : un e-mail ou un code permanent enregistré entre-temps par quelqu'un d'autre
       if (err.code === '23505') {
-        return res.status(409).json({ success: false, error: { code: 'CONFLIT', message: 'Un e-mail ou un matricule vient d\'être utilisé : aucun compte n\'a été créé. Recommencez l\'import.' } });
+        return res.status(409).json({ success: false, error: { code: 'CONFLIT', message: 'Un e-mail ou un code permanent vient d\'être utilisé : aucun compte n\'a été créé. Recommencez l\'import.' } });
       }
       throw err;
     }

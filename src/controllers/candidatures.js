@@ -1,4 +1,5 @@
-// Les candidatures : candidater avec un CV, voir les siennes, en retirer une, ouvrir un CV.
+// Les candidatures : candidater avec un CV (et une lettre de motivation pour une offre), voir les siennes,
+// en retirer une, ouvrir un CV ou une lettre.
 // (Retenir et ne pas retenir : issue B6, dans ce même fichier.)
 // Chaque fonction : lit la requête, vérifie, appelle le service, répond. Aucun SQL ici.
 
@@ -7,6 +8,7 @@ const path = require("path");
 const candidaturesService = require("../services/candidatures");
 const campagnesService = require("../services/campagnes");
 const stagesService = require("../services/stages");
+const entreprisesService = require("../services/entreprises");
 const {
   notifier,
   notifierAdminsDuDepartement,
@@ -14,7 +16,6 @@ const {
 const { envoyerEmail } = require("../services/emails");
 const { supprimerFichierDepose } = require("../middleware/upload");
 
-const LONGUEUR_MAXIMALE_MESSAGE = 2000;
 const LONGUEUR_MAXIMALE_POSTE = 150;
 const CODE_DOUBLON_SQL = "23505";
 
@@ -60,24 +61,32 @@ function estDansUploads(cheminComplet) {
 
 // ===================== CANDIDATER =====================
 
-// Le message de motivation est facultatif ; s'il est là, c'est du texte de 2 000 caractères au plus.
-// Renvoie un message d'erreur, ou null.
-function verifierMessage(corps) {
-  if (corps.message === undefined || corps.message === null) {
+// Le fichier reçu dans un champ du formulaire (uploadCandidature les range dans req.files), ou null
+function lireFichierDuChamp(req, nomDuChamp) {
+  if (!req.files || !req.files[nomDuChamp]) {
     return null;
   }
-  if (typeof corps.message !== "string") {
-    return "Le message doit être du texte.";
+  return req.files[nomDuChamp][0];
+}
+
+// La lettre de motivation (décidé le 21 décembre) : facultative, PDF, et seulement pour une offre
+// (pour un envoi de CV, personne n'est visé : une lettre n'a pas de destinataire). Renvoie un message d'erreur, ou null.
+function verifierLettre(lettre, campagne) {
+  if (lettre === null) {
+    return null;
   }
-  if (corps.message.trim().length > LONGUEUR_MAXIMALE_MESSAGE) {
-    return "Le message ne doit pas dépasser 2 000 caractères.";
+  if (campagne.type !== "offre") {
+    return "Pas de lettre de motivation pour un envoi de CV : déposez seulement votre CV.";
+  }
+  if (lettre.mimetype !== "application/pdf") {
+    return "La lettre de motivation doit être un fichier PDF.";
   }
   return null;
 }
 
-// POST /api/campagnes/:id/candidatures   (étudiant ; formulaire avec le fichier « cv » et « message » facultatif)
+// POST /api/campagnes/:id/candidatures   (étudiant ; formulaire avec les fichiers « cv » et « lettre » (facultatif))
 // Les six vérifications, dans cet ordre (campagnes-et-emails.md §4.4), chacune avec un return tôt.
-// Le middleware d'upload accepte aussi les images : c'est ici qu'on exige un PDF.
+// Le middleware d'upload accepte aussi les images : c'est ici qu'on exige des PDF.
 async function candidater(req, res, next) {
   try {
     const campagneId = lireIdentifiantDeLUrl(req);
@@ -130,7 +139,9 @@ async function candidater(req, res, next) {
     }
 
     // 3. Le CV est là, et c'est un PDF (le middleware a déjà remplacé le type annoncé par le vrai type)
-    if (!req.file) {
+    const cv = lireFichierDuChamp(req, "cv");
+    const lettre = lireFichierDuChamp(req, "lettre");
+    if (cv === null) {
       return refuser(
         req,
         res,
@@ -139,7 +150,7 @@ async function candidater(req, res, next) {
         "Déposez votre CV, au format PDF (champ « cv »).",
       );
     }
-    if (req.file.mimetype !== "application/pdf") {
+    if (cv.mimetype !== "application/pdf") {
       return refuser(
         req,
         res,
@@ -149,13 +160,26 @@ async function candidater(req, res, next) {
       );
     }
 
-    // 4. Le message : 2 000 caractères au plus
-    const messageErreur = verifierMessage(req.body);
-    if (messageErreur !== null) {
-      return refuser(req, res, 400, "VALIDATION_ERROR", messageErreur);
+    // 4. La lettre de motivation : facultative, PDF, seulement pour une offre
+    const erreurLettre = verifierLettre(lettre, campagne);
+    if (erreurLettre !== null) {
+      return refuser(req, res, 400, "VALIDATION_ERROR", erreurLettre);
     }
 
-    // 5. Pas de stage non annulé pour l'année de la campagne
+    // 5. Un stage à la fois (décidé le 20 décembre) : pas de stage déclaré ou en cours, quelle que soit l'année
+    const stageNonTermine = await stagesService.trouverStageNonTermine(
+      req.utilisateur.id,
+    );
+    if (stageNonTermine !== null) {
+      return refuser(
+        req,
+        res,
+        409,
+        "CONFLIT",
+        "Vous avez déjà un stage en cours : vous pourrez candidater une fois qu'il sera clôturé.",
+      );
+    }
+    // ... et pas de stage non annulé (même clôturé) pour l'année de la campagne
     const stage = await stagesService.trouverStageNonAnnule(
       req.utilisateur.id,
       campagne.annee_universitaire,
@@ -187,15 +211,11 @@ async function candidater(req, res, next) {
 
     let candidature;
     try {
-      const texte =
-        typeof req.body.message === "string" ? req.body.message.trim() : "";
       candidature = await candidaturesService.creerCandidature(
-        {
-          campagneId: campagneId,
-          etudiantId: req.utilisateur.id,
-          message: texte === "" ? null : texte,
-        },
-        req.file,
+        campagneId,
+        req.utilisateur.id,
+        cv,
+        lettre,
       );
     } catch (err) {
       // Double clic : l'autre demande vient de passer, l'index uq_candidature_active refuse la deuxième
@@ -210,8 +230,8 @@ async function candidater(req, res, next) {
       }
       throw err;
     }
-    // Le fichier est enregistré : gererErreurUpload ne doit plus jamais le supprimer
-    req.file = null;
+    // Les fichiers sont enregistrés : gererErreurUpload ne doit plus jamais les supprimer
+    req.files = null;
 
     await notifierAdminsDuDepartement(
       campagne.departement_id,
@@ -305,46 +325,65 @@ function peutVoirLaCandidature(utilisateur, candidature) {
   return false;
 }
 
+// Envoie un fichier de la candidature (son CV ou sa lettre), après les vérifications d'accès.
+// Le fichier ne sort de uploads/ que par ces routes (comme controllers/documents.js).
+// quelFichier : "cv" ou "lettre".
+async function envoyerFichierDeLaCandidature(req, res, next, quelFichier) {
+  const candidatureId = lireIdentifiantDeLUrl(req);
+  if (candidatureId === null) {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Identifiant de candidature invalide.",
+      },
+    });
+  }
+  const candidature =
+    await candidaturesService.trouverCandidature(candidatureId);
+  if (
+    candidature === null ||
+    !peutVoirLaCandidature(req.utilisateur, candidature)
+  ) {
+    return repondreIntrouvable(res, "Cette candidature est introuvable.");
+  }
+
+  let chemin = candidature.cv_chemin;
+  let nomOriginal = candidature.cv_nom_original;
+  if (quelFichier === "lettre") {
+    chemin = candidature.lettre_chemin;
+    nomOriginal = candidature.lettre_nom_original;
+  }
+  // Pas de lettre déposée avec cette candidature
+  if (chemin === null) {
+    return repondreIntrouvable(res, "Aucune lettre de motivation pour cette candidature.");
+  }
+
+  const cheminComplet = path.resolve(chemin);
+  if (!estDansUploads(cheminComplet) || !(await fichierExiste(cheminComplet))) {
+    return repondreIntrouvable(res, "Ce fichier n'est plus disponible.");
+  }
+  // Le fichier téléchargé garde le nom que l'étudiant lui avait donné
+  return res.download(cheminComplet, nomOriginal, function (err) {
+    if (err && !res.headersSent) {
+      next(err);
+    }
+  });
+}
+
 // GET /api/candidatures/:id/cv   (étudiant concerné, admin du département, administration générale)
-// Le fichier ne sort de uploads/ que par cette route (comme controllers/documents.js).
 async function telechargerCv(req, res, next) {
   try {
-    const candidatureId = lireIdentifiantDeLUrl(req);
-    if (candidatureId === null) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Identifiant de candidature invalide.",
-        },
-      });
-    }
-    const candidature =
-      await candidaturesService.trouverCandidature(candidatureId);
-    if (
-      candidature === null ||
-      !peutVoirLaCandidature(req.utilisateur, candidature)
-    ) {
-      return repondreIntrouvable(res, "Ce CV est introuvable.");
-    }
+    return await envoyerFichierDeLaCandidature(req, res, next, "cv");
+  } catch (err) {
+    next(err);
+  }
+}
 
-    const cheminComplet = path.resolve(candidature.cv_chemin);
-    if (
-      !estDansUploads(cheminComplet) ||
-      !(await fichierExiste(cheminComplet))
-    ) {
-      return repondreIntrouvable(res, "Ce fichier n'est plus disponible.");
-    }
-    // Le fichier téléchargé garde le nom que l'étudiant lui avait donné
-    return res.download(
-      cheminComplet,
-      candidature.cv_nom_original,
-      function (err) {
-        if (err && !res.headersSent) {
-          next(err);
-        }
-      },
-    );
+// GET /api/candidatures/:id/lettre   (mêmes personnes) : la lettre de motivation, si l'étudiant en a déposé une
+async function telechargerLettre(req, res, next) {
+  try {
+    return await envoyerFichierDeLaCandidature(req, res, next, "lettre");
   } catch (err) {
     next(err);
   }
@@ -387,13 +426,6 @@ async function chargerCandidatureADecider(req, res) {
   const campagne = await campagnesService.trouverCampagne(
     candidature.campagne_id,
   );
-  if (campagne.statut === "annulee") {
-    repondreConflit(
-      res,
-      "Cette campagne est annulée : on ne peut plus décider.",
-    );
-    return null;
-  }
   return { candidature: candidature, campagne: campagne };
 }
 
@@ -420,8 +452,34 @@ function choisirPoste(corps, campagne) {
   return campagne.titre;
 }
 
+// L'entreprise du stage créé (décidé le 20 décembre). Une offre : celle de la campagne, l'admin n'en choisit pas.
+// Un envoi de CV n'a pas d'entreprise : l'admin choisit celle qui a retenu l'étudiant (entreprise_id), parmi
+// les entreprises validées (si elle n'est pas sur la plateforme, il la crée d'abord dans l'onglet Entreprises).
+// Renvoie { message } (erreur 400) ou { entreprise: { id, nom } }.
+async function choisirEntrepriseDuStage(corps, campagne) {
+  const aChoisi = corps.entreprise_id !== undefined && corps.entreprise_id !== null;
+  if (campagne.type === "offre") {
+    if (aChoisi) {
+      return { message: "Une offre a déjà son entreprise : n'en choisissez pas d'autre." };
+    }
+    return { entreprise: { id: campagne.entreprise_id, nom: campagne.entreprise } };
+  }
+  if (
+    typeof corps.entreprise_id !== "number" ||
+    !Number.isInteger(corps.entreprise_id) ||
+    corps.entreprise_id <= 0
+  ) {
+    return { message: "Choisissez l'entreprise qui a retenu l'étudiant." };
+  }
+  const entreprise = await entreprisesService.trouverEntrepriseParId(corps.entreprise_id);
+  if (entreprise === null || entreprise.statut !== "validee") {
+    return { message: "Choisissez une entreprise validée." };
+  }
+  return { entreprise: { id: entreprise.id, nom: entreprise.raison_sociale } };
+}
+
 // Le sujet et le texte de l'e-mail « vous êtes retenu(e) ». Une fonction à part : facile à relire et à changer.
-function composerEmailRetenu(candidature, campagne, poste) {
+function composerEmailRetenu(candidature, nomEntreprise, poste) {
   const adresse = (process.env.APP_URL || "http://localhost:3000").replace(
     /\/+$/,
     "",
@@ -434,7 +492,7 @@ function composerEmailRetenu(candidature, campagne, poste) {
       ",",
     "",
     "Bonne nouvelle : vous êtes retenu(e) chez " +
-      campagne.entreprise +
+      nomEntreprise +
       " pour le poste « " +
       poste +
       " ».",
@@ -447,23 +505,23 @@ function composerEmailRetenu(candidature, campagne, poste) {
     "La plateforme des stages, Polytech Diamniadio",
   ];
   return {
-    objet: "Vous êtes retenu(e) chez " + campagne.entreprise,
+    objet: "Vous êtes retenu(e) chez " + nomEntreprise,
     texte: lignes.join("\n"),
   };
 }
 
 // Après le COMMIT : la cloche, puis l'e-mail. Ni l'une ni l'autre ne bloque la décision (déjà enregistrée).
-async function prevenirEtudiantRetenu(candidature, campagne, poste) {
+async function prevenirEtudiantRetenu(candidature, nomEntreprise, poste) {
   await notifier(
     candidature.etudiant_id,
     "Vous êtes retenu(e) chez " +
-      campagne.entreprise +
+      nomEntreprise +
       " pour « " +
       poste +
       " » : votre stage est créé. Rédigez votre convention.",
     "etudiant.html#convention",
   );
-  const email = composerEmailRetenu(candidature, campagne, poste);
+  const email = composerEmailRetenu(candidature, nomEntreprise, poste);
   await envoyerEmail({
     destinataires: candidature.etudiant_email,
     objet: email.objet,
@@ -471,7 +529,8 @@ async function prevenirEtudiantRetenu(candidature, campagne, poste) {
   });
 }
 
-// PUT /api/candidatures/:id/retenir   (admin du département)   corps : { poste } facultatif
+// PUT /api/candidatures/:id/retenir   (admin du département)
+// corps : { poste } facultatif ; { entreprise_id } obligatoire pour un envoi de CV, interdit pour une offre
 // Une seule transaction (services/candidatures.js) : candidature retenue, stage créé avec son historique,
 // autres candidatures de l'étudiant retirées. Notification et e-mail seulement APRÈS le COMMIT.
 async function retenir(req, res, next) {
@@ -488,12 +547,17 @@ async function retenir(req, res, next) {
       return repondreErreurValidation(res, messagePoste);
     }
     const poste = choisirPoste(req.body, campagne);
+    const choix = await choisirEntrepriseDuStage(req.body, campagne);
+    if (choix.message) {
+      return repondreErreurValidation(res, choix.message);
+    }
 
     let resultat;
     try {
       resultat = await candidaturesService.retenirCandidature(
         candidature,
         campagne,
+        choix.entreprise.id,
         poste,
         req.utilisateur.id,
       );
@@ -508,7 +572,10 @@ async function retenir(req, res, next) {
       throw err;
     }
     if (!resultat.retenue && resultat.raison === "deja_un_stage") {
-      return repondreConflit(res, "Cet étudiant a déjà un stage cette année.");
+      return repondreConflit(
+        res,
+        "Cet étudiant a déjà un stage cette année, ou un stage qui n'est pas encore clôturé.",
+      );
     }
     if (!resultat.retenue) {
       return repondreConflit(
@@ -517,7 +584,7 @@ async function retenir(req, res, next) {
       );
     }
 
-    await prevenirEtudiantRetenu(candidature, campagne, poste);
+    await prevenirEtudiantRetenu(candidature, choix.entreprise.nom, poste);
     return res.json({
       success: true,
       data: {
@@ -575,6 +642,7 @@ module.exports = {
   lister,
   retirer,
   telechargerCv,
+  telechargerLettre,
   retenir,
   nePasRetenir,
 };

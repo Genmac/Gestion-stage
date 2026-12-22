@@ -24,22 +24,42 @@ async function essayer(promesse, valeurParDefaut) {
   }
 }
 
-// Le stage affiché : le plus récent qui n'est pas annulé (année universitaire, puis numéro).
-// Les autres stages (annulés, ou d'années passées) vont dans « Stages précédents ».
-function choisirStageCourant(stages) {
-  const actifs = stages.filter(function (stage) {
-    return stage.statut !== 'annule';
-  });
-  if (actifs.length === 0) {
+// Le plus récent d'une liste de stages (année universitaire, puis numéro), ou null si la liste est vide
+function choisirLePlusRecent(stages) {
+  if (stages.length === 0) {
     return null;
   }
-  actifs.sort(function (a, b) {
+  const copie = stages.slice();
+  copie.sort(function (a, b) {
     if (a.annee_universitaire !== b.annee_universitaire) {
       return a.annee_universitaire < b.annee_universitaire ? 1 : -1;
     }
     return b.id - a.id;
   });
-  return actifs[0];
+  return copie[0];
+}
+
+// Le stage affiché. Un étudiant n'a qu'un stage pas fini à la fois (déclaré ou en cours) :
+// s'il en a un, c'est lui, même s'il est d'une année plus ancienne qu'un stage clôturé.
+// Sinon, son stage clôturé le plus récent reste affiché (notes, soutenance), et il peut en déclarer un autre.
+// Les autres stages (annulés, ou plus anciens) vont dans « Stages précédents ».
+function choisirStageCourant(stages) {
+  const nonTermines = stages.filter(function (stage) {
+    return stage.statut === 'declare' || stage.statut === 'en_cours';
+  });
+  if (nonTermines.length > 0) {
+    return choisirLePlusRecent(nonTermines);
+  }
+  const clotures = stages.filter(function (stage) {
+    return stage.statut === 'cloture';
+  });
+  return choisirLePlusRecent(clotures);
+}
+
+// Peut-il déclarer un stage ? Oui s'il n'en a aucun, ou si le stage affiché est clôturé
+// (le serveur vérifie aussi qu'il n'a pas déjà un stage pour l'année choisie).
+export function peutDeclarerUnStage(ctx) {
+  return ctx.stage === null || ctx.stage.statut === 'cloture';
 }
 
 // Remplit le contexte avec tout ce qui dépend du stage choisi

@@ -4,3 +4,6 @@ node_modules/
 
 # Fabriqué par « npm run css » à partir de public/css/source.css
 public/css/style.css
+
+# Fichiers de travail de l'application Postman (les collections sont dans tests/postman/)
+postman/

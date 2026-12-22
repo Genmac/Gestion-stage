@@ -6,9 +6,14 @@
 const { describe, it, before, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const aide = require("./aide");
+const {
+  listerAnneesUniversitairesPossibles,
+} = require("../../src/services/dates");
 const { emailsDesTests } = require("../../src/services/emails");
 
 const FILIERE = "Ingénierie informatique";
+// L'année universitaire en cours, choisie par l'admin à la création (décidé le 20 décembre)
+const ANNEE_EN_COURS = listerAnneesUniversitairesPossibles(new Date())[1];
 const CV = {
   octets: Buffer.from("%PDF-1.4\n% faux CV pour les tests\n"),
   nom: "Mon CV.pdf",
@@ -25,6 +30,7 @@ function corpsCampagne(changements) {
     niveau: "L3",
     places: 3,
     date_limite: "2099-12-31",
+    annee_universitaire: ANNEE_EN_COURS,
     ...changements,
   };
 }
@@ -95,6 +101,7 @@ describe("Étape 23a : ne pas retenir", () => {
 
   before(async () => {
     aide.reinitialiserBase();
+    await aide.cloturerLeStageDAwa();
     emailsDesTests.length = 0;
     process.env.EMAIL_ECHEC_POUR_LES_TESTS = ""; // une étape précédente a pu la laisser à '1'
     campagne = await creerCampagne({ titre: "Offre à refuser" });
@@ -192,11 +199,13 @@ describe("Étape 23b : retenir, le stage est créé", () => {
 
   before(async () => {
     aide.reinitialiserBase();
+    await aide.cloturerLeStageDAwa();
     emailsDesTests.length = 0;
     process.env.EMAIL_ECHEC_POUR_LES_TESTS = ""; // une étape précédente a pu la laisser à '1'
     offre = await creerCampagne({ titre: "Développeur web (offre)" });
     vivier = await creerCampagne({
       type: "envoi_cv",
+      entreprise_id: null,
       titre: "Vivier B",
       filieres: [],
       niveau: null,
@@ -315,7 +324,9 @@ describe("Étape 23b : retenir, le stage est créé", () => {
 
   it("une candidature retirée ne peut pas être retenue (409)", async () => {
     aide.verifierRefus(
-      await decider(candidatureVivier.id, "retenir", "adminInformatique"),
+      await decider(candidatureVivier.id, "retenir", "adminInformatique", {
+        entreprise_id: 2,
+      }),
       409,
     );
     assert.equal(
@@ -375,7 +386,10 @@ describe("Étape 23c : les cas limites", () => {
        RETURNING id`,
       [annee],
     );
-    const reponse = await decider(2, "retenir", "adminInformatique");
+    // La campagne 2 est un envoi de CV : l'admin choisit l'entreprise (2 = Sahel Finance)
+    const reponse = await decider(2, "retenir", "adminInformatique", {
+      entreprise_id: 2,
+    });
     aide.verifierRefus(reponse, 409);
     assert.match(reponse.json.error.message, /déjà un stage/);
     const ligne = await lireCandidature(2);
@@ -416,9 +430,10 @@ describe("Étape 23c : les cas limites", () => {
     assert.equal((await lireCandidature(2)).statut, "retiree");
   });
 
-  it("un envoi de CV retenu donne un stage d'origine envoi_cv, avec le poste choisi par l'admin", async () => {
+  it("un envoi de CV retenu donne un stage d'origine envoi_cv, chez l'entreprise et au poste choisis par l'admin", async () => {
     const vivier = await creerCampagne({
       type: "envoi_cv",
+      entreprise_id: null,
       titre: "Vivier C",
       filieres: [],
       niveau: null,
@@ -429,7 +444,7 @@ describe("Étape 23c : les cas limites", () => {
       candidatureId,
       "retenir",
       "adminInformatique",
-      { poste: "  Analyste de données  " },
+      { poste: "  Analyste de données  ", entreprise_id: 2 },
     );
     aide.verifierSucces(reponse, 200);
     const stages = await lireStagesDeLEtudiant(22, vivier.annee_universitaire);
@@ -437,6 +452,49 @@ describe("Étape 23c : les cas limites", () => {
     assert.equal(stages[0].origine, "envoi_cv");
     assert.equal(stages[0].campagne_id, vivier.id);
     assert.equal(stages[0].poste, "Analyste de données");
+    assert.equal(stages[0].entreprise_id, 2);
+    // Le message cite l'entreprise choisie (Sahel Finance), pas « null »
+    const notifications = await aide.interrogerBase(
+      "SELECT message FROM notifications WHERE utilisateur_id = 22 AND message LIKE 'Vous êtes retenu%'",
+    );
+    assert.equal(notifications.length, 1);
+    assert.match(notifications[0].message, /Sahel Finance/);
+  });
+
+  // Décidé le 20 décembre : l'admin choisit l'entreprise d'un envoi de CV, jamais celle d'une offre
+  it("l'entreprise : obligatoire et validée pour un envoi de CV, interdite pour une offre (400, rien n'est créé)", async () => {
+    const vivier = await creerCampagne({
+      type: "envoi_cv",
+      entreprise_id: null,
+      titre: "Vivier D",
+      filieres: [],
+      niveau: null,
+      places: null,
+    });
+    const offre = await creerCampagne({
+      titre: "Offre D",
+      filieres: [],
+      niveau: null,
+    });
+    const candidatureVivier = await ajouterCandidature(vivier.id, 23);
+    const candidatureOffre = await ajouterCandidature(offre.id, 23);
+    // 3 = Baobab BTP, encore à valider dans le seed
+    for (const entreprise of [undefined, null, "2", 0, 99999, 3]) {
+      aide.verifierRefus(
+        await decider(candidatureVivier, "retenir", "adminInformatique", {
+          entreprise_id: entreprise,
+        }),
+        400,
+      );
+    }
+    aide.verifierRefus(
+      await decider(candidatureOffre, "retenir", "adminInformatique", {
+        entreprise_id: 2,
+      }),
+      400,
+    );
+    assert.equal((await lireCandidature(candidatureVivier)).statut, "envoyee");
+    assert.equal((await lireCandidature(candidatureOffre)).statut, "envoyee");
   });
 
   it("un e-mail qui ne part pas ne bloque jamais la décision : 200, le stage existe", async () => {
@@ -445,6 +503,10 @@ describe("Étape 23c : les cas limites", () => {
       filieres: [],
       niveau: null,
     });
+    // Astou (23) a un stage 2025-2026 en cours dans le seed : on le clôture (règle « un stage à la fois »)
+    await aide.interrogerBase(
+      "UPDATE stages SET statut = 'cloture' WHERE id = 13",
+    );
     const candidatureId = await ajouterCandidature(campagne.id, 23);
     process.env.EMAIL_ECHEC_POUR_LES_TESTS = "1";
     const reponse = await decider(
@@ -462,7 +524,8 @@ describe("Étape 23c : les cas limites", () => {
     assert.equal(emailsDesTests.length, 0);
   });
 
-  it("une campagne annulée : on ne peut plus décider (409)", async () => {
+  // Décidé le 20 décembre : annuler supprime la campagne, et c'est refusé dès qu'une candidature est décidée
+  it("une campagne annulée n'existe plus : décider sa candidature répond 404", async () => {
     const campagne = await creerCampagne({
       titre: "Offre annulée",
       filieres: [],
@@ -478,18 +541,12 @@ describe("Étape 23c : les cas limites", () => {
       ),
       200,
     );
-    assert.equal((await lireCandidature(candidatureId)).statut, "annulee");
-    const retenue = await decider(
-      candidatureId,
-      "retenir",
-      "adminInformatique",
-    );
-    aide.verifierRefus(retenue, 409);
-    assert.match(retenue.json.error.message, /annulée/);
-    aide.verifierRefus(
-      await decider(candidatureId, "ne-pas-retenir", "adminInformatique"),
-      409,
-    );
+    for (const action of ["retenir", "ne-pas-retenir"]) {
+      aide.verifierRefus(
+        await decider(candidatureId, action, "adminInformatique"),
+        404,
+      );
+    }
     assert.equal(
       (await lireStagesDeLEtudiant(21, campagne.annee_universitaire)).length,
       0,

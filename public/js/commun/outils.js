@@ -203,3 +203,19 @@ function ecouterFermetureDesFenetres() {
 }
 
 ecouterFermetureDesFenetres();
+
+// Les deux années universitaires qu'on peut choisir (pour un stage ou une campagne) : la précédente et celle en cours.
+// Même calcul que le serveur (services/dates.js) : l'année universitaire commence en septembre.
+// Le 21 décembre 2026 → ['2025-2026', '2026-2027']. La date du jour est prise à Dakar, comme partout dans les pages.
+export function listerAnneesPossibles() {
+  const aujourdhui = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Dakar' });
+  const annee = Number(aujourdhui.slice(0, 4));
+  const mois = Number(aujourdhui.slice(5, 7));
+  let debut = annee - 1;
+  if (mois >= 9) {
+    debut = annee;
+  }
+  const anneeEnCours = debut + '-' + (debut + 1);
+  const anneePrecedente = debut - 1 + '-' + debut;
+  return [anneePrecedente, anneeEnCours];
+}

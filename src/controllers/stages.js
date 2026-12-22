@@ -13,7 +13,9 @@ const {
 } = require("../services/notifications");
 const { supprimerFichierDepose } = require("../middleware/upload");
 const pages = require("../services/pages");
-const { calculerAnneeUniversitaire } = require("../services/dates");
+const {
+  listerAnneesUniversitairesPossibles,
+} = require("../services/dates");
 
 function repondreIdentifiantInvalide(res) {
   return res.status(400).json({
@@ -634,6 +636,28 @@ async function notifierDeclaration(etudiant, donnees, entreprise, auteur) {
   }
 }
 
+// L'année universitaire du stage est choisie, obligatoire (décidé le 20 décembre) : la précédente ou celle en cours.
+// Message d'erreur, ou null.
+function verifierAnneeDeclaration(corps) {
+  const anneesPossibles = listerAnneesUniversitairesPossibles(new Date());
+  if (!anneesPossibles.includes(corps.annee_universitaire)) {
+    return (
+      "Choisissez l'année universitaire du stage : " +
+      anneesPossibles.join(" ou ") +
+      "."
+    );
+  }
+  return null;
+}
+
+// « Un stage à la fois » : le message quand l'étudiant a encore un stage déclaré ou en cours
+function messageStageNonTermine(stage, auteur) {
+  if (auteur.role === "admin") {
+    return `Cet étudiant a déjà un stage en cours (${stage.annee_universitaire}) : il doit être clôturé ou annulé avant d'en déclarer un autre.`;
+  }
+  return `Vous avez déjà un stage en cours (${stage.annee_universitaire}) : il doit être clôturé ou annulé avant d'en déclarer un autre.`;
+}
+
 function messageStageDejaDeclare(anneeUniversitaire, auteur) {
   if (auteur.role === "admin") {
     return `Cet étudiant a déjà un stage déclaré pour l'année ${anneeUniversitaire}.`;
@@ -668,7 +692,8 @@ async function trouverEtudiantDeLaDeclaration(utilisateur, corps) {
 }
 
 // POST /api/stages   (étudiant, ou l'admin à sa place)
-// multipart/form-data : entreprise_id, poste, date_acceptation, maitre_stage_id OU (ms_nom, ms_email, ms_telephone),
+// multipart/form-data : entreprise_id, poste, date_acceptation, annee_universitaire,
+// maitre_stage_id OU (ms_nom, ms_email, ms_telephone),
 // et « fichier » = la preuve d'acceptation (obligatoire). L'admin envoie aussi etudiant_id.
 async function declarer(req, res, next) {
   try {
@@ -695,6 +720,10 @@ async function declarer(req, res, next) {
     if (erreurChoix) {
       return refuserDeclaration(req, res, 400, "VALIDATION_ERROR", erreurChoix);
     }
+    const erreurAnnee = verifierAnneeDeclaration(req.body);
+    if (erreurAnnee) {
+      return refuserDeclaration(req, res, 400, "VALIDATION_ERROR", erreurAnnee);
+    }
 
     const recherche = await trouverEtudiantDeLaDeclaration(
       req.utilisateur,
@@ -712,7 +741,7 @@ async function declarer(req, res, next) {
     const etudiant = recherche.etudiant;
     const donnees = lireDonneesDeclaration(
       req.body,
-      calculerAnneeUniversitaire(new Date()),
+      req.body.annee_universitaire,
     );
 
     // Une entreprise encore « à valider » est acceptée : l'étudiant vient peut-être de la proposer
@@ -736,6 +765,18 @@ async function declarer(req, res, next) {
         400,
         "VALIDATION_ERROR",
         erreurCompte,
+      );
+    }
+    const stageNonTermine = await stagesService.trouverStageNonTermine(
+      etudiant.id,
+    );
+    if (stageNonTermine) {
+      return refuserDeclaration(
+        req,
+        res,
+        409,
+        "CONFLIT",
+        messageStageNonTermine(stageNonTermine, req.utilisateur),
       );
     }
     const stageExistant = await stagesService.trouverStageNonAnnule(

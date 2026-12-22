@@ -31,10 +31,10 @@
 --
 -- Les campagnes (parcours 2 et 3, ajoutées le 14 décembre), toutes du département Informatique, année 2026-2027 :
 --   1  offre d'entreprise OUVERTE   « Développeur web » chez Teranga Digital, filière « Ingénierie informatique », 3 places, date limite J+10
---   2  envoi de CV OUVERT           « Vivier développeurs » chez Sahel Finance, sans filière, date limite J+20
+--   2  envoi de CV OUVERT           « Vivier développeurs », sans entreprise, sans filière, date limite J+20
 --   3  offre FERMÉE                 « Analyste de données junior » chez Sahel Finance, date limite passée (J-5)
 -- Deux candidatures de Moussa Camara (compte 5 : il n'a pas de stage en 2026-2027, il peut candidater) :
---   1  ENVOYÉE à la campagne 1       2  TRANSMISE à la campagne 2 (le CV est parti à l'entreprise)
+--   1  ENVOYÉE à la campagne 1       2  TRANSMISE à la campagne 2 (l'admin a envoyé le CV hors plateforme)
 -- Les fichiers de CV (uploads/demo/cv_...) n'existent pas sur le disque, comme les documents ci-dessus.
 -- acces_envoyes_le = created_at pour tous les comptes : ils ont déjà leur mot de passe, « Envoyer les accès
 -- aux comptes importés » ne doit pas leur écrire.
@@ -98,21 +98,21 @@ UPDATE utilisateurs SET acces_envoyes_le = created_at;
 
 -- ===================== PROFILS =====================
 
-INSERT INTO etudiants (utilisateur_id, matricule, filiere, niveau) VALUES
-(3,  'PD-2024-0003', 'Ingénierie informatique', 'L3'),
-(4,  'PD-2024-0004', 'Ingénierie informatique', 'L3'),
-(5,  'PD-2023-0005', 'Ingénierie informatique', 'L3'),
-(6,  'PD-2024-0006', 'Ingénierie informatique', 'L3'),
-(7,  'PD-2024-0007', 'Gestion des entreprises', 'L3'),
-(14, 'PD-2024-0014', 'Ingénierie informatique', 'L3'),
-(15, 'PD-2024-0015', 'Ingénierie informatique', 'L3'),
-(16, 'PD-2024-0016', 'Ingénierie informatique', 'L3'),
-(17, 'PD-2024-0017', 'Ingénierie informatique', 'L3'),
-(18, 'PD-2024-0018', 'Ingénierie informatique', 'L3'),
-(19, 'PD-2024-0019', 'Ingénierie informatique', 'L3'),
-(21, 'PD-2024-0021', 'Ingénierie informatique', 'L3'),
-(22, 'PD-2025-0022', 'Ingénierie informatique', 'L3'),
-(23, 'PD-2024-0023', 'Ingénierie informatique', 'L3');
+INSERT INTO etudiants (utilisateur_id, code_permanent, filiere, niveau) VALUES
+(3,  '501603', 'Ingénierie informatique', 'L3'),
+(4,  '501604', 'Ingénierie informatique', 'L3'),
+(5,  '401605', 'Ingénierie informatique', 'L3'),
+(6,  '501606', 'Ingénierie informatique', 'L3'),
+(7,  '501607', 'Gestion des entreprises', 'L3'),
+(14, '501614', 'Ingénierie informatique', 'L3'),
+(15, '501615', 'Ingénierie informatique', 'L3'),
+(16, '501616', 'Ingénierie informatique', 'L3'),
+(17, '501617', 'Ingénierie informatique', 'L3'),
+(18, '501618', 'Ingénierie informatique', 'L3'),
+(19, '501619', 'Ingénierie informatique', 'L3'),
+(21, '501621', 'Ingénierie informatique', 'L3'),
+(22, '501622', 'Ingénierie informatique', 'L3'),
+(23, '501623', 'Ingénierie informatique', 'L3');
 
 INSERT INTO encadrants (utilisateur_id, specialite) VALUES
 (2,  'Génie logiciel'),
@@ -374,9 +374,9 @@ INSERT INTO campagnes (type, departement_id, entreprise_id, titre, description, 
 ('offre', 2, 1, 'Développeur web',
  'Stage de fin d''études : développement du site client et de son API, au sein de l''équipe produit.',
  NULL, 3, CURRENT_DATE + 10, '2026-2027', 'ouverte', 11),
--- 2 : envoi de CV ouvert (un vivier : l'école transmettra les CV à l'entreprise)
-('envoi_cv', 2, 2, 'Vivier développeurs',
- 'Sahel Finance cherche des profils de développeurs pour ses prochains stages. Déposez votre CV : l''école le transmettra.',
+-- 2 : envoi de CV ouvert, sans entreprise (l'école collecte les CV et les envoie elle-même aux entreprises)
+('envoi_cv', 2, NULL, 'Vivier développeurs',
+ 'L''école collecte les CV des développeurs pour les proposer aux entreprises. Déposez votre CV : l''école le transmettra.',
  NULL, NULL, CURRENT_DATE + 20, '2026-2027', 'ouverte', 11),
 -- 3 : offre fermée (date limite passée)
 ('offre', 2, 2, 'Analyste de données junior',
@@ -389,15 +389,16 @@ INSERT INTO campagne_filieres (campagne_id, filiere) VALUES
 (3, 'Ingénierie informatique');
 
 -- Moussa Camara (5). Une candidature vivante par campagne, au plus.
-INSERT INTO candidatures (campagne_id, etudiant_id, message, cv_nom_original, cv_chemin, cv_mime_type, cv_taille,
+INSERT INTO candidatures (campagne_id, etudiant_id, cv_nom_original, cv_chemin, cv_mime_type, cv_taille,
+                          lettre_nom_original, lettre_chemin, lettre_mime_type, lettre_taille,
                           statut, transmise_le) VALUES
--- 1 : envoyée à l'offre « Développeur web »
-(1, 5, 'Étudiant en troisième année, je souhaite mettre en pratique mes compétences en développement web.',
- 'cv_moussa_camara.pdf', 'uploads/demo/cv_candidature_1.pdf', 'application/pdf', 240000,
+-- 1 : envoyée à l'offre « Développeur web », avec une lettre de motivation
+(1, 5, 'cv_moussa_camara.pdf', 'uploads/demo/cv_candidature_1.pdf', 'application/pdf', 240000,
+ 'lettre_moussa_camara.pdf', 'uploads/demo/lettre_candidature_1.pdf', 'application/pdf', 120000,
  'envoyee', NULL),
--- 2 : transmise à Sahel Finance (vivier)
-(2, 5, NULL,
- 'cv_moussa_camara.pdf', 'uploads/demo/cv_candidature_2.pdf', 'application/pdf', 240000,
+-- 2 : transmise (vivier, CV envoyé par l'admin hors plateforme ; pas de lettre pour un envoi de CV)
+(2, 5, 'cv_moussa_camara.pdf', 'uploads/demo/cv_candidature_2.pdf', 'application/pdf', 240000,
+ NULL, NULL, NULL, NULL,
  'transmise', CURRENT_TIMESTAMP - INTERVAL '2 days');
 
 

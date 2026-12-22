@@ -1,5 +1,5 @@
 // Les URL des candidatures et leurs middlewares. Aucune logique ici.
-// Branché dans server.js sous /api/candidatures. Déposer un CV (POST) est dans routes/campagnes.js :
+// Branché dans server.js sous /api/candidatures. Déposer une candidature (POST) est dans routes/campagnes.js :
 // l'adresse est celle de la campagne (/api/campagnes/:id/candidatures).
 
 const express = require("express");
@@ -19,6 +19,12 @@ router.get(
   authentifier,
   exigerRole("etudiant", "admin"),
   candidaturesController.telechargerCv,
+);
+router.get(
+  "/:id/lettre",
+  authentifier,
+  exigerRole("etudiant", "admin"),
+  candidaturesController.telechargerLettre,
 );
 router.put(
   "/:id/retirer",

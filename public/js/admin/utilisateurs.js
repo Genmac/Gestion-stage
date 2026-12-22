@@ -142,7 +142,7 @@ function creerLigneCompte(compte) {
   const details = [
     compte.email,
     compte.departement,
-    compte.matricule,
+    compte.code_permanent,
     compte.entreprise,
   ]
     .filter(Boolean)
@@ -492,7 +492,7 @@ champFiliere.addEventListener("change", afficherChampFiliereAutre);
 // L'admin « ALL » change de département : les filières proposées changent
 champDepartement.addEventListener("change", () => chargerFilieres(""));
 
-// Montre le profil du rôle choisi (matricule pour un étudiant, entreprise pour un maître de stage…)
+// Montre le profil du rôle choisi (code permanent pour un étudiant, entreprise pour un maître de stage…)
 function afficherProfil() {
   const role = roleChoisi();
   document
@@ -555,7 +555,7 @@ function remplirChamps(compte) {
   document.getElementById("champ-email-utilisateur").value = compte.email;
   document.getElementById("champ-telephone-utilisateur").value =
     compte.telephone || "";
-  document.getElementById("champ-matricule").value = compte.matricule || "";
+  document.getElementById("champ-code-permanent").value = compte.code_permanent || "";
   document.getElementById("champ-niveau").value = compte.niveau || "";
   document.getElementById("champ-specialite").value = compte.specialite || "";
   document.getElementById("champ-entreprise-utilisateur").value =
@@ -602,7 +602,7 @@ function lireFormulaire() {
     email: lireTexte("champ-email-utilisateur"),
     telephone: lireTexte("champ-telephone-utilisateur"),
     role: roleChoisi(),
-    matricule: lireTexte("champ-matricule"),
+    code_permanent: lireTexte("champ-code-permanent"),
     filiere: lireFiliere(),
     niveau: lireTexte("champ-niveau"),
     specialite: lireTexte("champ-specialite"),
@@ -659,7 +659,7 @@ const champRoleDepartement = document.getElementById("champ-role-departement");
 function afficherChampsDuRole() {
   const role = champNouveauRole.value;
   document
-    .getElementById("bloc-role-matricule")
+    .getElementById("bloc-role-code-permanent")
     .classList.toggle("hidden", role !== "etudiant");
   document
     .getElementById("bloc-role-entreprise")
@@ -707,7 +707,7 @@ champNouveauRole.addEventListener("change", afficherChampsDuRole);
 brancherFormulaire("role", async function () {
   const corps = {
     role: champNouveauRole.value,
-    matricule: document.getElementById("champ-role-matricule").value.trim(),
+    code_permanent: document.getElementById("champ-role-code-permanent").value.trim(),
   };
   if (corps.role === "") {
     throw new Error("Choisissez le nouveau rôle.");

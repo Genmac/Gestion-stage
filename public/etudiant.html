@@ -502,7 +502,7 @@
               </button>
             </div>
 
-            <!-- J'ai trouvé un stage : une seule des deux cartes est visible (choisie par obtenir-stage.js) -->
+            <!-- J'ai trouvé un stage : la carte du stage affiché, et « Déclarer » s'il n'en a pas ou s'il est clôturé (obtenir-stage.js) -->
             <div class="flex flex-col gap-4">
               <h3 class="font-headline text-headline-sm text-text-primary">
                 J'ai trouvé un stage
@@ -528,7 +528,7 @@
                         aria-hidden="true"
                         >add_task</span
                       >
-                      <span>Déclarer mon stage</span>
+                      <span id="bouton-declarer-texte">Déclarer mon stage</span>
                     </button>
                   </div>
                 </article>
@@ -565,6 +565,19 @@
                       >
                       <span>Preuve d'acceptation</span>
                     </button>
+                    <!-- Stage déclaré par erreur : visible tant que la convention n'est pas confirmée -->
+                    <button
+                      type="button"
+                      id="bouton-supprimer-stage"
+                      class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded border border-status-refused-text font-label text-label-sm text-status-refused-text hover:bg-surface-muted"
+                    >
+                      <span
+                        class="material-symbols-outlined text-label-lg"
+                        aria-hidden="true"
+                        >delete</span
+                      >
+                      <span>Supprimer ce stage</span>
+                    </button>
                     <button
                       type="button"
                       id="bouton-creer-convention"
@@ -593,8 +606,9 @@
                 id="note-campagnes-stage"
                 class="hidden px-4 py-3 rounded border border-border-subtle bg-surface-muted font-body text-body-sm text-text-secondary"
               >
-                Vous avez déjà un stage cette année : vous pouvez suivre vos
-                candidatures, mais vous ne pouvez plus candidater.
+                Vous avez un stage pas encore clôturé, ou déjà un stage pour
+                l'année de certaines campagnes : vous pouvez suivre vos
+                candidatures, mais pas candidater à ces campagnes.
               </p>
               <div
                 id="liste-campagnes-ouvertes"
@@ -871,9 +885,10 @@
                   </h3>
                   <span id="fin-badge"></span>
                 </div>
+                <!-- Les trois cartes défilent à partir de 28rem : le titre reste visible, seul le contenu défile -->
                 <div
                   id="fin-checklist"
-                  class="flex flex-col gap-3 text-body-sm"
+                  class="max-h-[28rem] overflow-y-auto pr-1 flex flex-col gap-3 text-body-sm"
                 ></div>
               </div>
 
@@ -883,7 +898,10 @@
                 <h3 class="font-headline text-headline-sm text-text-primary">
                   Ma soutenance
                 </h3>
-                <div id="fin-soutenance" class="flex flex-col gap-2"></div>
+                <div
+                  id="fin-soutenance"
+                  class="max-h-[28rem] overflow-y-auto pr-1 flex flex-col gap-2"
+                ></div>
               </div>
 
               <div
@@ -892,7 +910,10 @@
                 <h3 class="font-headline text-headline-sm text-text-primary">
                   Mes notes
                 </h3>
-                <div id="fin-notes" class="flex flex-col gap-4"></div>
+                <div
+                  id="fin-notes"
+                  class="max-h-[28rem] overflow-y-auto pr-1 flex flex-col gap-4"
+                ></div>
               </div>
             </div>
           </div>
@@ -984,6 +1005,21 @@
                 class="w-full px-3 py-2.5 rounded border border-border-strong bg-surface font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
               >
                 <option value="">Choisir une entreprise</option>
+              </select>
+            </div>
+
+            <!-- L'année précédente ou celle en cours, sans valeur par défaut (remplie par obtenir-stage.js) -->
+            <div class="flex flex-col gap-1.5">
+              <label
+                for="declarer-annee"
+                class="font-label text-label-md text-text-primary"
+                >Année universitaire du stage</label
+              >
+              <select
+                id="declarer-annee"
+                class="w-full px-3 py-2.5 rounded border border-border-strong bg-surface font-body text-body-md text-text-primary tabular-nums focus:border-primary focus:ring-1 focus:ring-primary"
+              >
+                <option value="">Choisir l'année</option>
               </select>
             </div>
 
@@ -1855,6 +1891,7 @@
               transmet à l'entreprise si besoin. Il doit être au format PDF (10
               Mo au plus).
             </p>
+            <!-- Le CV et, pour une offre, la lettre : deux fichiers dans le même envoi (champs « cv » et « lettre ») -->
 
             <label
               for="candidater-fichier"
@@ -1881,19 +1918,32 @@
               />
             </label>
 
-            <div id="candidater-bloc-message" class="flex flex-col gap-1.5">
-              <label
-                for="candidater-message"
-                class="font-label text-label-md text-text-primary"
-                >Message de motivation (facultatif)</label
+            <!-- Seulement pour une offre (décidé le 21 décembre) : campagnes.js cache ce bloc pour un envoi de CV -->
+            <label
+              id="candidater-bloc-lettre"
+              for="candidater-lettre"
+              class="border-2 border-dashed border-border-strong rounded-lg p-5 flex flex-col items-center text-center gap-2 cursor-pointer hover:bg-surface-muted focus-within:ring-2 focus-within:ring-primary"
+            >
+              <span
+                class="material-symbols-outlined text-primary-dark text-headline-md"
+                aria-hidden="true"
+                >draft</span
               >
-              <textarea
-                id="candidater-message"
-                rows="4"
-                maxlength="2000"
-                class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
-              ></textarea>
-            </div>
+              <span class="font-label text-label-lg text-text-primary"
+                >Lettre de motivation (PDF, facultative)</span
+              >
+              <span
+                id="candidater-nom-lettre"
+                class="font-body text-body-sm text-text-secondary"
+                >Aucun fichier choisi</span
+              >
+              <input
+                id="candidater-lettre"
+                type="file"
+                accept=".pdf,application/pdf"
+                class="sr-only"
+              />
+            </label>
           </div>
 
           <footer
@@ -2070,6 +2120,84 @@
                 >delete</span
               >
               Retirer
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- Confirmation avant de supprimer un stage déclaré par erreur (pas de maquette : même style que les autres fenêtres) -->
+    <div
+      id="fenetre-supprimer-stage"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-supprimer-stage"
+        class="fenetre-centree bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-md overflow-hidden"
+      >
+        <header
+          class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4"
+        >
+          <h2
+            id="titre-supprimer-stage"
+            class="font-headline text-headline-md text-text-primary"
+          >
+            Supprimer ce stage ?
+          </h2>
+          <button
+            type="button"
+            data-fermer-fenetre
+            aria-label="Fermer"
+            class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted"
+          >
+            <span
+              class="material-symbols-outlined text-headline-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+
+        <form id="formulaire-supprimer-stage" novalidate>
+          <div class="p-6 flex flex-col gap-4">
+            <div
+              role="alert"
+              class="hidden px-4 py-3 rounded border font-body text-body-sm"
+            ></div>
+            <p class="font-body text-body-md text-text-primary">
+              <strong id="supprimer-stage-nom"></strong>
+            </p>
+            <p class="font-body text-body-md text-text-secondary">
+              Le stage, sa preuve d'acceptation et sa convention (si vous
+              l'avez commencée) seront supprimés définitivement.
+              L'administration, votre encadrant et votre maître de stage
+              seront prévenus. Vous pourrez ensuite déclarer un autre stage.
+            </p>
+          </div>
+
+          <footer
+            class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3"
+          >
+            <button
+              type="button"
+              data-fermer-fenetre
+              class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              id="supprimer-stage-confirmer"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-status-refused-text text-white font-label text-label-lg hover:opacity-90 disabled:opacity-50"
+            >
+              <span
+                class="material-symbols-outlined text-label-lg"
+                aria-hidden="true"
+                >delete</span
+              >
+              Supprimer
             </button>
           </footer>
         </form>

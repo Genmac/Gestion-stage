@@ -3,9 +3,11 @@
 //     avec « Candidater » (offre d'entreprise) ou « Déposer mon CV » (envoi de CV) ;
 //   - « Mes candidatures » : ses candidatures avec leur statut, et « Retirer » tant que c'est possible.
 // Les règles (qui voit quoi, qui peut candidater) sont celles du serveur : la page montre ce qu'il renvoie
-// et affiche son message d'erreur s'il refuse. Seule exception : un étudiant qui a déjà un stage cette année
-// ne voit pas le bouton « Candidater » et la page lui dit pourquoi (le serveur refuserait de toute façon).
-//   GET /api/campagnes · GET /api/candidatures · POST /api/campagnes/:id/candidatures (multipart, champ « cv »)
+// et affiche son message d'erreur s'il refuse. Seule exception : un étudiant qui a un stage pas encore clôturé,
+// ou déjà un stage pour l'année de la campagne, ne voit pas le bouton « Candidater » et la page lui dit pourquoi
+// (le serveur refuserait de toute façon).
+//   GET /api/campagnes · GET /api/candidatures
+//   POST /api/campagnes/:id/candidatures (multipart : champ « cv », et « lettre » facultatif pour une offre)
 //   PUT /api/candidatures/:id/retirer
 
 import { appelerApi, envoyerFichier } from "../commun/api.js";
@@ -36,7 +38,6 @@ const LIBELLES_CANDIDATURE = {
   retenue: "Retenu(e)",
   non_retenue: "Non retenu(e)",
   retiree: "Retirée",
-  annulee: "Campagne annulée",
 };
 
 const TONS_CANDIDATURE = {
@@ -45,7 +46,6 @@ const TONS_CANDIDATURE = {
   retenue: "valide",
   non_retenue: "refuse",
   retiree: "brouillon",
-  annulee: "brouillon",
 };
 
 // Celles qu'on peut encore retirer : le serveur répond 409 pour les autres
@@ -66,16 +66,37 @@ function zoneErreur(idFenetre) {
   return document.querySelector("#" + idFenetre + ' [role="alert"]');
 }
 
-// Un stage non annulé pour l'année de la campagne ? (le contexte contient tous les stages de l'étudiant)
-function aDejaUnStage(ctx, anneeUniversitaire) {
-  const stages = [ctx.stage].concat(ctx.stagesPrecedents);
-  return stages.some(function (stage) {
+// Pourquoi l'étudiant ne peut-il pas candidater à cette campagne ? Renvoie la phrase à afficher, ou null s'il le peut.
+// Mêmes règles que le serveur (décidées le 20 décembre) : un stage à la fois, et un stage par année.
+// Le contexte contient tous les stages de l'étudiant.
+function raisonDeNePasCandidater(ctx, campagne) {
+  const stages = [ctx.stage].concat(ctx.stagesPrecedents).filter(function (stage) {
+    return stage !== null;
+  });
+  const stageNonTermine = stages.some(function (stage) {
+    return stage.statut === "declare" || stage.statut === "en_cours";
+  });
+  if (stageNonTermine) {
+    return "Vous avez un stage en cours : vous pourrez candidater une fois qu'il sera clôturé.";
+  }
+  const stageCetteAnnee = stages.some(function (stage) {
     return (
-      stage !== null &&
       stage.statut !== "annule" &&
-      stage.annee_universitaire === anneeUniversitaire
+      stage.annee_universitaire === campagne.annee_universitaire
     );
   });
+  if (stageCetteAnnee) {
+    return "Vous avez déjà un stage en " + campagne.annee_universitaire + " : vous ne pouvez pas candidater.";
+  }
+  return null;
+}
+
+// « Titre — Entreprise » pour une offre ; un envoi de CV n'a pas d'entreprise : le titre seul
+function nommerCampagne(titre, entreprise) {
+  if (entreprise === null) {
+    return titre;
+  }
+  return titre + " — " + entreprise;
 }
 
 // « J-5 (21 décembre) » ; au-delà de 60 jours, « J-266795 » n'apprendrait rien : « Jusqu'au 31 décembre »
@@ -130,12 +151,9 @@ function creerBasDeCarte(campagne, ctx) {
     );
     return bas;
   }
-  if (aDejaUnStage(ctx, campagne.annee_universitaire)) {
-    return creerElement(
-      "p",
-      "font-body text-body-sm text-text-secondary",
-      "Vous avez déjà un stage cette année : vous ne pouvez pas candidater.",
-    );
+  const raison = raisonDeNePasCandidater(ctx, campagne);
+  if (raison !== null) {
+    return creerElement("p", "font-body text-body-sm text-text-secondary", raison);
   }
   const depot = campagne.type === "envoi_cv";
   const bouton = creerBouton(
@@ -215,7 +233,7 @@ function afficherCampagnesOuvertes(campagnes, ctx) {
   );
   // La phrase en haut de la section : au moins une campagne ne peut pas recevoir sa candidature à cause du stage
   const bloquees = ouvertes.some(function (campagne) {
-    return aDejaUnStage(ctx, campagne.annee_universitaire);
+    return raisonDeNePasCandidater(ctx, campagne) !== null;
   });
   element("note-campagnes-stage").classList.toggle("hidden", !bloquees);
 }
@@ -237,9 +255,9 @@ function creerLigneCandidature(candidature) {
     creerElement(
       "span",
       "font-body text-body-sm text-text-secondary",
-      candidature.entreprise +
-        " · envoyée le " +
-        formaterDate(candidature.created_at),
+      [candidature.entreprise, "envoyée le " + formaterDate(candidature.created_at)]
+        .filter(Boolean)
+        .join(" · "),
     ),
   );
 
@@ -276,7 +294,7 @@ function creerLigneCandidature(candidature) {
   return ligne;
 }
 
-// Celles qui comptent encore d'abord, les retirées et annulées en bas (le serveur les envoie des plus récentes aux plus anciennes)
+// Celles qui comptent encore d'abord, les retirées en bas (le serveur les envoie des plus récentes aux plus anciennes)
 function trierCandidatures(candidatures) {
   const vivantes = candidatures.filter((candidature) =>
     STATUTS_VIVANTS.includes(candidature.statut),
@@ -307,27 +325,35 @@ function ouvrirCandidature(campagne) {
   element("candidater-titre").textContent = depot
     ? "Déposer mon CV"
     : "Candidater";
-  element("candidater-sous-titre").textContent =
-    campagne.titre + " — " + campagne.entreprise;
+  element("candidater-sous-titre").textContent = nommerCampagne(
+    campagne.titre,
+    campagne.entreprise,
+  );
   element("candidater-envoyer-texte").textContent = depot
     ? "Envoyer mon CV"
     : "Envoyer ma candidature";
-  // Le message de motivation ne sert que pour une offre d'entreprise
-  element("candidater-bloc-message").classList.toggle("hidden", depot);
+  // La lettre de motivation ne sert que pour une offre d'entreprise (un envoi de CV ne vise aucune entreprise)
+  element("candidater-bloc-lettre").classList.toggle("hidden", depot);
   element("candidater-nom-fichier").textContent = "Aucun fichier choisi";
+  element("candidater-nom-lettre").textContent = "Aucun fichier choisi";
   ouvrirFenetre(ID_CANDIDATER);
 }
 
-// Renvoie un message d'erreur, ou null si le formulaire est bon (le serveur revérifie tout)
-function verifierFormulaire(fichier) {
+function estUnPdf(fichier) {
+  return fichier.type === "application/pdf" || fichier.name.toLowerCase().endsWith(".pdf");
+}
+
+// Renvoie un message d'erreur, ou null si le formulaire est bon (le serveur revérifie tout).
+// lettre : undefined si l'étudiant n'en a pas choisi (elle est facultative).
+function verifierFormulaire(fichier, lettre) {
   if (fichier === undefined) {
     return "Choisissez votre CV (PDF).";
   }
-  if (
-    fichier.type !== "application/pdf" &&
-    !fichier.name.toLowerCase().endsWith(".pdf")
-  ) {
+  if (!estUnPdf(fichier)) {
     return "Le CV doit être un fichier PDF.";
+  }
+  if (lettre !== undefined && !estUnPdf(lettre)) {
+    return "La lettre de motivation doit être un fichier PDF.";
   }
   return null;
 }
@@ -338,16 +364,20 @@ async function envoyerCandidature(evenement) {
   cacherMessage(zone);
 
   const fichier = element("candidater-fichier").files[0];
-  const erreur = verifierFormulaire(fichier);
+  // La lettre n'est lue que pour une offre : pour un envoi de CV, son bloc est caché et le serveur la refuserait
+  let lettre = undefined;
+  if (campagneACandidater.type === "offre") {
+    lettre = element("candidater-lettre").files[0];
+  }
+  const erreur = verifierFormulaire(fichier, lettre);
   if (erreur !== null) {
     afficherErreur(zone, erreur);
     return;
   }
   const donnees = new FormData();
   donnees.append("cv", fichier);
-  const message = element("candidater-message").value.trim();
-  if (campagneACandidater.type === "offre" && message !== "") {
-    donnees.append("message", message);
+  if (lettre !== undefined) {
+    donnees.append("lettre", lettre);
   }
 
   const bouton = element("candidater-envoyer");
@@ -370,8 +400,10 @@ async function envoyerCandidature(evenement) {
 
 function ouvrirRetrait(candidature) {
   candidatureARetirer = candidature;
-  element("retirer-candidature-nom").textContent =
-    candidature.campagne_titre + " — " + candidature.entreprise;
+  element("retirer-candidature-nom").textContent = nommerCampagne(
+    candidature.campagne_titre,
+    candidature.entreprise,
+  );
   ouvrirFenetre(ID_RETIRER);
 }
 
@@ -424,6 +456,11 @@ export function initialiserCampagnes(rafraichir) {
         fichier === undefined ? "Aucun fichier choisi" : fichier.name;
     },
   );
+  element("candidater-lettre").addEventListener("change", function (evenement) {
+    const lettre = evenement.target.files[0];
+    element("candidater-nom-lettre").textContent =
+      lettre === undefined ? "Aucun fichier choisi" : lettre.name;
+  });
   element("formulaire-retirer-candidature").addEventListener(
     "submit",
     confirmerRetrait,
