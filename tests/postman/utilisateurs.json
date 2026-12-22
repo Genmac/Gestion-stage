@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Gestion des stages - Utilisateurs",
-    "description": "Tests de /api/utilisateurs (gestion des comptes par les admins) : lister, voir, créer avec le profil, modifier, changer le rôle, activer / désactiver, réinitialiser le mot de passe.\n\nAVANT DE LANCER :\n1. npm run dev (si la collection auth a été lancée jusqu'au dossier 7, limite d'essais : REDÉMARRER le serveur)\n2. La base doit contenir les comptes du seed avec password123 : admin ALL (1), Cheikh (3, stage en cours), Ibrahima (7, Gestion), maître de stage (8), admin Informatique (11), admin Gestion (20), compte désactivé (21). Entreprise 1 validée, entreprise 3 à valider.\n\nCette collection est REJOUABLE (pas besoin de npm run db:reset) et ne gêne pas les autres collections :\n- les comptes créés ont un email et un matricule uniques à chaque passage (variable « suffixe », fixée à la première requête) ;\n- les comptes du seed ne sont que LUS (ou refusés) : la désactivation et la réinitialisation se font sur un compte créé ici (Lamine).\nChaque passage ajoute donc 4 comptes à la base ; un npm run db:reset les efface.\n\nRègles testées (conception 4.7) : l'admin ALL gère tout ; un admin de département gère les étudiants et encadrants de son département et tous les maîtres de stage ; il peut CRÉER un admin de son département mais pas le gérer ensuite ; un compte hors portée répond 404.\n\nLancer TOUTE la collection avec le Runner (Run collection), dans l'ordre : les jetons et les identifiants passent d'une requête à l'autre par des variables.",
+    "description": "Tests de /api/utilisateurs (gestion des comptes par les admins) : lister, voir, créer avec le profil, modifier, changer le rôle, activer / désactiver, réinitialiser le mot de passe.\n\nAVANT DE LANCER :\n1. npm run dev (si la collection auth a été lancée jusqu'au dossier 7, limite d'essais : REDÉMARRER le serveur)\n2. La base doit contenir les comptes du seed avec password123 : admin ALL (1), Cheikh (3, stage en cours), Ibrahima (7, Gestion), maître de stage (8), admin Informatique (11), admin Gestion (20), compte désactivé (21). Entreprise 1 validée, entreprise 3 à valider.\n\nCette collection est REJOUABLE (pas besoin de npm run db:reset) et ne gêne pas les autres collections :\n- les comptes créés ont un email et un code permanent uniques à chaque passage (variable « suffixe », fixée à la première requête) ;\n- les comptes du seed ne sont que LUS (ou refusés) : la désactivation et la réinitialisation se font sur un compte créé ici (Lamine).\nChaque passage ajoute donc 4 comptes à la base ; un npm run db:reset les efface.\n\nRègles testées (conception 4.7) : l'admin ALL gère tout ; un admin de département gère les étudiants et encadrants de son département et tous les maîtres de stage ; il peut CRÉER un admin de son département mais pas le gérer ensuite ; un compte hors portée répond 404.\n\nLancer TOUTE la collection avec le Runner (Run collection), dans l'ordre : les jetons et les identifiants passent d'une requête à l'autre par des variables.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -66,8 +66,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Suffixe unique pour ce passage : les emails et matricules créés ne seront jamais déjà pris",
-                  "pm.collectionVariables.set('suffixe', String(Date.now()));"
+                  "// Suffixe unique pour ce passage : les emails et codes permanents créés ne seront jamais déjà pris",
+                  "pm.collectionVariables.set('suffixe', String(Date.now()));",
+                  "// Deux codes permanents pour ce passage (6 chiffres) : 9, puis 5 chiffres tirés de l'heure (le seed n'utilise pas le 9)",
+                  "const cinqChiffres = Date.now() % 100000;",
+                  "pm.collectionVariables.set('code_permanent', String(900000 + cinqChiffres));",
+                  "pm.collectionVariables.set('code_permanent_2', String(900000 + (cinqChiffres + 1) % 100000));"
                 ]
               }
             },
@@ -435,7 +439,7 @@
                 "exec": [
                   "const reponse = pm.response.json();",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Seulement Cheikh, avec son matricule', () => { pm.expect(reponse.data.length).to.equal(1); pm.expect(reponse.data[0].id).to.equal(3); pm.expect(reponse.data[0].matricule).to.be.a('string'); });"
+                  "pm.test('Seulement Cheikh, avec son code permanent', () => { pm.expect(reponse.data.length).to.equal(1); pm.expect(reponse.data[0].id).to.equal(3); pm.expect(reponse.data[0].code_permanent).to.be.a('string'); });"
                 ]
               }
             }
@@ -576,7 +580,7 @@
                 "exec": [
                   "const reponse = pm.response.json();",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Profil étudiant inclus', () => pm.expect(reponse.data.matricule).to.be.a('string'));"
+                  "pm.test('Profil étudiant inclus', () => pm.expect(reponse.data.code_permanent).to.be.a('string'));"
                 ]
               }
             }
@@ -802,7 +806,7 @@
       "name": "5. Créer",
       "item": [
         {
-          "name": "Étudiant sans matricule",
+          "name": "Étudiant sans code permanent",
           "event": [
             {
               "listen": "test",
@@ -812,7 +816,7 @@
                   "const reponse = pm.response.json();",
                   "pm.test('Statut 400', () => pm.response.to.have.status(400));",
                   "pm.test('Code VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));",
-                  "pm.test('Le message parle du matricule', () => pm.expect(reponse.error.message).to.include('matricule'));"
+                  "pm.test('Le message parle du code permanent', () => pm.expect(reponse.error.message).to.include('code permanent'));"
                 ]
               }
             }
@@ -846,7 +850,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nom\": \"Test\",\n  \"prenom\": \"Sans\",\n  \"email\": \"sans.matricule.{{suffixe}}@ecole.test\",\n  \"role\": \"etudiant\"\n}",
+              "raw": "{\n  \"nom\": \"Test\",\n  \"prenom\": \"Sans\",\n  \"email\": \"sans.code.{{suffixe}}@ecole.test\",\n  \"role\": \"etudiant\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -908,7 +912,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"  LAMINE.{{suffixe}}@ECOLE.test \",\n  \"role\": \"etudiant\",\n  \"matricule\": \"MAT-{{suffixe}}\",\n  \"filiere\": \"Génie logiciel\",\n  \"niveau\": \"L3\",\n  \"departement_id\": 3\n}",
+              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"  LAMINE.{{suffixe}}@ECOLE.test \",\n  \"role\": \"etudiant\",\n  \"code_permanent\": \"{{code_permanent}}\",\n  \"filiere\": \"Génie logiciel\",\n  \"niveau\": \"L3\",\n  \"departement_id\": 3\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -972,7 +976,7 @@
           }
         },
         {
-          "name": "Matricule déjà pris",
+          "name": "Code permanent déjà pris",
           "event": [
             {
               "listen": "test",
@@ -982,7 +986,7 @@
                   "const reponse = pm.response.json();",
                   "pm.test('Statut 409', () => pm.response.to.have.status(409));",
                   "pm.test('Code CONFLIT', () => pm.expect(pm.response.json().error.code).to.equal('CONFLIT'));",
-                  "pm.test('Le message parle du matricule', () => pm.expect(reponse.error.message).to.include('matricule'));"
+                  "pm.test('Le message parle du code permanent', () => pm.expect(reponse.error.message).to.include('code permanent'));"
                 ]
               }
             }
@@ -1016,7 +1020,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nom\": \"A\",\n  \"prenom\": \"B\",\n  \"email\": \"autre.{{suffixe}}@ecole.test\",\n  \"role\": \"etudiant\",\n  \"matricule\": \"MAT-{{suffixe}}\"\n}",
+              "raw": "{\n  \"nom\": \"A\",\n  \"prenom\": \"B\",\n  \"email\": \"autre.{{suffixe}}@ecole.test\",\n  \"role\": \"etudiant\",\n  \"code_permanent\": \"{{code_permanent}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1432,7 +1436,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"lamine.{{suffixe}}@ecole.test\",\n  \"matricule\": \"MAT-{{suffixe}}\",\n  \"telephone\": \"77 000 00 00\",\n  \"niveau\": \"M1\"\n}",
+              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"lamine.{{suffixe}}@ecole.test\",\n  \"code_permanent\": \"{{code_permanent}}\",\n  \"telephone\": \"77 000 00 00\",\n  \"niveau\": \"M1\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1485,7 +1489,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"cheikh.faye@ecole.test\",\n  \"matricule\": \"MAT-{{suffixe}}\"\n}",
+              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"cheikh.faye@ecole.test\",\n  \"code_permanent\": \"{{code_permanent}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1538,7 +1542,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"lamine.{{suffixe}}@ecole.test\",\n  \"matricule\": \"MAT-{{suffixe}}\",\n  \"departement_id\": 3\n}",
+              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"lamine.{{suffixe}}@ecole.test\",\n  \"code_permanent\": \"{{code_permanent}}\",\n  \"departement_id\": 3\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1591,7 +1595,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nom\": \"Faye\",\n  \"prenom\": \"Cheikh\",\n  \"email\": \"cheikh.faye@ecole.test\",\n  \"matricule\": \"INCHANGE\",\n  \"departement_id\": 3\n}",
+              "raw": "{\n  \"nom\": \"Faye\",\n  \"prenom\": \"Cheikh\",\n  \"email\": \"cheikh.faye@ecole.test\",\n  \"code_permanent\": \"501603\",\n  \"departement_id\": 3\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1645,7 +1649,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"lamine.{{suffixe}}@ecole.test\",\n  \"matricule\": \"MAT-{{suffixe}}\",\n  \"departement_id\": 3\n}",
+              "raw": "{\n  \"nom\": \"Ndiaye\",\n  \"prenom\": \"Lamine\",\n  \"email\": \"lamine.{{suffixe}}@ecole.test\",\n  \"code_permanent\": \"{{code_permanent}}\",\n  \"departement_id\": 3\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1925,7 +1929,7 @@
                 "exec": [
                   "const reponse = pm.response.json();",
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Étudiant avec matricule, sans spécialité', () => { pm.expect(reponse.data.role).to.equal('etudiant'); pm.expect(reponse.data.matricule).to.equal('MAT2-' + pm.collectionVariables.get('suffixe')); pm.expect(reponse.data.specialite).to.equal(null); });"
+                  "pm.test('Étudiant avec code permanent, sans spécialité', () => { pm.expect(reponse.data.role).to.equal('etudiant'); pm.expect(reponse.data.code_permanent).to.equal(pm.collectionVariables.get('code_permanent_2')); pm.expect(reponse.data.specialite).to.equal(null); });"
                 ]
               }
             }
@@ -1961,7 +1965,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"role\": \"etudiant\",\n  \"matricule\": \"MAT2-{{suffixe}}\",\n  \"departement_id\": 3\n}",
+              "raw": "{\n  \"role\": \"etudiant\",\n  \"code_permanent\": \"{{code_permanent_2}}\",\n  \"departement_id\": 3\n}",
               "options": {
                 "raw": {
                   "language": "json"

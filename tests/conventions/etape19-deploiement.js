@@ -89,19 +89,19 @@ describe('Étape 19b : les listes de l\'admin découpées en pages de 50', () =>
 describe('Étape 19c : import CSV des étudiants (tout ou rien)', () => {
   before(() => aide.reinitialiserBase());
 
-  const ENTETE = 'nom;prénom;email;telephone;matricule;filière;niveau';
+  const ENTETE = 'nom;prénom;email;telephone;code_permanent;filière;niveau';
 
   it('un fichier correct : les comptes sont créés dans le département de l\'admin, sans pouvoir se connecter', async () => {
     const contenu = '﻿' + ENTETE + '\r\n'
-      + 'Diallo;Aïda;Aida.Diallo@ecole.test;771112233;INF-2026-900;Informatique;L3\r\n'
-      + '"Sy";"Moussa";moussa.sy@ecole.test;;INF-2026-901;;\r\n\r\n';
+      + 'Diallo;Aïda;Aida.Diallo@ecole.test;771112233;900900;Informatique;L3\r\n'
+      + '"Sy";"Moussa";moussa.sy@ecole.test;;900901;;\r\n\r\n';
     const reponse = await aide.appeler('POST', '/api/utilisateurs/import', 'adminInformatique', { contenu: contenu });
     aide.verifierSucces(reponse, 201);
     assert.equal(reponse.json.data.crees, 2);
     const comptes = await aide.interrogerBase(
-      `SELECT u.email, u.role, u.departement_id, u.premiere_connexion, e.matricule, e.filiere
+      `SELECT u.email, u.role, u.departement_id, u.premiere_connexion, e.code_permanent, e.filiere
        FROM utilisateurs u JOIN etudiants e ON e.utilisateur_id = u.id
-       WHERE e.matricule IN ('INF-2026-900', 'INF-2026-901') ORDER BY e.matricule`);
+       WHERE e.code_permanent IN ('900900', '900901') ORDER BY e.code_permanent`);
     assert.deepEqual(comptes.map((c) => [c.email, c.role, c.departement_id, c.premiere_connexion, c.filiere]),
       [['aida.diallo@ecole.test', 'etudiant', 2, true, 'Informatique'], ['moussa.sy@ecole.test', 'etudiant', 2, true, null]]);
     // Personne ne connaît leur mot de passe : il faudra leur envoyer leurs accès
@@ -111,11 +111,11 @@ describe('Étape 19c : import CSV des étudiants (tout ou rien)', () => {
 
   it('une seule erreur : rien n\'est créé, et chaque erreur dit sa ligne', async () => {
     const contenu = ENTETE + '\n'
-      + 'Ndiaye;Fanta;fanta.ndiaye@ecole.test;;INF-2026-950;Informatique;L3\n'
-      + 'Ba;;sans.prenom@ecole.test;;INF-2026-951;;\n'
-      + 'Kane;Ali;aida.diallo@ecole.test;;INF-2026-952;;\n'
-      + 'Fall;Awa;awa.fall@ecole.test;;INF-2026-950;;\n'
-      + 'Sow;Ndeye;pas-un-email;;INF-2026-953;;\n';
+      + 'Ndiaye;Fanta;fanta.ndiaye@ecole.test;;900950;Informatique;L3\n'
+      + 'Ba;;sans.prenom@ecole.test;;900951;;\n'
+      + 'Kane;Ali;aida.diallo@ecole.test;;900952;;\n'
+      + 'Fall;Awa;awa.fall@ecole.test;;900950;;\n'
+      + 'Sow;Ndeye;pas-un-email;;900953;;\n';
     const reponse = await aide.appeler('POST', '/api/utilisateurs/import', 'adminInformatique', { contenu: contenu });
     aide.verifierRefus(reponse, 400);
     const details = reponse.json.error.details;
@@ -126,11 +126,30 @@ describe('Étape 19c : import CSV des étudiants (tout ou rien)', () => {
     const deuxieme = await aide.appeler('POST', '/api/utilisateurs/import', 'adminInformatique', { contenu: corrige });
     aide.verifierRefus(deuxieme, 400);
     assert.deepEqual(deuxieme.json.error.details, [
-      'Ligne 5 : le matricule INF-2026-950 est déjà à la ligne 2.',
+      'Ligne 5 : le code permanent 900950 est déjà à la ligne 2.',
       'Ligne 4 : l\'e-mail aida.diallo@ecole.test est déjà utilisé par un compte.',
     ]);
-    const crees = await aide.interrogerBase("SELECT COUNT(*)::int AS nombre FROM etudiants WHERE matricule LIKE 'INF-2026-95%'");
+    const crees = await aide.interrogerBase("SELECT COUNT(*)::int AS nombre FROM etudiants WHERE code_permanent LIKE '90095%'");
     assert.equal(crees[0].nombre, 0);
+  });
+
+  it('code permanent : exactement 6 chiffres, le premier n\'est pas 0 (décidé le 21 décembre)', async () => {
+    const contenu = ENTETE + '\n'
+      + 'Diop;Ami;ami.diop@ecole.test;;PD-2025-0001;;\n'
+      + 'Diop;Abdou;abdou.diop@ecole.test;;012345;;\n'
+      + 'Diop;Alioune;alioune.diop@ecole.test;;50169;;\n'
+      + 'Diop;Astou;astou.diop@ecole.test;;5016990;;\n'
+      + 'Diop;Awa;awa.diop2@ecole.test;;601777;;\n';
+    const reponse = await aide.appeler('POST', '/api/utilisateurs/import', 'adminInformatique', { contenu: contenu });
+    aide.verifierRefus(reponse, 400);
+    const lignesRefusees = reponse.json.error.details.map((d) => d.slice(0, 8));
+    assert.deepEqual(lignesRefusees, ['Ligne 2 ', 'Ligne 3 ', 'Ligne 4 ', 'Ligne 5 ']);   // la ligne 6 (601777) est bonne
+    assert.match(reponse.json.error.details[0], /Le code permanent est obligatoire pour un étudiant : 6 chiffres/);
+    // La même règle à la création d'un compte, un par un
+    const compte = await aide.appeler('POST', '/api/utilisateurs', 'adminInformatique',
+      { nom: 'Diop', prenom: 'Ami', email: 'ami.diop@ecole.test', role: 'etudiant', code_permanent: 'PD-2025-0001' });
+    aide.verifierRefus(compte, 400);
+    assert.match(compte.json.error.message, /code permanent/);
   });
 
   it('en-tête faux, fichier vide, mauvais nombre de colonnes : refusés', async () => {
@@ -143,7 +162,7 @@ describe('Étape 19c : import CSV des étudiants (tout ou rien)', () => {
   });
 
   it('l\'administration générale choisit le département ; les autres rôles n\'importent pas', async () => {
-    const contenu = ENTETE + '\nGueye;Bineta;bineta.gueye@ecole.test;;GES-2026-001;Gestion;L3';
+    const contenu = ENTETE + '\nGueye;Bineta;bineta.gueye@ecole.test;;900960;Gestion;L3';
     const sansDepartement = await aide.appeler('POST', '/api/utilisateurs/import', 'adminTous', { contenu: contenu });
     aide.verifierRefus(sansDepartement, 400);
     const avec = await aide.appeler('POST', '/api/utilisateurs/import', 'adminTous', { contenu: contenu, departement_id: 3 });

@@ -55,14 +55,6 @@ export const LIBELLES_MODE_VISITE = {
   a_distance: 'À distance',
 };
 
-export const LIBELLES_NIVEAU = {
-  insuffisant: 'Insuffisant',
-  passable: 'Passable',
-  assez_bien: 'Assez bien',
-  bien: 'Bien',
-  tres_bien: 'Très bien',
-};
-
 // ---------- Couleurs des pastilles ----------
 // valide = vert, attente = jaune, cours = bleu, brouillon = gris, refuse = rouge
 
@@ -181,11 +173,6 @@ export function formaterEcheance(dateLimite, aujourdhui) {
 }
 
 // ---------- Nombres ----------
-
-// 14.5 → '14,5'
-export function formaterNote(note) {
-  return String(note).replace('.', ',');
-}
 
 export function formaterMontant(montant) {
   return Number(montant).toLocaleString('fr-FR') + ' FCFA';

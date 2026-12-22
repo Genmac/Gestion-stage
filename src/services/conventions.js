@@ -1,3 +1,4 @@
+
 // src/services/conventions.js
 // Requêtes SQL des conventions (et leurs transactions).
 // Ce fichier ne vérifie aucune règle métier et ne touche jamais à « res » :
@@ -45,7 +46,7 @@ async function lireConventionComplete(conventionId) {
             c.created_at,
             s.statut AS stage_statut, s.poste, s.annee_universitaire,
             ue.id AS etudiant_id, ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom,
-            et.matricule AS etudiant_matricule, et.filiere AS etudiant_filiere,
+            et.code_permanent AS etudiant_code_permanent, et.filiere AS etudiant_filiere,
             et.niveau AS etudiant_niveau,
             en.id AS entreprise_id, en.raison_sociale AS entreprise_raison_sociale,
             en.ville AS entreprise_ville, en.pays AS entreprise_pays,
@@ -111,11 +112,13 @@ async function listerATraiterMaitreStage(maitreStageId) {
   const resultat = await db.query(
     `SELECT c.id, c.statut, c.created_at,
             ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom,
-            en.raison_sociale AS entreprise, s.annee_universitaire
+            en.raison_sociale AS entreprise, s.annee_universitaire,
+            s.origine, camp.titre AS campagne_titre
      FROM conventions c
      JOIN stages s ON s.id = c.stage_id
      JOIN utilisateurs ue ON ue.id = s.etudiant_id
      JOIN entreprises en ON en.id = s.entreprise_id
+     LEFT JOIN campagnes camp ON camp.id = s.campagne_id
      WHERE c.statut = 'soumise' AND s.maitre_stage_id = $1
      ORDER BY c.created_at, c.id`,
     [maitreStageId]
@@ -128,11 +131,13 @@ async function listerATraiterEncadrant(encadrantId) {
   const resultat = await db.query(
     `SELECT c.id, c.statut, c.created_at,
             ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom,
-            en.raison_sociale AS entreprise, s.annee_universitaire
+            en.raison_sociale AS entreprise, s.annee_universitaire,
+            s.origine, camp.titre AS campagne_titre
      FROM conventions c
      JOIN stages s ON s.id = c.stage_id
      JOIN utilisateurs ue ON ue.id = s.etudiant_id
      JOIN entreprises en ON en.id = s.entreprise_id
+     LEFT JOIN campagnes camp ON camp.id = s.campagne_id
      WHERE c.statut = 'confirmee' AND s.encadrant_id = $1
      ORDER BY c.created_at, c.id`,
     [encadrantId]
@@ -146,11 +151,13 @@ async function listerATraiterAdminDepartement(departementId) {
   const resultat = await db.query(
     `SELECT c.id, c.statut, c.created_at,
             ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom,
-            en.raison_sociale AS entreprise, s.annee_universitaire
+            en.raison_sociale AS entreprise, s.annee_universitaire,
+            s.origine, camp.titre AS campagne_titre
      FROM conventions c
      JOIN stages s ON s.id = c.stage_id
      JOIN utilisateurs ue ON ue.id = s.etudiant_id
      JOIN entreprises en ON en.id = s.entreprise_id
+     LEFT JOIN campagnes camp ON camp.id = s.campagne_id
      WHERE c.statut IN ('validee_encadrant', 'signee') AND s.departement_id = $1
      ORDER BY c.created_at, c.id`,
     [departementId]
@@ -163,11 +170,13 @@ async function listerATraiterAdminTous() {
   const resultat = await db.query(
     `SELECT c.id, c.statut, c.created_at,
             ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom,
-            en.raison_sociale AS entreprise, s.annee_universitaire
+            en.raison_sociale AS entreprise, s.annee_universitaire,
+            s.origine, camp.titre AS campagne_titre
      FROM conventions c
      JOIN stages s ON s.id = c.stage_id
      JOIN utilisateurs ue ON ue.id = s.etudiant_id
      JOIN entreprises en ON en.id = s.entreprise_id
+     LEFT JOIN campagnes camp ON camp.id = s.campagne_id
      WHERE c.statut IN ('validee_encadrant', 'signee')
      ORDER BY c.created_at, c.id`
   );
@@ -408,7 +417,7 @@ async function lireDonneesPourPdf(client, conventionId) {
             to_char(c.date_fin, 'YYYY-MM-DD') AS date_fin,
             c.gratification,
             ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom, ue.telephone AS etudiant_telephone,
-            et.matricule AS etudiant_matricule, et.filiere AS etudiant_filiere, et.niveau AS etudiant_niveau,
+            et.code_permanent AS etudiant_code_permanent, et.filiere AS etudiant_filiere, et.niveau AS etudiant_niveau,
             en.raison_sociale AS entreprise_raison_sociale, en.adresse AS entreprise_adresse,
             en.ville AS entreprise_ville, en.pays AS entreprise_pays, en.telephone AS entreprise_telephone,
             en.secteur_activite AS entreprise_secteur,

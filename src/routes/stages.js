@@ -10,6 +10,7 @@ const { upload, validerContenuFichier, gererErreurUpload } = require('../middlew
 const stagesController = require('../controllers/stages');
 const clotureController = require('../controllers/cloture');
 const stagesAnnulesController = require('../controllers/stages-annules');
+const declarationSupprimeeController = require('../controllers/declaration-supprimee');
 const jalonsController = require('../controllers/jalons');
 const visitesController = require('../controllers/visites');
 const router = express.Router();
@@ -46,6 +47,8 @@ router.put(
 // Un stage annulé : le rouvrir, ou le supprimer définitivement (admin du département)
 router.put('/:id/rouvrir', authentifier, exigerRole('admin'), stagesAnnulesController.rouvrir);
 router.delete('/:id', authentifier, exigerRole('admin'), stagesAnnulesController.supprimer);
+// Un stage déclaré par erreur : l'étudiant le supprime lui-même, tant que la convention n'est pas confirmée
+router.delete('/:id/declaration', authentifier, exigerRole('etudiant'), declarationSupprimeeController.supprimerDeclaration);
 router.put('/:id/cloturer', authentifier, exigerRole('admin'), clotureController.cloturer);
 router.put('/:id/decloturer', authentifier, exigerRole('admin'), clotureController.decloturer);
 

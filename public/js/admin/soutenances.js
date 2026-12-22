@@ -6,7 +6,8 @@
 
 import { appelerApi } from '../commun/api.js';
 import { creerElement, viderElement, formaterDate, ouvrirFenetre, fermerFenetre, afficherErreur, cacherMessage } from '../commun/outils.js';
-import { creerJurySoutenance, creerResultatJury } from '../commun/soutenance.js';
+import { creerJurySoutenance } from '../commun/soutenance.js';
+import { creerCarteResultatJury } from '../commun/notes.js';
 import { creerBadge, creerPetitBouton, creerLigneDeListe, nomComplet, remplirListeDeroulante } from './badges.js';
 import { peutEcrire, estDuDepartementChoisi } from './etat.js';
 import { demanderConfirmation } from './confirmation.js';
@@ -173,7 +174,7 @@ async function ouvrirDetail(soutenance) {
   contenuDetail.append(quand, creerJurySoutenance(soutenance));
   try {
     const evaluation = await appelerApi('GET', '/evaluations/' + soutenance.stage_id);
-    contenuDetail.appendChild(creerResultatJury(evaluation.note_jury));
+    contenuDetail.appendChild(creerCarteResultatJury(evaluation.note_jury));
     remplirActions(soutenance, evaluation.note_jury);
   } catch (err) {
     afficherErreur(alerteDetail, err.message);

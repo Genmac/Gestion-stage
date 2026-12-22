@@ -53,6 +53,16 @@ function creerBoutonMaitreStage(dossier) {
   return creerPetitBouton('Rattacher un compte', 'link', 'secondaire', () => ouvrirChoixMaitreStage(dossier));
 }
 
+function libelleOrigine(origine) {
+  const libelles = {
+    individuelle: 'Recherche individuelle',
+    offre: "Offre d'entreprise",
+    envoi_cv: 'Envoi de CV',
+  };
+
+  return libelles[origine] || 'Origine inconnue';
+}
+
 function afficherInformations(dossier) {
   viderElement(zoneInformations);
   const etudiant = dossier.etudiant;
@@ -61,7 +71,9 @@ function afficherInformations(dossier) {
   const nomMaitre = nomComplet(maitre.prenom, maitre.nom, 'Non renseigné') + (maitre.a_un_compte ? '' : ' (sans compte)');
   zoneInformations.append(
     creerLigne('Statut', '', creerBadgeStatutStage(dossier.statut)),
-    creerLigne('Étudiant', nomComplet(etudiant.prenom, etudiant.nom, '') + ' · ' + (etudiant.matricule || 'sans matricule')),
+    creerLigne('Origine', libelleOrigine(dossier.origine)
+      + (dossier.campagne_titre ? ' · Campagne : ' + dossier.campagne_titre : '')),
+    creerLigne('Étudiant', nomComplet(etudiant.prenom, etudiant.nom, '') + ' · ' + (etudiant.code_permanent || 'sans code permanent')),
     creerLigne('Formation', [etudiant.filiere, etudiant.niveau, etudiant.departement].filter(Boolean).join(' · ')),
     creerLigne('Entreprise', dossier.entreprise.raison_sociale + ' · ' + decrireLieu(dossier.entreprise.ville, dossier.entreprise.pays)),
     creerLigne('Poste', dossier.poste + ' · accepté le ' + formaterDate(dossier.date_acceptation)),

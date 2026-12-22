@@ -16,7 +16,9 @@ const db = require('../config/db');
 // (la ligne doit sortir quand même).
 // Tri : les plus récents d'abord (l'id départage les stages créés à la même seconde).
 
+
 const COLONNES_LISTE_STAGES = `s.id, s.statut, s.annee_universitaire, s.departement_id, s.poste,
+            s.origine, camp.titre AS campagne_titre,
             s.etudiant_id, u.nom AS etudiant_nom, u.prenom AS etudiant_prenom,
             profil.filiere AS etudiant_filiere, profil.niveau AS etudiant_niveau,
             s.entreprise_id, e.raison_sociale AS entreprise_raison_sociale,
@@ -26,13 +28,17 @@ const COLONNES_LISTE_STAGES = `s.id, s.statut, s.annee_universitaire, s.departem
             c.date_debut AS convention_date_debut, c.date_fin AS convention_date_fin,
             c.sujet AS convention_sujet`;
 
+
+
 const JOINTURES_LISTE_STAGES = `FROM stages s
      JOIN utilisateurs u ON u.id = s.etudiant_id
      JOIN etudiants profil ON profil.utilisateur_id = s.etudiant_id
      JOIN entreprises e ON e.id = s.entreprise_id
      LEFT JOIN utilisateurs enc ON enc.id = s.encadrant_id
      LEFT JOIN utilisateurs ms ON ms.id = s.maitre_stage_id
-     LEFT JOIN conventions c ON c.stage_id = s.id`;
+     LEFT JOIN conventions c ON c.stage_id = s.id
+     LEFT JOIN campagnes camp ON camp.id = s.campagne_id`;
+
 
 async function listerStagesEtudiant(etudiantId) {
   const resultat = await db.query(
@@ -158,11 +164,12 @@ async function listerIdentifiantsStagesVisibles(utilisateur) {
 async function lireDossierStage(stageId) {
   const resultat = await db.query(
     `SELECT s.id, s.statut, s.annee_universitaire, s.poste, s.date_acceptation,
+            s.origine, camp.titre AS campagne_titre,
             s.motif_annulation, s.created_at,
             s.ms_nom, s.ms_email, s.ms_telephone,
             etu.id AS etudiant_id, etu.nom AS etudiant_nom, etu.prenom AS etudiant_prenom,
             etu.email AS etudiant_email, etu.telephone AS etudiant_telephone,
-            profil.matricule AS etudiant_matricule, profil.filiere AS etudiant_filiere,
+            profil.code_permanent AS etudiant_code_permanent, profil.filiere AS etudiant_filiere,
             profil.niveau AS etudiant_niveau, dep.nom AS etudiant_departement,
             e.id AS entreprise_id, e.raison_sociale AS entreprise_raison_sociale,
             e.secteur_activite AS entreprise_secteur_activite, e.adresse AS entreprise_adresse,
@@ -185,6 +192,7 @@ async function lireDossierStage(stageId) {
      LEFT JOIN utilisateurs enc ON enc.id = s.encadrant_id
      LEFT JOIN encadrants profil_enc ON profil_enc.utilisateur_id = enc.id
      LEFT JOIN conventions c ON c.stage_id = s.id
+     LEFT JOIN campagnes camp ON camp.id = s.campagne_id
      WHERE s.id = $1`,
     [stageId],
   );
@@ -254,6 +262,8 @@ function construireDossier(ligne, documents) {
     id: ligne.id,
     statut: ligne.statut,
     annee_universitaire: ligne.annee_universitaire,
+    origine: ligne.origine,
+    campagne_titre: ligne.campagne_titre,
     poste: ligne.poste,
     date_acceptation: ligne.date_acceptation,
     motif_annulation: ligne.motif_annulation,
@@ -264,7 +274,7 @@ function construireDossier(ligne, documents) {
       prenom: ligne.etudiant_prenom,
       email: ligne.etudiant_email,
       telephone: ligne.etudiant_telephone,
-      matricule: ligne.etudiant_matricule,
+      code_permanent: ligne.etudiant_code_permanent,
       filiere: ligne.etudiant_filiere,
       niveau: ligne.etudiant_niveau,
       departement: ligne.etudiant_departement,
@@ -516,6 +526,22 @@ async function trouverStageNonAnnule(etudiantId, anneeUniversitaire) {
   return resultat.rows[0];
 }
 
+// Le stage pas encore fini de cet étudiant (déclaré ou en cours), quelle que soit l'année, ou null.
+// Règle « un stage à la fois » (décidé le 20 décembre) : tant qu'il en a un, il ne déclare pas d'autre stage
+// et ne candidate pas ; un stage clôturé ou annulé ne bloque plus.
+async function trouverStageNonTermine(etudiantId) {
+  const resultat = await db.query(
+    `SELECT id, statut, annee_universitaire
+     FROM stages
+     WHERE etudiant_id = $1 AND statut IN ('declare', 'en_cours')`,
+    [etudiantId]
+  );
+  if (resultat.rows.length === 0) {
+    return null;
+  }
+  return resultat.rows[0];
+}
+
 // Crée le dossier : le stage, la preuve d'acceptation (table documents) et la première ligne d'historique.
 // Les trois ensemble, ou rien : un stage sans sa preuve ne doit jamais exister.
 // departementId : celui de l'étudiant aujourd'hui. Il est recopié dans le stage, puis ne change plus.
@@ -669,10 +695,53 @@ async function supprimerStageAnnule(stageId) {
   return resultat.rowCount === 1;
 }
 
+// Les statuts de convention qui permettent encore à l'étudiant de supprimer sa déclaration :
+// le maître de stage n'a pas (ou plus) confirmé les informations (décidé le 21 décembre).
+const STATUTS_CONVENTION_AVANT_CONFIRMATION = ['brouillon', 'soumise', 'a_corriger'];
+
+// Supprime un stage déclaré par erreur par l'étudiant, avec tout ce qui en dépend (ON DELETE CASCADE).
+// Dans une transaction, on VERROUILLE le stage puis sa convention (FOR UPDATE) et on revérifie :
+// si le maître de stage confirme au même moment, l'un des deux attend l'autre, et l'action
+// arrivée en second voit l'état à jour (pas de suppression d'une convention confirmée).
+// Renvoie true si le stage a été supprimé, false s'il a changé entre-temps.
+async function supprimerStageDeclare(stageId) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+    const stage = await client.query(
+      'SELECT statut, origine FROM stages WHERE id = $1 FOR UPDATE',
+      [stageId],
+    );
+    if (stage.rows.length === 0 || stage.rows[0].statut !== 'declare' || stage.rows[0].origine !== 'individuelle') {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    const convention = await client.query(
+      'SELECT statut FROM conventions WHERE stage_id = $1 FOR UPDATE',
+      [stageId],
+    );
+    if (convention.rows.length === 1 && !STATUTS_CONVENTION_AVANT_CONFIRMATION.includes(convention.rows[0].statut)) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    await client.query('DELETE FROM stages WHERE id = $1', [stageId]);
+    await client.query('COMMIT');
+    return true;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
+  STATUTS_CONVENTION_AVANT_CONFIRMATION,
+  supprimerStageDeclare,
   compterStagesAdmin,
   listerPageDeStagesAdmin,
   trouverStageNonAnnule,
+  trouverStageNonTermine,
   trouverEtudiantActif,
   declarerStage,
   listerStages,

@@ -9,7 +9,8 @@
 
 import { appelerApi } from '../commun/api.js';
 import { creerElement, creerBouton, creerIcone, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
-import { creerJurySoutenance, creerResultatJury, calculerMention } from '../commun/soutenance.js';
+import { creerJurySoutenance, calculerMention } from '../commun/soutenance.js';
+import { creerCarteResultatJury } from '../commun/notes.js';
 import { creerBadge } from './badges.js';
 import { dateDuJourADakar } from './donnees.js';
 
@@ -209,7 +210,7 @@ async function ouvrirDetailSoutenance(soutenance) {
   viderElement(contenuDetail);
   contenuDetail.appendChild(creerBlocDate(soutenance));
   contenuDetail.appendChild(creerJurySoutenance(soutenance));
-  contenuDetail.appendChild(creerResultatJury(evaluation.note_jury));
+  contenuDetail.appendChild(creerCarteResultatJury(evaluation.note_jury));
   if (soutenance.stage_statut === 'cloture') {
     contenuDetail.appendChild(creerMessageStageCloture());
   }

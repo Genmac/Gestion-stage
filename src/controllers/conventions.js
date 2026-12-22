@@ -126,7 +126,7 @@ function presenterConvention(ligne) {
       id: ligne.etudiant_id,
       nom: ligne.etudiant_nom,
       prenom: ligne.etudiant_prenom,
-      matricule: ligne.etudiant_matricule,
+      code_permanent: ligne.etudiant_code_permanent,
       filiere: ligne.etudiant_filiere,
       niveau: ligne.etudiant_niveau,
     },

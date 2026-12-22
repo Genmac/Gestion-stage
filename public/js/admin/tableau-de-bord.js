@@ -117,6 +117,44 @@ function afficherConventions(indicateurs) {
   }
 }
 
+// Répartition des stages selon leur origine
+function afficherParOrigine(indicateurs) {
+  const liste = document.getElementById('liste-stages-par-origine');
+  viderElement(liste);
+
+  const origines = indicateurs.par_origine;
+  const total = origines.individuelle + origines.offre + origines.envoi_cv;
+
+  liste.append(
+    creerBarre('Recherche individuelle', origines.individuelle, total, 'bg-primary'),
+    creerBarre("Offre d'entreprise", origines.offre, total, 'bg-status-draft-text'),
+    creerBarre('Envoi de CV', origines.envoi_cv, total, 'bg-status-validated-text')
+  );
+}
+
+// Indicateurs des campagnes pour l'année et le département sélectionnés
+// Indicateurs des campagnes pour l'année et le département sélectionnés
+function afficherCampagnes(indicateurs) {
+  const liste = document.getElementById('liste-indicateurs-campagnes');
+  viderElement(liste);
+
+  const campagnes = indicateurs.campagnes;
+
+  const lignes = [
+    ['Nombre de campagnes', campagnes.nombre],
+    ['Candidatures (hors retirées)', campagnes.candidatures],
+    ['Candidatures retenues', campagnes.retenues],
+  ];
+
+  // Échelle commune pour visualiser les trois valeurs.
+  const maximum = Math.max(...lignes.map((ligne) => ligne[1]), 1);
+
+  liste.append(
+    ...lignes.map(([libelle, nombre]) =>
+      creerBarre(libelle, nombre, maximum, 'bg-primary')
+    )
+  );
+}
 // Secteurs ou entreprises : [{ secteur ou entreprise, nombre }], déjà triés par le serveur
 function afficherRepartition(idListe, lignes, nomDuChamp) {
   const liste = document.getElementById(idListe);
@@ -144,6 +182,8 @@ async function charger(annee) {
     afficherRetards(indicateurs);
     afficherPlacementEtDuree(indicateurs);
     afficherConventions(indicateurs);
+    afficherParOrigine(indicateurs);
+    afficherCampagnes(indicateurs);
     afficherRepartition('liste-stages-par-secteur', indicateurs.secteurs, 'secteur');
     afficherRepartition('liste-stages-par-entreprise', indicateurs.entreprises, 'entreprise');
   } catch (err) {

@@ -5,24 +5,25 @@
 //      puis remplir l'onglet demandé.
 // Le contenu de chaque onglet est dans son propre fichier (js/etudiant/<onglet>.js).
 
-import { verifierRolePage } from '../commun/garde.js';
-import { afficherEntete } from '../commun/entete.js';
-import { activerOnglets } from '../commun/onglets.js';
-import { afficherErreur, cacherMessage } from '../commun/outils.js';
+import { verifierRolePage } from "../commun/garde.js";
+import { afficherEntete } from "../commun/entete.js";
+import { activerOnglets } from "../commun/onglets.js";
+import { afficherErreur, cacherMessage } from "../commun/outils.js";
 
-import { chargerContexte } from './contexte.js';
-import { afficherHautDePage } from './haut-de-page.js';
-import { chargerVueEnsemble } from './vue-ensemble.js';
+import { chargerContexte } from "./contexte.js";
+import { afficherHautDePage } from "./haut-de-page.js";
+import { chargerVueEnsemble } from "./vue-ensemble.js";
 import {
   chargerObtenirStage,
   initialiserObtenirStage,
-} from './obtenir-stage.js';
-import { chargerConvention, initialiserConvention } from './convention.js';
-import { chargerMonStage, initialiserMonStage } from './mon-stage.js';
-import { chargerFinDeStage } from './fin-de-stage.js';
-import { initialiserDepot } from './depot.js';
+} from "./obtenir-stage.js";
+import { chargerConvention, initialiserConvention } from "./convention.js";
+import { chargerCampagnes, initialiserCampagnes } from "./campagnes.js";
+import { chargerMonStage, initialiserMonStage } from "./mon-stage.js";
+import { chargerFinDeStage } from "./fin-de-stage.js";
+import { initialiserDepot } from "./depot.js";
 
-const utilisateur = verifierRolePage('etudiant'); // pas le bon rôle → retour à login.html
+const utilisateur = verifierRolePage("etudiant"); // pas le bon rôle → retour à login.html
 afficherEntete(utilisateur);
 
 let ongletAffiche = null;
@@ -34,15 +35,16 @@ async function rafraichir() {
 }
 
 async function remplirOnglet(nom, ctx) {
-  if (nom === 'vue-ensemble') {
+  if (nom === "vue-ensemble") {
     await chargerVueEnsemble(ctx);
-  } else if (nom === 'obtenir-stage') {
+  } else if (nom === "obtenir-stage") {
     chargerObtenirStage(ctx);
-  } else if (nom === 'convention') {
+    await chargerCampagnes(ctx);
+  } else if (nom === "convention") {
     chargerConvention(ctx);
-  } else if (nom === 'mon-stage') {
+  } else if (nom === "mon-stage") {
     await chargerMonStage(ctx);
-  } else if (nom === 'fin-de-stage') {
+  } else if (nom === "fin-de-stage") {
     await chargerFinDeStage(ctx);
   }
 }
@@ -53,7 +55,7 @@ async function chargerOnglet(nom) {
   numeroDeChargement += 1;
   const monNumero = numeroDeChargement;
 
-  const zoneMessage = document.getElementById('message-page');
+  const zoneMessage = document.getElementById("message-page");
   cacherMessage(zoneMessage);
   try {
     const ctx = await chargerContexte();
@@ -70,6 +72,7 @@ async function chargerOnglet(nom) {
 
 initialiserDepot(rafraichir);
 initialiserObtenirStage(rafraichir);
+initialiserCampagnes(rafraichir);
 initialiserConvention(rafraichir);
 initialiserMonStage(rafraichir);
 activerOnglets(chargerOnglet);
