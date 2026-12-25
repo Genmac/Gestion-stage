@@ -9,17 +9,17 @@ import {
   viderElement,
   formaterDate,
   decrireLieu,
-} from '../commun/outils.js';
-import { ouvrirDeclaration } from './obtenir-stage.js';
-import { ouvrirConvention } from './convention.js';
-import { ouvrirDepot, ouvrirDepotJalon } from './depot.js';
+} from "../commun/outils.js";
+import { ouvrirDeclaration } from "./obtenir-stage.js";
+import { ouvrirConvention } from "./convention.js";
+import { ouvrirDepot, ouvrirDepotJalon } from "./depot.js";
 
 const ETAPES = [
-  'Stage obtenu',
-  'Convention',
-  'Stage en cours',
-  'Fin de stage',
-  'Soutenance',
+  "Stage obtenu",
+  "Convention",
+  "Stage en cours",
+  "Fin de stage",
+  "Soutenance",
 ];
 
 // ---------- La barre de progression ----------
@@ -29,10 +29,10 @@ function calculerEtape(ctx) {
   if (ctx.stage === null) {
     return -1;
   }
-  if (ctx.stage.statut === 'cloture' || ctx.soutenance !== null) {
+  if (ctx.stage.statut === "cloture" || ctx.soutenance !== null) {
     return 4;
   }
-  if (ctx.stage.statut === 'en_cours') {
+  if (ctx.stage.statut === "en_cours") {
     // Les dates sont du texte AAAA-MM-JJ : la comparaison de texte est la bonne
     if (ctx.convention !== null && ctx.convention.date_fin < ctx.aujourdhui) {
       return 3;
@@ -48,102 +48,132 @@ function calculerEtape(ctx) {
 // Une étape = une barre de couleur, puis une icône et son nom.
 // Faite : vert et coche ; en cours : bleu et cercle plein ; à venir : gris et cercle vide.
 function creerEtape(nom, etat) {
-  let classesBarre = 'h-2 rounded-full bg-surface-muted border border-border-subtle';
-  let icone = creerIcone('radio_button_unchecked', 'text-border-strong text-headline-sm shrink-0');
-  let classesNom = 'font-label text-label-sm text-text-secondary';
+  let classesBarre =
+    "h-2 rounded-full bg-surface-muted border border-border-subtle";
+  let icone = creerIcone(
+    "radio_button_unchecked",
+    "text-border-strong text-headline-sm shrink-0",
+  );
+  let classesNom = "font-label text-label-sm text-text-secondary";
 
-  if (etat === 'fait') {
-    classesBarre = 'h-2 rounded-full bg-status-validated';
-    icone = creerIcone('check_circle', 'text-status-validated text-headline-sm shrink-0');
-    classesNom = 'font-label text-label-sm text-text-primary';
+  if (etat === "fait") {
+    classesBarre = "h-2 rounded-full bg-status-validated";
+    icone = creerIcone(
+      "check_circle",
+      "text-status-validated text-headline-sm shrink-0",
+    );
+    classesNom = "font-label text-label-sm text-text-primary";
   }
-  if (etat === 'courant') {
-    classesBarre = 'h-2 rounded-full bg-primary shadow-sm';
-    icone = creerIcone('radio_button_checked', 'text-primary-dark text-headline-sm shrink-0');
-    classesNom = 'font-label text-label-sm text-primary-dark font-semibold';
+  if (etat === "courant") {
+    classesBarre = "h-2 rounded-full bg-primary shadow-sm";
+    icone = creerIcone(
+      "radio_button_checked",
+      "text-primary-dark text-headline-sm shrink-0",
+    );
+    classesNom = "font-label text-label-sm text-primary-dark font-semibold";
   }
 
-  const bloc = creerElement('div', 'flex flex-col gap-2');
-  const ligne = creerElement('div', 'flex items-center gap-1.5');
-  ligne.append(icone, creerElement('span', classesNom, nom));
-  bloc.append(creerElement('div', classesBarre), ligne);
+  // Téléphone : une étape par ligne (icône et nom à gauche, barre à droite).
+  // À partir de sm : les 5 étapes côte à côte, la barre au-dessus de l'icône et du nom.
+  const bloc = creerElement(
+    "div",
+    "flex items-center gap-3 sm:flex-col sm:items-stretch sm:gap-2",
+  );
+  const ligne = creerElement(
+    "div",
+    "flex items-center gap-1.5 w-40 shrink-0 sm:w-auto",
+  );
+  ligne.append(icone, creerElement("span", classesNom, nom));
+  bloc.append(
+    creerElement(
+      "div",
+      classesBarre + " order-last flex-1 sm:order-first sm:flex-none",
+    ),
+    ligne,
+  );
   return bloc;
 }
 
 function afficherProgression(ctx) {
   const etape = calculerEtape(ctx);
-  const termine = ctx.stage !== null && ctx.stage.statut === 'cloture';
+  const termine = ctx.stage !== null && ctx.stage.statut === "cloture";
 
-  const conteneur = document.getElementById('progression');
+  const conteneur = document.getElementById("progression");
   viderElement(conteneur);
   ETAPES.forEach(function (nom, index) {
-    let etat = 'a-venir';
+    let etat = "a-venir";
     if (termine || index < etape) {
-      etat = 'fait';
+      etat = "fait";
     } else if (index === etape) {
-      etat = 'courant';
+      etat = "courant";
     }
     conteneur.append(creerEtape(nom, etat));
   });
 
-  let texte = 'Étape actuelle : Déclarer votre stage';
-  let compteur = 'Pas encore commencé';
+  let texte = "Étape actuelle : Déclarer votre stage";
+  let compteur = "Pas encore commencé";
   if (termine) {
-    texte = 'Stage clôturé';
-    compteur = 'Terminé';
+    texte = "Stage clôturé";
+    compteur = "Terminé";
   } else if (etape >= 0) {
-    texte = 'Étape actuelle : ' + ETAPES[etape];
-    compteur = 'Étape ' + (etape + 1) + ' sur ' + ETAPES.length;
+    texte = "Étape actuelle : " + ETAPES[etape];
+    compteur = "Étape " + (etape + 1) + " sur " + ETAPES.length;
   }
-  document.getElementById('etape-actuelle').textContent = texte;
-  document.getElementById('progression-compteur').textContent = compteur;
+  document.getElementById("etape-actuelle").textContent = texte;
+  document.getElementById("progression-compteur").textContent = compteur;
 }
 
 // ---------- Le bandeau d'informations ----------
 
 // Entreprise, période et encadrant : caché tant que l'étudiant n'a pas de stage
 function afficherInfos(ctx) {
-  const bandeau = document.getElementById('bandeau-infos');
+  const bandeau = document.getElementById("bandeau-infos");
   if (ctx.stage === null) {
-    bandeau.classList.add('hidden');
+    bandeau.classList.add("hidden");
     return;
   }
-  bandeau.classList.remove('hidden');
+  bandeau.classList.remove("hidden");
 
   const entreprise = ctx.stage.entreprise;
   let texteEntreprise = entreprise.raison_sociale;
   const lieu = decrireLieu(entreprise.ville, entreprise.pays);
-  if (lieu !== '') {
-    texteEntreprise = texteEntreprise + ' · ' + lieu;
+  if (lieu !== "") {
+    texteEntreprise = texteEntreprise + " · " + lieu;
   }
-  document.getElementById('info-entreprise').textContent = texteEntreprise;
+  document.getElementById("info-entreprise").textContent = texteEntreprise;
 
   // Les dates sont celles de la convention : avant qu'elle les ait, on le dit
-  let periode = 'Fixée dans la convention';
-  if (ctx.convention !== null && ctx.convention.date_debut && ctx.convention.date_fin) {
+  let periode = "Fixée dans la convention";
+  if (
+    ctx.convention !== null &&
+    ctx.convention.date_debut &&
+    ctx.convention.date_fin
+  ) {
     periode =
-      formaterDate(ctx.convention.date_debut) + ' — ' + formaterDate(ctx.convention.date_fin);
+      formaterDate(ctx.convention.date_debut) +
+      " — " +
+      formaterDate(ctx.convention.date_fin);
   }
-  document.getElementById('info-periode').textContent = periode;
+  document.getElementById("info-periode").textContent = periode;
 
-  let encadrant = 'Pas encore affecté';
+  let encadrant = "Pas encore affecté";
   if (ctx.stage.encadrant !== null) {
-    encadrant = ctx.stage.encadrant.prenom + ' ' + ctx.stage.encadrant.nom;
+    encadrant = ctx.stage.encadrant.prenom + " " + ctx.stage.encadrant.nom;
   }
-  document.getElementById('info-encadrant').textContent = encadrant;
-    const origines = {
-    individuelle: 'Recherche individuelle',
+  document.getElementById("info-encadrant").textContent = encadrant;
+  const origines = {
+    individuelle: "Recherche individuelle",
     offre: "Offre d'entreprise",
-    envoi_cv: 'Envoi de CV',
+    envoi_cv: "Envoi de CV",
   };
 
-  let origine = origines[ctx.stage.origine] || 'Non renseignée';
+  let origine = origines[ctx.stage.origine] || "Non renseignée";
 
   if (ctx.stage.campagne_titre) {
-    origine += ' · ' + ctx.stage.campagne_titre;
+    origine += " · " + ctx.stage.campagne_titre;
   }
 
-  document.getElementById('info-origine').textContent = origine;
+  document.getElementById("info-origine").textContent = origine;
 }
 
 // ---------- Les actions à faire ----------
@@ -157,43 +187,43 @@ function actionConvention(ctx) {
   const convention = ctx.convention;
   if (convention === null) {
     return {
-      titre: 'Créer votre convention',
-      icone: 'note_add',
+      titre: "Créer votre convention",
+      icone: "note_add",
       detail: ctx.stage.entreprise.raison_sociale,
-      bouton: 'Créer',
+      bouton: "Créer",
       auClic: function () {
-        aller('convention');
+        aller("convention");
         ouvrirConvention();
       },
     };
   }
-  if (convention.statut === 'brouillon' || convention.statut === 'a_corriger') {
+  if (convention.statut === "brouillon" || convention.statut === "a_corriger") {
     let detail = ctx.stage.entreprise.raison_sociale;
-    if (convention.statut === 'a_corriger' && convention.motif) {
-      detail = 'Correction demandée : ' + convention.motif;
+    if (convention.statut === "a_corriger" && convention.motif) {
+      detail = "Correction demandée : " + convention.motif;
     }
     return {
-      titre: 'Compléter votre convention',
-      icone: 'edit_document',
+      titre: "Compléter votre convention",
+      icone: "edit_document",
       detail: detail,
-      bouton: 'Compléter',
+      bouton: "Compléter",
       auClic: function () {
-        aller('convention');
+        aller("convention");
         ouvrirConvention();
       },
     };
   }
-  if (convention.statut === 'generee') {
+  if (convention.statut === "generee") {
     return {
-      titre: 'Déposer le scan signé',
-      icone: 'upload_file',
-      detail: 'Convention ' + convention.numero,
-      bouton: 'Déposer',
+      titre: "Déposer le scan signé",
+      icone: "upload_file",
+      detail: "Convention " + convention.numero,
+      bouton: "Déposer",
       auClic: function () {
-        aller('convention');
+        aller("convention");
         ouvrirDepot(
-          'Déposer la convention signée',
-          '/conventions/' + convention.id + '/scan',
+          "Déposer la convention signée",
+          "/conventions/" + convention.id + "/scan",
         );
       },
     };
@@ -202,18 +232,18 @@ function actionConvention(ctx) {
 }
 
 function actionJalon(jalon) {
-  let detail = 'Avant le ' + formaterDate(jalon.date_limite);
+  let detail = "Avant le " + formaterDate(jalon.date_limite);
   if (jalon.en_retard) {
-    detail = 'En retard : date limite le ' + formaterDate(jalon.date_limite);
+    detail = "En retard : date limite le " + formaterDate(jalon.date_limite);
   }
-  if (jalon.statut === 'a_revoir') {
-    detail = 'À revoir · ' + detail;
+  if (jalon.statut === "a_revoir") {
+    detail = "À revoir · " + detail;
   }
   return {
-    titre: 'Déposer : ' + jalon.libelle,
-    icone: 'upload_file',
+    titre: "Déposer : " + jalon.libelle,
+    icone: "upload_file",
     detail: detail,
-    bouton: 'Déposer',
+    bouton: "Déposer",
     auClic: function () {
       ouvrirDepotJalon(jalon);
     },
@@ -225,28 +255,28 @@ function deduireActions(ctx) {
 
   if (ctx.stage === null) {
     actions.push({
-      titre: 'Déclarer le stage que vous avez obtenu',
-      icone: 'assignment_add',
+      titre: "Déclarer le stage que vous avez obtenu",
+      icone: "assignment_add",
       detail: "Avec votre preuve d'acceptation",
-      bouton: 'Déclarer mon stage',
+      bouton: "Déclarer mon stage",
       auClic: function () {
-        aller('obtenir-stage');
+        aller("obtenir-stage");
         ouvrirDeclaration();
       },
     });
     return actions;
   }
 
-  if (ctx.stage.statut === 'declare') {
+  if (ctx.stage.statut === "declare") {
     const action = actionConvention(ctx);
     if (action !== null) {
       actions.push(action);
     }
   }
 
-  if (ctx.stage.statut === 'en_cours') {
+  if (ctx.stage.statut === "en_cours") {
     for (const jalon of ctx.jalons) {
-      if (jalon.statut === 'a_faire' || jalon.statut === 'a_revoir') {
+      if (jalon.statut === "a_faire" || jalon.statut === "a_revoir") {
         actions.push(actionJalon(jalon));
       }
     }
@@ -256,38 +286,41 @@ function deduireActions(ctx) {
 
 function creerLigneAction(action, estPrincipale) {
   const ligne = creerElement(
-    'div',
-    'flex items-center justify-between gap-3 p-3 rounded bg-background border border-border-subtle',
+    "div",
+    "flex items-center justify-between gap-3 p-3 rounded bg-background border border-border-subtle",
   );
-  const gauche = creerElement('div', 'flex items-start gap-2.5 min-w-0');
+  const gauche = creerElement("div", "flex items-start gap-2.5 min-w-0");
   gauche.append(
-    creerIcone(action.icone, 'text-primary-dark text-headline-sm mt-0.5 shrink-0'),
+    creerIcone(
+      action.icone,
+      "text-primary-dark text-headline-sm mt-0.5 shrink-0",
+    ),
   );
-  const texte = creerElement('div', 'min-w-0');
+  const texte = creerElement("div", "min-w-0");
   texte.append(
     creerElement(
-      'p',
-      'font-label text-label-md text-text-primary',
+      "p",
+      "font-label text-label-md text-text-primary",
       action.titre,
     ),
   );
   texte.append(
     creerElement(
-      'p',
-      'font-body text-body-sm text-text-secondary',
+      "p",
+      "font-body text-body-sm text-text-secondary",
       action.detail,
     ),
   );
 
   let classes =
-    'px-3 py-1.5 rounded bg-surface border border-border-strong text-text-primary font-label text-label-sm hover:bg-surface-muted shrink-0';
+    "px-3 py-1.5 rounded bg-surface border border-border-strong text-text-primary font-label text-label-sm hover:bg-surface-muted shrink-0";
   if (estPrincipale) {
     classes =
-      'px-3 py-1.5 rounded bg-accent text-on-accent font-label text-label-sm hover:bg-accent-dark shrink-0';
+      "px-3 py-1.5 rounded bg-accent text-on-accent font-label text-label-sm hover:bg-accent-dark shrink-0";
   }
-  const bouton = creerElement('button', classes, action.bouton);
-  bouton.type = 'button';
-  bouton.addEventListener('click', action.auClic);
+  const bouton = creerElement("button", classes, action.bouton);
+  bouton.type = "button";
+  bouton.addEventListener("click", action.auClic);
 
   gauche.append(texte);
   ligne.append(gauche, bouton);
@@ -296,18 +329,18 @@ function creerLigneAction(action, estPrincipale) {
 
 function afficherActions(ctx) {
   const actions = deduireActions(ctx);
-  document.getElementById('compteur-actions').textContent = String(
+  document.getElementById("compteur-actions").textContent = String(
     actions.length,
   );
 
-  const liste = document.getElementById('liste-actions');
+  const liste = document.getElementById("liste-actions");
   viderElement(liste);
   if (actions.length === 0) {
     liste.append(
       creerElement(
-        'p',
-        'font-body text-body-sm text-text-secondary',
-        'Rien à faire pour le moment.',
+        "p",
+        "font-body text-body-sm text-text-secondary",
+        "Rien à faire pour le moment.",
       ),
     );
     return;
@@ -320,20 +353,20 @@ function afficherActions(ctx) {
 // ---------- L'ensemble ----------
 
 function afficherSalutation(ctx) {
-  document.getElementById('salutation').textContent =
-    'Bonjour ' + ctx.utilisateur.prenom;
+  document.getElementById("salutation").textContent =
+    "Bonjour " + ctx.utilisateur.prenom;
 
   const morceaux = [];
   if (ctx.stage !== null) {
     const profil = [ctx.stage.etudiant.niveau, ctx.stage.etudiant.filiere]
       .filter(Boolean)
-      .join(' ');
-    if (profil !== '') {
+      .join(" ");
+    if (profil !== "") {
       morceaux.push(profil);
     }
-    morceaux.push('Année universitaire ' + ctx.stage.annee_universitaire);
+    morceaux.push("Année universitaire " + ctx.stage.annee_universitaire);
   }
-  document.getElementById('sous-salutation').textContent = morceaux.join(' · ');
+  document.getElementById("sous-salutation").textContent = morceaux.join(" · ");
 }
 
 export function afficherHautDePage(ctx) {
