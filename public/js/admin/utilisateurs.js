@@ -13,6 +13,7 @@ import {
   viderElement,
   ouvrirFenetre,
   afficherErreur,
+  afficherSucces,
   cacherMessage,
 } from "../commun/outils.js";
 import {
@@ -26,6 +27,7 @@ import { estAdministrationGenerale, lireDepartementFiltre } from "./etat.js";
 import { afficherPagination } from "./pagination.js";
 import { demanderConfirmation } from "./confirmation.js";
 import { brancherFormulaire } from "./formulaires.js";
+import { rechargerDossier } from "./etat-dossier.js";
 
 const liste = document.getElementById("liste-utilisateurs");
 const message = document.getElementById("message-utilisateurs");
@@ -49,6 +51,7 @@ const LIBELLES_ROLE = {
 };
 
 let compteModifie = null; // le compte du formulaire (null : création)
+let stageARattacher = null; // le stage du maître de stage à créer (bouton « Créer son compte » d'un dossier), sinon null
 let compteDuRole = null; // le compte de la fenêtre « Changer le rôle »
 let departements = []; // pour l'admin « ALL » seulement
 let entreprises = [];
@@ -173,7 +176,6 @@ function construireChemin(page) {
     parametres.append("departement_id", lireDepartementFiltre());
   }
   return "/utilisateurs?" + parametres.toString();
-  res;
 }
 
 // Une page de comptes (50 au plus) ; le compteur montre le total, toutes pages comprises
@@ -242,7 +244,8 @@ function confirmerActivation(compte, action) {
 
 // Le mot de passe provisoire n'est montré qu'UNE fois, même si l'e-mail est parti : si l'e-mail n'arrive pas,
 // l'admin le transmet lui-même. accesEnvoyes : true si le serveur a envoyé l'e-mail des accès.
-function montrerMotDePasse(compte, motDePasse, accesEnvoyes) {
+// precision : une phrase à ajouter à la fin ("" s'il n'y a rien à ajouter).
+function montrerMotDePasse(compte, motDePasse, accesEnvoyes, precision) {
   const personne =
     nomComplet(compte.prenom, compte.nom, "") + " (" + compte.email + ")";
   let texte =
@@ -255,7 +258,7 @@ function montrerMotDePasse(compte, motDePasse, accesEnvoyes) {
       personne +
       ". Il ne sera plus affiché : à la première connexion, la personne en choisira un nouveau.";
   }
-  document.getElementById("texte-mot-de-passe").textContent = texte;
+  document.getElementById("texte-mot-de-passe").textContent = texte + precision;
   document.getElementById("valeur-mot-de-passe").textContent = motDePasse;
   ouvrirFenetre("fenetre-mot-de-passe");
 }
@@ -281,6 +284,7 @@ function confirmerReinitialisation(compte) {
         compte,
         resultat.mot_de_passe_provisoire,
         resultat.acces_envoyes,
+        "",
       );
     },
   );
@@ -403,6 +407,7 @@ const champDepartement = document.getElementById(
   "champ-departement-utilisateur",
 );
 const zoneRoles = document.getElementById("choix-roles");
+const sousTitreFormulaire = document.getElementById("sous-titre-utilisateur");
 
 function roleChoisi() {
   const caseCochee = zoneRoles.querySelector("input:checked");
@@ -567,6 +572,8 @@ function remplirChamps(compte) {
 // compte : celui à modifier, ou null pour en créer un
 async function ouvrirFormulaire(compte) {
   compteModifie = compte;
+  stageARattacher = null;
+  sousTitreFormulaire.textContent = "";
   ouvrirFenetre("fenetre-utilisateur");
   document.getElementById("titre-utilisateur").textContent =
     compte === null ? "Nouvel utilisateur" : "Modifier le compte";
@@ -589,6 +596,58 @@ async function ouvrirFormulaire(compte) {
   }
   afficherProfil();
   chargerFilieres(compte === null ? "" : compte.filiere || "");
+}
+
+// L'étudiant saisit le nom complet dans un seul champ : on propose le dernier mot comme nom de famille
+// (« Mame Diarra Fall » : prénom « Mame Diarra », nom « Fall »). L'admin vérifie avant d'enregistrer.
+function separerNomComplet(texte) {
+  const mots = (texte || "").trim().split(/\s+/);
+  const nom = mots.pop();
+  return { prenom: mots.join(" "), nom: nom };
+}
+
+// Depuis un dossier de stage : le même formulaire, rempli avec les coordonnées saisies par l'étudiant.
+// dossier : la réponse de GET /stages/:id
+export async function ouvrirCreationMaitreStage(dossier) {
+  // On relit les entreprises : celle du stage vient peut-être d'être validée
+  entreprises = [];
+  await ouvrirFormulaire(null);
+  const identite = separerNomComplet(dossier.maitre_stage.nom);
+  remplirRoles("maitre_stage");
+  remplirChamps({
+    nom: identite.nom,
+    prenom: identite.prenom,
+    email: dossier.maitre_stage.email || "",
+    telephone: dossier.maitre_stage.telephone,
+    fonction: dossier.maitre_stage.fonction,
+    entreprise_id: dossier.entreprise.id,
+  });
+  afficherProfil();
+  sousTitreFormulaire.textContent =
+    "Coordonnées saisies par l'étudiant : vérifiez surtout le prénom et le nom. Le compte sera rattaché au stage.";
+  stageARattacher = dossier.id;
+}
+
+// Rattache au stage le compte qui vient d'être créé. Le compte existe déjà : si le rattachement échoue, on ne lève
+// pas d'erreur (l'admin enregistrerait une deuxième fois), on renvoie une phrase à afficher avec le mot de passe.
+async function rattacherNouveauCompte(stageId, compte) {
+  try {
+    await appelerApi("PUT", "/stages/" + stageId + "/maitre-stage", {
+      maitre_stage_id: compte.id,
+    });
+  } catch (err) {
+    return (
+      " Attention, le compte n'a pas été rattaché au stage : " +
+      err.message +
+      " Utilisez « Rattacher un compte » dans le dossier."
+    );
+  }
+  try {
+    await rechargerDossier();
+  } catch (err) {
+    return " Le compte est rattaché au stage. Fermez puis rouvrez le dossier pour le voir à jour.";
+  }
+  return " Le compte est rattaché au stage.";
 }
 
 function lireTexte(id) {
@@ -640,10 +699,18 @@ brancherFormulaire("utilisateur", async function () {
   }
   const resultat = await appelerApi("POST", "/utilisateurs", corps);
   await chargerUtilisateurs();
+  let precision = "";
+  if (stageARattacher !== null) {
+    precision = await rattacherNouveauCompte(
+      stageARattacher,
+      resultat.utilisateur,
+    );
+  }
   montrerMotDePasse(
     resultat.utilisateur,
     resultat.mot_de_passe_provisoire,
     resultat.acces_envoyes,
+    precision,
   );
 });
 document

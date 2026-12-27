@@ -16,6 +16,7 @@ import { definirDossier } from './etat-dossier.js';
 import { afficherJalons, afficherVisites } from './dossier-suivi.js';
 import { afficherNotes } from './dossier-notes.js';
 import { ouvrirChoixEncadrant, ouvrirChoixMaitreStage } from './dossier-personnes.js';
+import { ouvrirCreationMaitreStage } from './utilisateurs.js';
 
 const alerte = document.getElementById('alerte-dossier-stage');
 const zoneInformations = document.getElementById('dossier-informations');
@@ -47,11 +48,18 @@ function creerBoutonEncadrant(dossier) {
   return creerPetitBouton(texte, 'person_edit', 'secondaire', () => ouvrirChoixEncadrant(dossier));
 }
 
-function creerBoutonMaitreStage(dossier) {
+// Sans compte : le créer avec les coordonnées de l'étudiant, ou rattacher un compte qui existe déjà.
+// « Créer son compte » attend que l'entreprise soit validée : le serveur refuse un compte dans une entreprise à valider.
+function creerBoutonsMaitreStage(dossier) {
   if (!peutEcrire() || dossier.maitre_stage.a_un_compte || dossier.statut === 'cloture' || dossier.statut === 'annule') {
     return null;
   }
-  return creerPetitBouton('Rattacher un compte', 'link', 'secondaire', () => ouvrirChoixMaitreStage(dossier));
+  const boutons = creerElement('div', 'flex flex-wrap items-center gap-2');
+  if (dossier.entreprise.statut === 'validee') {
+    boutons.appendChild(creerPetitBouton('Créer son compte', 'person_add', 'principal', () => ouvrirCreationMaitreStage(dossier)));
+  }
+  boutons.appendChild(creerPetitBouton('Rattacher un compte', 'link', 'secondaire', () => ouvrirChoixMaitreStage(dossier)));
+  return boutons;
 }
 
 // La preuve déposée à la déclaration : l'admin doit pouvoir la vérifier sans attendre la convention
@@ -66,13 +74,15 @@ function creerLignePreuve(dossier) {
 }
 
 // Sans compte de maître de stage, l'étudiant est bloqué : on dit à l'admin quoi faire, dans l'ordre
-function creerAideCompteMaitreStage() {
+function creerAideCompteMaitreStage(dossier) {
+  let etapes = 'Cliquez sur « Créer son compte » (ou « Rattacher un compte » s\'il en a déjà un) : '
+    + 'l\'étudiant pourra alors envoyer sa convention.';
+  if (dossier.entreprise.statut !== 'validee') {
+    etapes = '1. Validez d\'abord l\'entreprise (onglet « Entreprises »). '
+      + '2. Revenez ici : le bouton « Créer son compte » apparaîtra.';
+  }
   return creerElement('p', 'px-3 py-2 rounded bg-status-pending-bg text-status-pending-text font-body text-body-sm',
-    'L\'étudiant ne peut pas envoyer sa convention tant que son maître de stage n\'a pas de compte. '
-    + '1. Validez l\'entreprise si elle est nouvelle (onglet « Entreprises »). '
-    + '2. Créez le compte du maître de stage (onglet « Utilisateurs »). '
-    + '3. Revenez ici : « Rattacher un compte ». '
-    + '4. L\'étudiant envoie sa convention.');
+    'L\'étudiant ne peut pas envoyer sa convention tant que son maître de stage n\'a pas de compte. ' + etapes);
 }
 
 function libelleOrigine(origine) {
@@ -101,13 +111,13 @@ function afficherInformations(dossier) {
     creerLigne('Poste', dossier.poste + ' · accepté le ' + formaterDate(dossier.date_acceptation)),
     creerLignePreuve(dossier),
     creerLigne('Encadrant', encadrant, creerBoutonEncadrant(dossier)),
-    creerLigne('Maître de stage', nomMaitre, creerBoutonMaitreStage(dossier)),
+    creerLigne('Maître de stage', nomMaitre, creerBoutonsMaitreStage(dossier)),
     // Sans compte, ce sont les coordonnées saisies par l'étudiant : l'admin en a besoin pour créer le compte
     creerLigne('E-mail du maître de stage', maitre.email || 'Non renseigné'),
     creerLigne('Téléphone du maître de stage', maitre.telephone || 'Non renseigné')
   );
   if (!maitre.a_un_compte && dossier.statut === 'declare' && peutEcrire()) {
-    zoneInformations.appendChild(creerAideCompteMaitreStage());
+    zoneInformations.appendChild(creerAideCompteMaitreStage(dossier));
   }
   if (dossier.motif_annulation) {
     zoneInformations.appendChild(creerLigne('Motif de l\'annulation', dossier.motif_annulation));

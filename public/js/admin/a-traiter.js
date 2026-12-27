@@ -59,9 +59,9 @@ function decrireEtapesDuCompte(stage) {
     return 'L\'administration du département doit le créer, puis le rattacher.';
   }
   if (stage.entreprise_statut === 'a_valider') {
-    return '1. Validez l\'entreprise (onglet « Entreprises »). 2. Créez le compte (onglet « Utilisateurs »). 3. Rattachez-le dans le dossier.';
+    return '1. Validez l\'entreprise (onglet « Entreprises »). 2. Dans le dossier, cliquez sur « Créer son compte ».';
   }
-  return '1. Créez le compte (onglet « Utilisateurs »). 2. Rattachez-le dans le dossier. L\'étudiant pourra alors envoyer sa convention.';
+  return 'Dans le dossier, cliquez sur « Créer son compte ». L\'étudiant pourra alors envoyer sa convention.';
 }
 
 function afficherATraiter(aTraiter) {
