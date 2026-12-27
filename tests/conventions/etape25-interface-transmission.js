@@ -43,11 +43,12 @@ describe('C3 : interface admin de la transmission des CV (hors plateforme)', () 
     assert.doesNotMatch(moduleTransmission, /campagne\.type\s*!==\s*["']envoi_cv["']/);
   });
 
-  it('ne propose que les candidatures au statut envoyee', () => {
+  it('propose les candidatures envoyées, et les transmises (à renvoyer à une autre entreprise)', () => {
     assert.match(moduleTransmission, /candidature\.statut\s*===\s*["']envoyee["']/);
+    assert.match(moduleTransmission, /candidature\.statut\s*===\s*["']transmise["']/);
   });
 
-  it("n'a plus de limite de 20 CV (la plateforme n'envoie plus d'e-mail)", () => {
+  it("n'a pas de limite de 20 CV (la limite est la taille : 18 Mo)", () => {
     assert.doesNotMatch(moduleTransmission, /NOMBRE_MAX_CV/);
   });
 
@@ -57,7 +58,7 @@ describe('C3 : interface admin de la transmission des CV (hors plateforme)', () 
 
   it("utilise le mode lecture seule de l'administration générale", () => {
     assert.match(moduleTransmission, /import\s*\{\s*peutEcrire\s*\}\s*from\s*["']\.\/etat\.js["']/);
-    assert.match(moduleTransmission, /if\s*\(\s*!peutEcrire\(\)\s*\)/);
+    assert.match(moduleTransmission, /if\s*\(\s*peutEcrire\(\)\s*\)\s*\{\s*afficherSelection\(/);
   });
 
   it('appelle la route de transmission avec les identifiants cochés', () => {

@@ -2,7 +2,7 @@
 // L'onglet « Utilisateurs » : la liste des comptes que cet admin gère, et les actions sur un compte
 // (créer, modifier, changer le rôle, activer ou désactiver, réinitialiser le mot de passe).
 // L'admin « ALL » garde la gestion des comptes (décidé le 12 décembre) : cet onglet reste actif pour lui.
-// Les règles sont côté serveur (conception §4.7) : un admin de département gère ses étudiants et encadrants
+// Les règles sont côté serveur (services/utilisateurs.js) : un admin de département gère ses étudiants et encadrants
 // et tous les maîtres de stage ; il crée un admin de son département mais ne le gère pas ensuite ;
 // seul l'admin « ALL » choisit le département et donne le rôle admin à un compte existant.
 

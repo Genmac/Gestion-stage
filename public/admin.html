@@ -2,7 +2,7 @@
 <!--
   public/admin.html
   L'espace de l'administration. Même en-tête que les autres pages de rôle, avec la maquette espace_admin
-  et ses fenêtres (voir fiches-maquettes.md, section 6, et decision.md, point 10).
+  et ses fenêtres.
   Onglets (noms fixés, les notifications s'en servent) :
     tableau-de-bord · conventions · stages · campagnes (sans interaction) · entreprises · utilisateurs · soutenances · criteres
   L'admin « ALL » consulte seulement : les éléments marqués « ecriture » lui sont cachés (la vraie règle est côté serveur).
@@ -189,7 +189,11 @@
           </label>
         </div>
 
-        <!-- Les 4 compteurs du haut (remplis par js/admin/compteurs.js) -->
+        <!-- Les 4 compteurs du haut (remplis par js/admin/compteurs.js) : ils portent sur UNE année universitaire -->
+        <p
+          id="annee-des-compteurs"
+          class="-mb-5 font-body text-body-sm text-text-secondary"
+        ></p>
         <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           <article
             class="bg-surface rounded-lg border border-border-subtle shadow-sm p-5 flex items-center gap-4"
@@ -289,7 +293,7 @@
           <div
             role="tablist"
             aria-label="Sections administration"
-            class="flex items-center gap-6 border-b border-border-subtle overflow-x-auto"
+            class="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-border-subtle"
           >
             <button
               type="button"
@@ -417,7 +421,23 @@
                 ></select>
               </div>
             </div>
-            <!-- Rempli par js/admin/tableau-de-bord.js avec GET /api/indicateurs (conception, section 6) -->
+            <!-- Ce qui attend l'administration, toutes années confondues (js/admin/a-traiter.js) -->
+            <article
+              class="bg-surface rounded-lg border border-border-subtle shadow-sm p-6 flex flex-col gap-4"
+            >
+              <header class="flex items-center justify-between gap-2">
+                <h3 id="titre-a-traiter" class="font-headline text-headline-sm text-text-primary">
+                  À traiter
+                </h3>
+                <span
+                  class="material-symbols-outlined text-accent-dark text-headline-md"
+                  aria-hidden="true"
+                  >task_alt</span
+                >
+              </header>
+              <div id="liste-a-traiter" class="flex flex-col gap-2 max-h-96 overflow-y-auto"></div>
+            </article>
+            <!-- Rempli par js/admin/tableau-de-bord.js avec GET /api/indicateurs -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
               <article
                 class="lg:col-span-7 bg-surface rounded-lg border border-border-subtle shadow-sm p-6 flex flex-col gap-4"
@@ -1843,7 +1863,7 @@
               id="titre-date-jalon"
               class="font-headline text-headline-md text-text-primary"
             >
-              Modifier la date limite
+              Modifier le jalon
             </h2>
             <p
               id="sous-titre-date-jalon"
@@ -1874,11 +1894,25 @@
               Jalon :
               <strong id="nom-jalon-date" class="text-text-primary"></strong>
             </p>
+            <!-- Caché pour un jalon automatique (rapports, attestation) : seule sa date change -->
+            <div id="bloc-libelle-jalon-modifie" class="flex flex-col gap-1.5">
+              <label
+                for="champ-nouveau-libelle-jalon"
+                class="font-label text-label-md text-text-primary"
+                >Libellé</label
+              >
+              <input
+                id="champ-nouveau-libelle-jalon"
+                type="text"
+                maxlength="150"
+                class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+              />
+            </div>
             <div class="flex flex-col gap-1.5">
               <label
                 for="champ-nouvelle-date-jalon"
                 class="font-label text-label-md text-text-primary"
-                >Nouvelle date limite</label
+                >Date limite</label
               >
               <input
                 id="champ-nouvelle-date-jalon"
@@ -2490,6 +2524,7 @@
               <input
                 type="search"
                 id="recherche-etudiant-declaration"
+                data-sans-confirmation
                 aria-label="Rechercher l'étudiant (nom ou code permanent)"
                 placeholder="Rechercher par nom ou code permanent…"
                 class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
@@ -2967,9 +3002,9 @@
                 nom, prénom, e-mail, code permanent.</span
               >
               <span
-                >Les étudiants recevront leurs accès par e-mail quand l'envoi
-                sera en place. En attendant, « Réinitialiser le mot de passe »
-                donne un mot de passe provisoire à un étudiant.</span
+                >L'import n'envoie aucun e-mail. Ensuite, cliquez sur « Envoyer
+                les accès aux comptes importés » : chaque étudiant reçoit son
+                mot de passe provisoire.</span
               >
             </div>
             <div
@@ -3580,37 +3615,22 @@
               <legend class="font-label text-label-md text-text-secondary">
                 Membres du jury (sans compte sur la plateforme)
               </legend>
-              <div class="flex flex-col gap-1.5">
-                <label
-                  for="champ-president"
-                  class="font-label text-label-md text-text-primary"
-                  >Président du jury</label
-                >
-                <input
-                  id="champ-president"
-                  type="text"
-                  maxlength="255"
-                  required
-                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
-                />
-              </div>
-              <div class="flex flex-col gap-1.5">
-                <label
-                  for="champ-rapporteur"
-                  class="font-label text-label-md text-text-primary"
-                  >Rapporteur</label
-                >
-                <input
-                  id="champ-rapporteur"
-                  type="text"
-                  maxlength="255"
-                  required
-                  class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
-                />
-              </div>
+              <!-- Une ligne par membre, créée par js/admin/jury.js -->
+              <div id="liste-membres-jury" class="flex flex-col gap-2"></div>
+              <button
+                type="button"
+                id="bouton-ajouter-membre-jury"
+                class="self-start inline-flex items-center gap-1.5 px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted"
+              >
+                <span
+                  class="material-symbols-outlined text-label-lg"
+                  aria-hidden="true"
+                  >person_add</span
+                >Ajouter un membre
+              </button>
               <p class="font-body text-body-sm text-text-secondary">
-                L'encadrant et le maître de stage du stage font aussi partie du
-                jury.
+                Un président et au moins un rapporteur. L'encadrant et le maître
+                de stage font aussi partie du jury : ne les ajoutez pas.
               </p>
             </fieldset>
           </div>
@@ -3897,9 +3917,131 @@
               class="flex flex-col gap-2"
             ></div>
           </section>
-          <!-- La transmission des CV, faite hors plateforme : « Marquer comme transmis » (js/admin/campagne-transmission.js) -->
+          <!-- La transmission des CV, par e-mail ou hors plateforme, et les e-mails envoyés (js/admin/campagne-transmission.js) -->
           <div id="zone-transmission-campagne"></div>
         </div>
+      </div>
+    </div>
+
+    <!-- « Envoyer par e-mail » : s'ouvre depuis le détail d'une campagne (js/admin/campagne-envoi-cv.js) -->
+    <div
+      id="fenetre-envoi-cv"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-envoi-cv"
+        class="fenetre-centree bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-2xl overflow-hidden my-4"
+      >
+        <header
+          class="px-6 py-4 border-b border-border-subtle flex items-start justify-between gap-4"
+        >
+          <h2
+            id="titre-envoi-cv"
+            class="font-headline text-headline-md text-text-primary"
+          >
+            Envoyer les CV par e-mail
+          </h2>
+          <button
+            type="button"
+            data-fermer-fenetre
+            aria-label="Fermer"
+            class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted"
+          >
+            <span
+              class="material-symbols-outlined text-headline-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+        <form id="formulaire-envoi-cv">
+          <div class="p-6 flex flex-col gap-4">
+            <div
+              id="alerte-envoi-cv"
+              role="alert"
+              class="hidden px-4 py-3 rounded border font-body text-body-sm"
+            ></div>
+            <div class="flex flex-col gap-1.5">
+              <label
+                for="champ-destinataire-envoi-cv"
+                class="font-label text-label-md text-text-primary"
+                >E-mail du destinataire</label
+              >
+              <input
+                id="champ-destinataire-envoi-cv"
+                type="email"
+                maxlength="255"
+                required
+                class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+              />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label
+                for="champ-objet-envoi-cv"
+                class="font-label text-label-md text-text-primary"
+                >Objet</label
+              >
+              <input
+                id="champ-objet-envoi-cv"
+                type="text"
+                maxlength="150"
+                required
+                class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+              />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label
+                for="champ-texte-envoi-cv"
+                class="font-label text-label-md text-text-primary"
+                >Texte</label
+              >
+              <textarea
+                id="champ-texte-envoi-cv"
+                rows="12"
+                maxlength="5000"
+                required
+                class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md"
+              ></textarea>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <p class="font-label text-label-md text-text-primary">
+                Pièces jointes
+              </p>
+              <ul
+                id="pieces-envoi-cv"
+                class="max-h-40 overflow-y-auto font-body text-body-sm text-text-secondary"
+              ></ul>
+            </div>
+            <p class="font-body text-body-sm text-text-secondary">
+              Vous recevez une copie de l'e-mail. Les réponses arrivent à
+              <strong id="adresse-reponse-envoi-cv"></strong>.
+            </p>
+          </div>
+          <footer
+            class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3"
+          >
+            <button
+              type="button"
+              data-fermer-fenetre
+              class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              id="bouton-envoi-cv"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60"
+            >
+              <span
+                class="material-symbols-outlined text-label-lg"
+                aria-hidden="true"
+                >send</span
+              ><span id="bouton-envoi-cv-texte">Envoyer</span>
+            </button>
+          </footer>
+        </form>
       </div>
     </div>
 
@@ -4348,6 +4490,21 @@
               id="texte-confirmation"
               class="font-body text-body-md text-text-secondary"
             ></p>
+            <div
+              id="bloc-date-confirmation"
+              class="hidden flex flex-col gap-1.5"
+            >
+              <label
+                for="champ-date-confirmation"
+                class="font-label text-label-md text-text-primary"
+                >Nouvelle date limite (l'ancienne est passée)</label
+              >
+              <input
+                type="date"
+                id="champ-date-confirmation"
+                class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md tabular-nums"
+              />
+            </div>
             <div
               id="bloc-motif-confirmation"
               class="hidden flex flex-col gap-1.5"

@@ -1,11 +1,20 @@
 // public/js/commun/soutenance.js
 // Le jury d'une soutenance, affiché de la même façon dans les pages étudiant, encadrant et admin
 // (décision du 12 décembre), et le calcul de la mention pendant la saisie.
-// Le jury : un président et un rapporteur (des noms, sans compte), plus l'encadrant et le maître de stage du stage.
+// Le jury : une liste de membres saisie par l'admin (des noms, sans compte ; leur nombre n'est pas fixe depuis
+// le 27 décembre), plus l'encadrant et le maître de stage du stage.
 // Le résultat du jury s'affiche avec creerCarteResultatJury (commun/notes.js, depuis le 21 décembre).
 // Ces fonctions ne font aucun appel au serveur : elles reçoivent ce que la page a déjà chargé.
 
 import { creerElement } from './outils.js';
+
+// Les qualités possibles d'un membre du jury (les mêmes que sur le serveur, controllers/soutenances.js)
+export const LIBELLES_QUALITE_JURY = {
+  president: 'Président',
+  rapporteur: 'Rapporteur',
+  examinateur: 'Examinateur',
+  invite: 'Invité',
+};
 
 // Une ligne « Rôle : valeur », la valeur en gras
 function creerLigneInformation(nom, valeur) {
@@ -14,14 +23,30 @@ function creerLigneInformation(nom, valeur) {
   return ligne;
 }
 
-// Les quatre membres du jury. Une soutenance planifiée avant le 12 décembre n'a pas de président : on l'écrit.
+// Ajoute une ligne par membre qui a cette qualité
+function ajouterMembres(bloc, jury, qualite) {
+  for (const membre of jury) {
+    if (membre.qualite === qualite) {
+      bloc.appendChild(creerLigneInformation(LIBELLES_QUALITE_JURY[qualite], membre.nom));
+    }
+  }
+}
+
+// Toujours dans le même ordre, quel que soit l'ordre de saisie. Les invités sont affichés à part.
 export function creerJurySoutenance(soutenance) {
   const bloc = creerElement('div', 'flex flex-col gap-1');
   bloc.appendChild(creerElement('p', 'font-label text-label-md text-text-primary', 'Jury'));
-  bloc.appendChild(creerLigneInformation('Président', soutenance.president_nom || 'Non renseigné'));
-  bloc.appendChild(creerLigneInformation('Rapporteur', soutenance.rapporteur_nom || 'Non renseigné'));
+  ajouterMembres(bloc, soutenance.jury, 'president');
+  ajouterMembres(bloc, soutenance.jury, 'rapporteur');
+  ajouterMembres(bloc, soutenance.jury, 'examinateur');
   bloc.appendChild(creerLigneInformation('Encadrant', soutenance.encadrant_nom || 'Pas encore affecté'));
   bloc.appendChild(creerLigneInformation('Maître de stage', soutenance.maitre_stage_nom || 'Non renseigné'));
+
+  const aDesInvites = soutenance.jury.some((membre) => membre.qualite === 'invite');
+  if (aDesInvites) {
+    bloc.appendChild(creerElement('p', 'pt-2 font-label text-label-md text-text-primary', 'Invités'));
+    ajouterMembres(bloc, soutenance.jury, 'invite');
+  }
   return bloc;
 }
 

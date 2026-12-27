@@ -1,4 +1,4 @@
-// Les jalons d'un stage : lister, ajouter, changer la date limite, déposer un fichier, valider ou demander de revoir,
+// Les jalons d'un stage : lister, ajouter, modifier, supprimer, déposer un fichier, valider ou demander de revoir,
 // et la liste « à traiter ».
 // Chaque fonction : lit la requête, vérifie, appelle le service, notifie APRÈS le COMMIT, répond.
 // Cycle d'un jalon : a_faire → (dépôt) → depose → (valider) → valide
@@ -97,13 +97,36 @@ function verifierDateLimite(valeur) {
   return null;
 }
 
-// Les champs d'un nouveau jalon. Message d'erreur, ou null.
-function verifierNouveauJalon(corps) {
-  if (typeof corps.libelle !== 'string' || corps.libelle.trim() === '') {
+// Le nom d'un jalon. Message d'erreur, ou null.
+function verifierLibelle(valeur) {
+  if (typeof valeur !== 'string' || valeur.trim() === '') {
     return 'Le libellé est obligatoire.';
   }
-  if (corps.libelle.trim().length > LONGUEUR_MAX_LIBELLE) {
+  if (valeur.trim().length > LONGUEUR_MAX_LIBELLE) {
     return `Le libellé est trop long (${LONGUEUR_MAX_LIBELLE} caractères au maximum).`;
+  }
+  return null;
+}
+
+// Les champs d'un nouveau jalon. Message d'erreur, ou null.
+function verifierNouveauJalon(corps) {
+  const erreurLibelle = verifierLibelle(corps.libelle);
+  if (erreurLibelle) {
+    return erreurLibelle;
+  }
+  return verifierDateLimite(corps.date_limite);
+}
+
+// Les champs d'un jalon modifié. Message d'erreur, ou null.
+// La date n'est vérifiée que si elle change : on doit pouvoir renommer un jalon déjà en retard
+// sans être obligé de repousser sa date limite.
+function verifierJalonModifie(corps, jalon) {
+  const erreurLibelle = verifierLibelle(corps.libelle);
+  if (erreurLibelle) {
+    return erreurLibelle;
+  }
+  if (corps.date_limite === jalon.date_limite) {
+    return null;
   }
   return verifierDateLimite(corps.date_limite);
 }
@@ -217,7 +240,134 @@ async function ajouter(req, res, next) {
   }
 }
 
-// PUT /api/jalons/:id/date-limite   (encadrant du stage)
+// Peut-on modifier ou supprimer ce jalon ? Seulement un jalon AJOUTÉ (type « autre »), pas encore validé,
+// d'un stage en cours : les deux rapports et l'attestation sont nécessaires à la fin de stage.
+// Répond et renvoie true si c'est refusé.
+function refuserSiJalonFige(res, jalon, stage) {
+  if (stage.statut !== 'en_cours') {
+    repondreStagePasEnCours(res);
+    return true;
+  }
+  if (jalon.type !== 'autre') {
+    repondreErreur(
+      res,
+      409,
+      'CONFLIT',
+      'Ce jalon est créé automatiquement : seule sa date limite peut changer.',
+    );
+    return true;
+  }
+  if (jalon.statut === 'valide') {
+    repondreErreur(
+      res,
+      409,
+      'CONFLIT',
+      'Ce jalon est déjà validé : il ne peut plus être modifié ni supprimé.',
+    );
+    return true;
+  }
+  return false;
+}
+
+// Le texte de la notification : on dit seulement ce qui a changé. null si rien n'a changé.
+function decrireModification(auteur, jalon, libelle, dateLimite) {
+  const nomChange = libelle !== jalon.libelle;
+  const dateChange = dateLimite !== jalon.date_limite;
+  if (nomChange && dateChange) {
+    return `${decrireAuteur(auteur)} a modifié le jalon « ${jalon.libelle} » : il s'appelle maintenant « ${libelle} », à rendre avant le ${formaterDate(dateLimite)}.`;
+  }
+  if (nomChange) {
+    return `${decrireAuteur(auteur)} a renommé le jalon « ${jalon.libelle} » en « ${libelle} ».`;
+  }
+  if (dateChange) {
+    return `${decrireAuteur(auteur)} a changé la date limite de « ${libelle} » : ${formaterDate(dateLimite)}.`;
+  }
+  return null;
+}
+
+// PUT /api/jalons/:id   (encadrant du stage, admin du département)
+// corps : { libelle, date_limite }. Pas de ligne d'historique : le statut ne change pas.
+async function modifier(req, res, next) {
+  try {
+    const jalonId = lireIdentifiantDeLUrl(req);
+    if (jalonId === null) {
+      return repondreErreur(res, 400, 'VALIDATION_ERROR', 'Identifiant de jalon invalide.');
+    }
+    const chargement = await chargerJalonEtStage(req.utilisateur, jalonId);
+    if (chargement === null) {
+      return repondreJalonIntrouvable(res);
+    }
+    const { jalon, stage } = chargement;
+    if (refuserSiJalonFige(res, jalon, stage)) {
+      return;
+    }
+    const messageErreur = verifierJalonModifie(req.body, jalon);
+    if (messageErreur) {
+      return repondreErreur(res, 400, 'VALIDATION_ERROR', messageErreur);
+    }
+
+    const libelle = req.body.libelle.trim();
+    const dateLimite = req.body.date_limite.trim();
+    const change = await jalonsService.modifierJalon(jalonId, libelle, dateLimite);
+    if (!change) {
+      return repondreJalonModifieEntreTemps(res);
+    }
+
+    const message = decrireModification(req.utilisateur, jalon, libelle, dateLimite);
+    if (message !== null) {
+      await notifier(stage.etudiant_id, message, 'etudiant.html#mon-stage');
+      await prevenirEncadrantSiAdmin(req.utilisateur, stage, message);
+    }
+
+    const jalonMisAJour = await jalonsService.lireJalonComplet(jalonId);
+    return res.json({ success: true, data: jalonMisAJour });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// DELETE /api/jalons/:id   (encadrant du stage, admin du département)
+// Refusé dès qu'un fichier est déposé : le travail de l'étudiant n'est jamais perdu.
+async function supprimer(req, res, next) {
+  try {
+    const jalonId = lireIdentifiantDeLUrl(req);
+    if (jalonId === null) {
+      return repondreErreur(res, 400, 'VALIDATION_ERROR', 'Identifiant de jalon invalide.');
+    }
+    const chargement = await chargerJalonEtStage(req.utilisateur, jalonId);
+    if (chargement === null) {
+      return repondreJalonIntrouvable(res);
+    }
+    const { jalon, stage } = chargement;
+    if (refuserSiJalonFige(res, jalon, stage)) {
+      return;
+    }
+    if (await jalonsService.jalonADesDocuments(jalonId)) {
+      return repondreErreur(
+        res,
+        409,
+        'CONFLIT',
+        'Un fichier est déposé sur ce jalon : il ne peut pas être supprimé.',
+      );
+    }
+
+    const supprime = await jalonsService.supprimerJalon(jalon, req.utilisateur.id);
+    if (!supprime) {
+      return repondreJalonModifieEntreTemps(res);
+    }
+
+    const message = `${decrireAuteur(req.utilisateur)} a supprimé le jalon « ${jalon.libelle} » : il n'y a plus rien à déposer.`;
+    await notifier(stage.etudiant_id, message, 'etudiant.html#mon-stage');
+    await prevenirEncadrantSiAdmin(req.utilisateur, stage, message);
+
+    return res.json({ success: true, data: { id: jalonId } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PUT /api/jalons/:id/date-limite   (encadrant du stage, admin du département)
+// Pour tous les jalons, même les automatiques (rapports, attestation).
 // corps : { date_limite }. Pas de ligne d'historique : le statut ne change pas.
 async function changerDateLimite(req, res, next) {
   try {
@@ -438,6 +588,21 @@ function nettoyerCommentaire(valeur) {
   return valeur.trim();
 }
 
+// « À revoir » quand la date limite est déjà passée : il faut donner une nouvelle date (décidé le 27 décembre),
+// sinon l'étudiant serait « en retard » à la seconde où on lui renvoie son rapport.
+// Tant que la date n'est pas passée, elle reste valable : la nouvelle date est alors facultative.
+// Renvoie un message d'erreur, ou null.
+function verifierNouvelleDate(jalon, nouvelleDate) {
+  const datePassee = jalon.date_limite < dateDuJour();
+  if (!nouvelleDate && datePassee) {
+    return 'La date limite est passée : donnez une nouvelle date limite pour la nouvelle version.';
+  }
+  if (!nouvelleDate) {
+    return null;
+  }
+  return verifierDateLimite(nouvelleDate);
+}
+
 // Les notifications d'une décision (après le COMMIT) : l'étudiant est prévenu
 async function notifierDecision(
   stage,
@@ -445,10 +610,14 @@ async function notifierDecision(
   auteur,
   nouveauStatut,
   commentaire,
+  nouvelleDate,
 ) {
   let message = `${decrireAuteur(auteur)} a validé « ${jalon.libelle} ».`;
   if (nouveauStatut === 'a_revoir') {
     message = `${decrireAuteur(auteur)} a demandé de revoir « ${jalon.libelle} » : ${commentaire}`;
+  }
+  if (nouvelleDate !== null) {
+    message = `${message} (nouvelle date limite : ${formaterDate(nouvelleDate)})`;
   }
   await notifier(stage.etudiant_id, message, 'etudiant.html#mon-stage');
   // Un rapport décidé par l'admin à la place de l'encadrant : l'encadrant est prévenu aussi
@@ -526,10 +695,21 @@ async function decider(req, res, next, nouveauStatut) {
       );
     }
 
+    // La nouvelle date ne concerne que « à revoir » : valider ne change jamais la date limite
+    let nouvelleDate = null;
+    if (nouveauStatut === 'a_revoir') {
+      const erreurDate = verifierNouvelleDate(jalon, corps.date_limite);
+      if (erreurDate !== null) {
+        return repondreErreur(res, 400, 'VALIDATION_ERROR', erreurDate);
+      }
+      nouvelleDate = corps.date_limite ? corps.date_limite.trim() : null;
+    }
+
     const decide = await jalonsService.deciderJalon(
       jalon,
       nouveauStatut,
       commentaire,
+      nouvelleDate,
       req.utilisateur.id,
     );
     if (!decide) {
@@ -542,6 +722,7 @@ async function decider(req, res, next, nouveauStatut) {
       req.utilisateur,
       nouveauStatut,
       commentaire,
+      nouvelleDate,
     );
 
     const jalonMisAJour = await jalonsService.lireJalonComplet(jalonId);
@@ -556,7 +737,8 @@ async function valider(req, res, next) {
   return decider(req, res, next, 'valide');
 }
 
-// PUT /api/jalons/:id/a-revoir   (encadrant ; admin pour l'attestation)   corps : { commentaire } obligatoire
+// PUT /api/jalons/:id/a-revoir   (encadrant ; admin pour l'attestation)   corps : { commentaire, date_limite? }
+// commentaire obligatoire ; date_limite obligatoire si la date limite actuelle est passée
 async function aRevoir(req, res, next) {
   return decider(req, res, next, 'a_revoir');
 }
@@ -567,6 +749,8 @@ module.exports = {
   listerATraiter,
   ajouter,
   changerDateLimite,
+  modifier,
+  supprimer,
   deposer,
   valider,
   aRevoir,

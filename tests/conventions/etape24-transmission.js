@@ -1,6 +1,7 @@
 // tests/conventions/etape24-transmission.js
 // C2, revu le 20 décembre : la transmission des CV se fait HORS plateforme. L'admin télécharge les CV, les envoie
 // lui-même, puis les marque « transmis » (PUT /api/campagnes/:id/transmettre) : aucun e-mail ne part d'ici.
+// (L'envoi par la plateforme, ajouté le 27 décembre, est testé dans etape31-envoi-cv.js.)
 // Awa (4) et Fatou (6) candidatent : le stage d'Awa est clôturé et celui de Fatou annulé au début de chaque test.
 
 const { describe, it, beforeEach } = require('node:test');

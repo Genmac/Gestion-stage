@@ -1,6 +1,6 @@
 // public/js/admin/soutenances.js
 // L'onglet « Soutenances » : les stages prêts à soutenir (rapport final validé), le planning, et le détail
-// d'une soutenance. L'admin du département planifie avec le jury (président et rapporteur, des noms sans compte),
+// d'une soutenance. L'admin du département planifie avec le jury (autant de membres que nécessaire : jury.js),
 // modifie, annule, marque réalisée, remet planifiée, et peut saisir la note du jury à la place de l'encadrant.
 // Sur un stage clôturé, rien ne se modifie : il faut d'abord annuler la clôture (dans le dossier du stage).
 
@@ -12,6 +12,7 @@ import { creerBadge, creerPetitBouton, creerLigneDeListe, nomComplet, remplirLis
 import { peutEcrire, estDuDepartementChoisi } from './etat.js';
 import { demanderConfirmation } from './confirmation.js';
 import { brancherFormulaire } from './formulaires.js';
+import { remplirJury, lireJury } from './jury.js';
 import { ouvrirNoteJury } from './dossier-notes.js';
 import { ouvrirDossier } from './dossier.js';
 
@@ -188,6 +189,7 @@ async function ouvrirFormulaire(soutenance, stageId) {
   soutenanceModifiee = soutenance;
   ouvrirFenetre('fenetre-soutenance');
   document.getElementById('titre-soutenance').textContent = soutenance === null ? 'Planifier une soutenance' : 'Modifier la soutenance';
+  document.getElementById('bouton-soutenance-texte').textContent = soutenance === null ? 'Planifier' : 'Enregistrer';
   remplirListeDeroulante(champStage, 'Choisir le stage', stagesAPlanifier, (stage) => nomEtudiant(stage) + ' · ' + stage.entreprise, (stage) => stage.stage_id);
   if (soutenance !== null) {
     // Le stage d'une soutenance déjà planifiée n'est plus dans « à planifier » : on l'ajoute, et il ne change pas
@@ -199,6 +201,7 @@ async function ouvrirFormulaire(soutenance, stageId) {
   if (stageId !== null) {
     champStage.value = stageId;
   }
+  remplirJury(soutenance === null ? [] : soutenance.jury);
   try {
     const salles = await appelerApi('GET', '/salles');
     remplirListeDeroulante(document.getElementById('champ-salle-soutenance'), 'Choisir la salle', salles, (salle) => salle.nom, (salle) => salle.id);
@@ -210,8 +213,6 @@ async function ouvrirFormulaire(soutenance, stageId) {
     document.getElementById('champ-debut-soutenance').value = soutenance.heure_debut;
     document.getElementById('champ-fin-soutenance').value = soutenance.heure_fin;
     document.getElementById('champ-salle-soutenance').value = soutenance.salle_id;
-    document.getElementById('champ-president').value = soutenance.president_nom || '';
-    document.getElementById('champ-rapporteur').value = soutenance.rapporteur_nom || '';
   }
 }
 
@@ -221,8 +222,7 @@ function lireFormulaire() {
     heure_debut: document.getElementById('champ-debut-soutenance').value,
     heure_fin: document.getElementById('champ-fin-soutenance').value,
     salle_id: Number(document.getElementById('champ-salle-soutenance').value),
-    president_nom: document.getElementById('champ-president').value.trim(),
-    rapporteur_nom: document.getElementById('champ-rapporteur').value.trim(),
+    jury: lireJury(),
   };
 }
 

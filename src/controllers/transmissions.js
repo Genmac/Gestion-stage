@@ -1,5 +1,6 @@
 // « Marquer comme transmis » (décidé le 20 décembre) : l'admin a envoyé les CV lui-même, hors plateforme ;
-// il l'enregistre ici. Lit la requête, vérifie, appelle le service, répond. Aucun SQL ici.
+// il l'enregistre ici. (L'envoi par la plateforme est dans controllers/envois-cv.js, qui réutilise trois fonctions d'ici.)
+// Lit la requête, vérifie, appelle le service, répond. Aucun SQL ici.
 
 const campagnesService = require("../services/campagnes");
 const transmissionsService = require("../services/transmissions");
@@ -97,4 +98,7 @@ async function transmettre(req, res, next) {
 
 module.exports = {
   transmettre,
+  lireIdentifiantCampagne,
+  verifierListeCandidatures,
+  composerMessage,
 };

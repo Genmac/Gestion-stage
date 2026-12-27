@@ -78,7 +78,7 @@ async function listerCandidaturesDeLaCampagne(campagneId) {
   const resultat = await db.query(
     `SELECT ca.id, ca.etudiant_id, u.prenom AS etudiant_prenom, u.nom AS etudiant_nom,
             et.code_permanent, et.filiere, et.niveau,
-            ca.statut, ca.cv_nom_original, ca.lettre_nom_original, ca.stage_id,
+            ca.statut, ca.cv_nom_original, ca.cv_taille, ca.lettre_nom_original, ca.lettre_taille, ca.stage_id,
             ca.created_at, ca.transmise_le, ca.decidee_le
      FROM candidatures ca
      JOIN utilisateurs u ON u.id = ca.etudiant_id
@@ -119,7 +119,7 @@ async function listerFilieresEtNiveaux(departementId) {
 
 // Les étudiants VISÉS par une campagne : actifs, du département de la campagne, de l'une des filières visées
 // (aucune filière = toutes) et du bon niveau (aucun niveau = tous). Même règle que « qui voit une campagne »
-// (campagnes-et-emails.md §4.2), sans la date limite. Écrite par B pour C (annonce de la campagne).
+// (listes de l'étudiant, plus bas), sans la date limite. Écrite par B pour C (annonce de la campagne).
 // Renvoie [{ id, nom, prenom, email }].
 async function listerEtudiantsVises(campagneId) {
   const resultat = await db.query(
@@ -137,7 +137,7 @@ async function listerEtudiantsVises(campagneId) {
   return resultat.rows;
 }
 
-// ===================== LECTURE PAR UN ÉTUDIANT (campagnes-et-emails.md §4.2) =====================
+// ===================== LECTURE PAR UN ÉTUDIANT =====================
 
 // Le profil dont dépend ce qu'un étudiant voit : son département, sa filière, son niveau. null si ce n'est pas
 // un étudiant actif.

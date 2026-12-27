@@ -73,10 +73,16 @@ function raisonDeNePasCandidater(ctx, campagne) {
   const stages = [ctx.stage].concat(ctx.stagesPrecedents).filter(function (stage) {
     return stage !== null;
   });
-  const stageNonTermine = stages.some(function (stage) {
-    return stage.statut === "declare" || stage.statut === "en_cours";
+  const stageDeclare = stages.some(function (stage) {
+    return stage.statut === "declare";
   });
-  if (stageNonTermine) {
+  if (stageDeclare) {
+    return "Vous avez déjà déclaré un stage : vous pourrez candidater une fois qu'il sera clôturé.";
+  }
+  const stageEnCours = stages.some(function (stage) {
+    return stage.statut === "en_cours";
+  });
+  if (stageEnCours) {
     return "Vous avez un stage en cours : vous pourrez candidater une fois qu'il sera clôturé.";
   }
   const stageCetteAnnee = stages.some(function (stage) {

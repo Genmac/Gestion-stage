@@ -9,7 +9,7 @@
 import { appelerApi } from '../commun/api.js';
 import { creerElement, creerBouton, creerIcone, viderElement, garderLesElementsDuStage, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerBadge } from './badges.js';
-import { chargerDossiers, garderStagesEnCours, nomEtudiantDuStage, decrireFiliere } from './donnees.js';
+import { chargerDossiers, garderStagesEnCours, dateDuJourADakar, nomEtudiantDuStage, decrireFiliere } from './donnees.js';
 import { afficherAttestations } from './attestation.js';
 
 const NIVEAUX = ['insuffisant', 'passable', 'assez_bien', 'bien', 'tres_bien'];
@@ -232,6 +232,10 @@ formulaire.addEventListener('submit', async function (evenement) {
     missions_realisees: champMissions.value.trim(),
     niveaux: lecture.niveaux,
   };
+  // La note est visible dès l'enregistrement (décidé le 7 décembre) : le maître de stage doit le savoir avant
+  if (!window.confirm('L\'étudiant verra cette note tout de suite, même si son stage n\'est pas terminé. Enregistrer ?')) {
+    return;
+  }
 
   boutonEnregistrer.disabled = true;
   try {
@@ -259,8 +263,13 @@ function creerLigneEvaluation(dossier, evaluation) {
 
   let libelleBouton = 'Évaluer';
   let iconeBouton = 'grade';
-  if (noteStage === null) {
+  // Pendant le stage, rien ne presse : on peut noter, mais la note n'est attendue qu'à la fin
+  const stageFini = dossier.convention !== null && dossier.convention.date_fin <= dateDuJourADakar();
+  if (noteStage === null && stageFini) {
     gauche.appendChild(creerBadge('À saisir', 'attente'));
+  } else if (noteStage === null) {
+    gauche.appendChild(creerBadge('En fin de stage', 'brouillon'));
+    textes.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary', 'Fin du stage le ' + formaterDate(dossier.convention.date_fin)));
   } else {
     gauche.appendChild(creerBadge('Saisie', 'valide'));
     libelleBouton = 'Modifier';

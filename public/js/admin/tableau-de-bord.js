@@ -1,5 +1,5 @@
 // public/js/admin/tableau-de-bord.js
-// L'onglet « Tableau de bord » : les indicateurs de la conception (section 6), en un seul appel
+// L'onglet « Tableau de bord » : les indicateurs, en un seul appel
 // (GET /api/indicateurs). Toujours UNE année universitaire, l'année en cours par défaut (décidé le 12 décembre).
 // La seule alerte : les jalons en retard (date limite passée sans fichier déposé).
 // Changer d'année met aussi à jour les 4 compteurs du haut de la page.
@@ -9,6 +9,7 @@ import { appelerApi } from '../commun/api.js';
 import { creerElement, viderElement, formaterDate, afficherErreur, cacherMessage } from '../commun/outils.js';
 import { LIBELLES_STATUT_CONVENTION, nomComplet } from './badges.js';
 import { afficherCompteurs } from './compteurs.js';
+import { chargerATraiter } from './a-traiter.js';
 
 const filtreAnnee = document.getElementById('filtre-annee');
 const alerte = document.getElementById('alerte-tableau-de-bord');
@@ -72,12 +73,17 @@ function afficherRetards(indicateurs) {
     texte.textContent = 'Aucun jalon en retard.';
     return;
   }
-  texte.textContent = retards.length + ' jalon(s) en retard : rien n\'a été déposé avant la date limite.';
+  texte.textContent = retards.length + ' jalon(s) en retard : la date limite est passée et un dépôt est attendu.';
   for (const jalon of retards) {
+    // « À revoir » : un fichier a bien été déposé, mais l'encadrant attend une nouvelle version
+    let attendu = 'rien n\'a été déposé';
+    if (jalon.statut === 'a_revoir') {
+      attendu = 'nouvelle version attendue';
+    }
     const ligne = creerElement('li', 'px-3 py-2 rounded bg-status-refused-bg flex flex-col');
     ligne.append(
       creerElement('span', 'font-label text-label-md text-status-refused-text', nomComplet(jalon.etudiant_prenom, jalon.etudiant_nom, 'Étudiant')),
-      creerElement('span', 'font-body text-body-sm text-text-secondary', jalon.libelle + ' · date limite ' + formaterDate(jalon.date_limite))
+      creerElement('span', 'font-body text-body-sm text-text-secondary', jalon.libelle + ' · date limite ' + formaterDate(jalon.date_limite) + ' · ' + attendu)
     );
     liste.appendChild(ligne);
   }
@@ -132,7 +138,6 @@ function afficherParOrigine(indicateurs) {
   );
 }
 
-// Indicateurs des campagnes pour l'année et le département sélectionnés
 // Indicateurs des campagnes pour l'année et le département sélectionnés
 function afficherCampagnes(indicateurs) {
   const liste = document.getElementById('liste-indicateurs-campagnes');
@@ -193,6 +198,7 @@ async function charger(annee) {
 
 export async function chargerTableauDeBord() {
   await charger(filtreAnnee.value);
+  await chargerATraiter();
 }
 
 filtreAnnee.addEventListener('change', function () {

@@ -1,5 +1,5 @@
 // src/controllers/indicateurs.js
-// Le tableau de bord de l'admin (conception, section 6) : une seule réponse avec tous les indicateurs
+// Le tableau de bord de l'admin : une seule réponse avec tous les indicateurs
 // d'une année universitaire. L'admin d'un département voit les stages de son département ;
 // l'administration générale (« ALL ») voit toute l'école.
 
@@ -96,4 +96,33 @@ async function lire(req, res, next) {
   }
 }
 
-module.exports = { lire };
+// GET /api/indicateurs/a-traiter?departement_id=2
+// Ce qui attend l'administration, pour la carte « À traiter » du tableau de bord (décidé le 27 décembre).
+async function lireATraiter(req, res, next) {
+  try {
+    const choix = await choisirDepartementDuFiltre(req.utilisateur, req.query.departement_id);
+    if (choix.message !== undefined) {
+      return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: choix.message } });
+    }
+    const departementId = choix.departementId;
+    const conventions = await indicateursService.compterConventionsATraiter(departementId);
+
+    return res.json({
+      success: true,
+      data: {
+        stages_sans_encadrant: await indicateursService.listerStagesSansEncadrant(departementId),
+        stages_sans_maitre_de_stage: await indicateursService.listerStagesSansMaitreDeStage(departementId),
+        conventions_a_generer: conventions.a_generer,
+        scans_a_verifier: conventions.scans_a_verifier,
+        attestations_a_valider: await indicateursService.compterAttestationsAValider(departementId),
+        entreprises_a_valider: await indicateursService.compterEntreprisesAValider(),
+        soutenances_a_planifier: await indicateursService.compterSoutenancesAPlanifier(departementId),
+        stages_a_cloturer: await indicateursService.listerStagesACloturer(departementId),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { lire, lireATraiter };

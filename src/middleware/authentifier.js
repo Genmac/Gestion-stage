@@ -2,7 +2,7 @@
 // authentifier : vérifie le jeton, recharge l'utilisateur en base et le range dans req.utilisateur.
 // exigerRole   : laisse passer seulement certains rôles.
 // L'admin « ALL » (toute l'école) CONSULTE seulement, sauf pour les comptes : la règle est ici, dans authentifier,
-// pour qu'aucune route ne puisse l'oublier (décidé le 12 décembre, conception.md §11 point 14).
+// pour qu'aucune route ne puisse l'oublier (décidé le 12 décembre).
 // Ordre sur une route protégée : authentifier, puis exigerRole(...) si besoin.
 
 const jwt = require('jsonwebtoken');

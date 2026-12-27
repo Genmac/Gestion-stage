@@ -326,7 +326,7 @@
           </div>
         </section>
 
-        <!-- Onglets : data-onglet ET id="onglet-…" (noms fixés par les consignes : les notifications s'en servent) -->
+        <!-- Onglets : data-onglet ET id="onglet-…" (noms fixés : les notifications s'en servent) -->
         <section class="flex flex-col gap-6">
           <div
             role="tablist"
@@ -718,6 +718,31 @@
               </div>
             </div>
 
+            <!-- Où en est la convention quand elle attend quelqu'un d'autre (rempli par convention.js) -->
+            <p
+              id="convention-attente"
+              class="hidden px-4 py-3 rounded bg-status-pending-bg border border-status-pending text-status-pending-text font-body text-body-md"
+            ></p>
+
+            <!-- Le chemin de la signature : visible seulement quand le PDF est prêt (statut « générée ») -->
+            <div
+              id="convention-signature"
+              class="hidden px-6 py-4 rounded-lg bg-primary-tint border border-primary-soft font-body text-body-md text-text-primary flex flex-col gap-2"
+            >
+              <h3 class="font-headline text-headline-sm text-primary-dark">
+                Votre convention est prête à être signée
+              </h3>
+              <ol class="list-decimal pl-5 flex flex-col gap-1">
+                <li>Téléchargez le PDF et imprimez-le.</li>
+                <li>
+                  Signez-le et faites-le signer par toutes les personnes
+                  indiquées sur le document.
+                </li>
+                <li>Scannez le document signé (PDF ou photo lisible).</li>
+                <li>Déposez le scan ici : l'administration le vérifiera.</li>
+              </ol>
+            </div>
+
             <div
               id="convention-detail"
               class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6"
@@ -996,6 +1021,7 @@
                 <input
                   id="declarer-recherche"
                   type="text"
+                  data-sans-confirmation
                   placeholder="Rechercher une entreprise…"
                   class="w-full pl-9 pr-3 py-2.5 rounded border border-border-strong font-body text-body-md text-text-primary focus:border-primary focus:ring-1 focus:ring-primary"
                 />
@@ -1006,6 +1032,15 @@
               >
                 <option value="">Choisir une entreprise</option>
               </select>
+              <!-- Affiché par obtenir-stage.js quand la recherche ne donne rien -->
+              <p
+                id="declarer-aucune-entreprise"
+                class="hidden font-body text-body-sm text-status-pending-text"
+              >
+                Aucune entreprise ne correspond. Vérifiez l'orthographe, ou
+                cliquez sur « Mon entreprise n'est pas dans la liste » pour la
+                proposer.
+              </p>
             </div>
 
             <!-- L'année précédente ou celle en cours, sans valeur par défaut (remplie par obtenir-stage.js) -->
@@ -2246,6 +2281,7 @@
             <input
               id="entreprises-recherche"
               type="search"
+              data-sans-confirmation
               placeholder="Rechercher une entreprise…"
               class="w-full px-3.5 py-2 rounded border border-border-strong font-body text-body-md"
             />

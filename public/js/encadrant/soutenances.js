@@ -8,7 +8,7 @@
 // PUT /soutenances/:id/realiser, PUT /soutenances/:id/annuler-realisation.
 
 import { appelerApi } from '../commun/api.js';
-import { creerElement, creerBouton, creerIcone, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
+import { creerElement, creerBouton, creerIcone, viderElement, formaterDate, afficherErreur, afficherSucces, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerJurySoutenance, calculerMention } from '../commun/soutenance.js';
 import { creerCarteResultatJury } from '../commun/notes.js';
 import { creerBadge } from './badges.js';
@@ -92,6 +92,53 @@ function afficherNotesASaisir(stages) {
   }
 }
 
+// ===================== LES SOUTENANCES PASSÉES À CONFIRMER =====================
+// Sans cette liste, l'encadrant ne sait pas qu'il doit d'abord marquer la soutenance réalisée :
+// « Notes du jury à saisir » reste vide et le dossier est bloqué (test utilisateur du 27 décembre).
+
+function estAConfirmer(soutenance) {
+  return soutenance.statut === 'planifiee'
+    && soutenance.stage_statut !== 'cloture'
+    && soutenance.date <= dateDuJourADakar();
+}
+
+async function marquerRealisee(soutenance, bouton) {
+  bouton.disabled = true;
+  try {
+    await appelerApi('PUT', '/soutenances/' + soutenance.id + '/realiser', {});
+  } catch (err) {
+    afficherErreur(alerteListe, err.message);
+    bouton.disabled = false;
+    return;
+  }
+  await chargerSoutenances();
+  afficherSucces(alerteListe, 'Soutenance marquée réalisée (' + nomEtudiant(soutenance) + '). Vous pouvez maintenant saisir la note du jury.');
+}
+
+function creerLigneAConfirmer(soutenance) {
+  const ligne = creerElement('div', 'px-6 py-4 flex flex-wrap items-center justify-between gap-4');
+  const textes = creerElement('div');
+  textes.appendChild(creerElement('p', 'font-label text-label-lg text-text-primary', nomEtudiant(soutenance) + ' — ' + soutenance.entreprise));
+  const quand = 'Prévue le ' + formaterDate(soutenance.date) + ' à ' + soutenance.heure_debut + ' · ' + soutenance.salle;
+  textes.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary tabular-nums', quand));
+  ligne.appendChild(textes);
+  const bouton = creerBoutonLigne('Marquer réalisée', 'task_alt', function () {
+    marquerRealisee(soutenance, bouton);
+  });
+  ligne.appendChild(bouton);
+  return ligne;
+}
+
+function afficherSoutenancesAConfirmer(soutenances) {
+  const liste = document.getElementById('liste-soutenances-a-confirmer');
+  const aConfirmer = soutenances.filter(estAConfirmer);
+  document.getElementById('bloc-soutenances-a-confirmer').classList.toggle('hidden', aConfirmer.length === 0);
+  viderElement(liste);
+  for (const soutenance of aConfirmer) {
+    liste.appendChild(creerLigneAConfirmer(soutenance));
+  }
+}
+
 // ===================== LES SOUTENANCES =====================
 
 // Toute la ligne s'ouvre d'un clic (ou de la touche Entrée), comme les jalons
@@ -144,6 +191,7 @@ export async function chargerSoutenances() {
     const stages = await appelerApi('GET', '/evaluations/a-traiter');
     afficherNotesASaisir(stages);
     const soutenances = await appelerApi('GET', '/soutenances');
+    afficherSoutenancesAConfirmer(soutenances);
     afficherSoutenances(soutenances);
   } catch (err) {
     afficherErreur(alerteListe, err.message);
@@ -322,6 +370,8 @@ async function enregistrerNote(evenement) {
 
   fermerFenetre('fenetre-note-jury');
   await chargerSoutenances();
+  // Après le rechargement, qui efface l'ancien message
+  afficherSucces(alerteListe, 'Note du jury enregistrée. L\'étudiant et le maître de stage la voient. Vous pouvez la modifier jusqu\'à la clôture du stage.');
 }
 
 formulaireNote.addEventListener('submit', enregistrerNote);

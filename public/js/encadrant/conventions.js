@@ -4,7 +4,7 @@
 // Routes : GET /conventions/a-traiter, GET /conventions/:id, POST /conventions/:id/valider, POST /conventions/:id/corriger.
 
 import { appelerApi } from '../commun/api.js';
-import { creerElement, creerBouton, viderElement, formaterDate, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre, raccourcirListe } from '../commun/outils.js';
+import { creerElement, creerBouton, viderElement, formaterDate, afficherErreur, afficherSucces, cacherMessage, ouvrirFenetre, fermerFenetre, raccourcirListe } from '../commun/outils.js';
 import { creerBadge } from './badges.js';
 
 const listeConventions = document.getElementById('liste-conventions');
@@ -76,7 +76,11 @@ export const LIBELLES_STATUTS = {
 };
 
 export function formaterGratification(montant) {
-  if (montant === null || montant === undefined || montant === 0) {
+  // Vide : pas encore renseignée ; 0 : il n'y en a pas
+  if (montant === null || montant === undefined) {
+    return 'Non renseignée';
+  }
+  if (montant === 0) {
     return 'Aucune gratification';
   }
   return montant.toLocaleString('fr-FR') + ' FCFA';
@@ -224,6 +228,11 @@ async function decider(action) {
 
   fermerFenetre('fenetre-valider-convention');
   await chargerConventions();
+  if (action === 'valider') {
+    afficherSucces(alerteListe, 'Convention validée. L\'administration prépare maintenant le PDF à faire signer.');
+  } else {
+    afficherSucces(alerteListe, 'Demande de correction envoyée à l\'étudiant.');
+  }
 }
 
 boutonValider.addEventListener('click', function () {

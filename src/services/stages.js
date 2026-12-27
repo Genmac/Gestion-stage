@@ -459,7 +459,7 @@ async function rattacherMaitreStageAuStage(
 
 // Annule le stage. Ici le statut CHANGE : ancien_statut vaut 'declare' ou 'en_cours' selon le cas.
 // On ne touche pas à la convention : un stage annulé suffit à tout bloquer.
-// Mais une soutenance planifiée est annulée dans la même transaction (conception 4.5) :
+// Mais une soutenance planifiée est annulée dans la même transaction :
 // sinon elle continuerait d'occuper sa salle.
 async function annulerStage(stageId, statutActuel, motif, auteurId) {
   const client = await db.getTransactionClient();

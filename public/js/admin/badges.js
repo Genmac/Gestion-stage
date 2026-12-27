@@ -93,6 +93,56 @@ export function creerBadgeStatutConvention(statut) {
   return creerBadge(texte, 'attente');
 }
 
+// ===================== L'historique, en phrases =====================
+
+const PHRASES_HISTORIQUE = {
+  stage: { declare: 'Stage déclaré', en_cours: 'Stage commencé', cloture: 'Stage clôturé', annule: 'Stage annulé' },
+  convention: {
+    brouillon: 'Convention : brouillon créé',
+    soumise: 'Convention envoyée au maître de stage',
+    a_corriger: 'Convention à corriger',
+    confirmee: 'Convention confirmée par le maître de stage',
+    validee_encadrant: 'Convention validée par l\'encadrant',
+    generee: 'Convention générée (PDF)',
+    signee: 'Convention signée déposée',
+    validee: 'Convention signée validée',
+    refusee: 'Convention refusée',
+  },
+  jalon: {
+    a_faire: 'Document à déposer',
+    depose: 'Document déposé',
+    valide: 'Document validé',
+    a_revoir: 'Document à revoir',
+    supprime: 'Jalon supprimé',
+  },
+  visite: { planifiee: 'Visite planifiée', realisee: 'Visite réalisée', annulee: 'Visite annulée' },
+  soutenance: { planifiee: 'Soutenance planifiée', realisee: 'Soutenance réalisée', annulee: 'Soutenance annulée' },
+  evaluation: { saisie: 'Note saisie', modifiee: 'Note modifiée' },
+};
+
+// Une ligne de l'historique en français : « Convention envoyée au maître de stage »
+// au lieu de « convention : brouillon → soumise ». Le commentaire et l'auteur s'affichent à côté.
+export function decrireHistorique(ligne) {
+  // Le statut ne change pas : une affectation, un fichier retiré, une date déplacée (le commentaire dit quoi)
+  if (ligne.ancien_statut === ligne.nouveau_statut) {
+    return 'Dossier modifié';
+  }
+  // Les retours en arrière : le nouveau statut seul ferait croire à une première fois
+  if (ligne.objet === 'convention' && ligne.ancien_statut === 'signee' && ligne.nouveau_statut === 'generee') {
+    return 'Scan signé refusé : un nouveau scan est attendu';
+  }
+  if (ligne.objet === 'stage' && ligne.ancien_statut === 'cloture') {
+    return 'Clôture annulée';
+  }
+  if (ligne.objet === 'stage' && ligne.ancien_statut === 'annule') {
+    return 'Stage rouvert';
+  }
+  if (ligne.objet === 'soutenance' && ligne.ancien_statut === 'realisee') {
+    return 'Soutenance remise « planifiée »';
+  }
+  return PHRASES_HISTORIQUE[ligne.objet][ligne.nouveau_statut] || ligne.nouveau_statut;
+}
+
 // Le statut d'un jalon. « en_retard » est calculé par le serveur.
 export function creerBadgeJalon(jalon) {
   if (jalon.en_retard === true && jalon.statut === 'a_faire') {

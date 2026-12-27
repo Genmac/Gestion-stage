@@ -5,7 +5,7 @@
 // La case « Je confirme l'exactitude de ces informations » est une aide dans la page : le serveur ne la contrôle pas.
 
 import { appelerApi } from '../commun/api.js';
-import { creerElement, creerBouton, viderElement, formaterDate, decrireLieu, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
+import { creerElement, creerBouton, viderElement, formaterDate, decrireLieu, afficherErreur, afficherSucces, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerBadge, afficherCompteurOnglet } from './badges.js';
 
 const listeConventions = document.getElementById('liste-conventions');
@@ -37,7 +37,11 @@ function nomComplet(personne) {
 
 // Exportée : le tiroir « Dossier stagiaire » (stagiaires.js) l'affiche aussi
 export function formaterGratification(montant) {
-  if (montant === null || montant === undefined || montant === 0) {
+  // Vide : pas encore renseignée ; 0 : il n'y en a pas
+  if (montant === null || montant === undefined) {
+    return 'Non renseignée';
+  }
+  if (montant === 0) {
     return 'Aucune gratification';
   }
   return montant.toLocaleString('fr-FR') + ' FCFA / mois';
@@ -154,11 +158,29 @@ function verrouillerBoutons(verrouille) {
   boutonCorriger.disabled = verrouille;
 }
 
+// Dire ce qui s'est passé et qui agit ensuite. La fenêtre s'ouvre depuis deux onglets :
+// le message va dans celui qui est affiché.
+// convention : celle renvoyée par le serveur après la décision (elle dit si un encadrant est affecté).
+function annoncerDecision(action, convention) {
+  let zone = alerteListe;
+  if (document.getElementById('onglet-conventions').classList.contains('hidden')) {
+    zone = document.getElementById('alerte-stagiaires');
+  }
+  if (action === 'confirmer' && convention.encadrant === null) {
+    afficherSucces(zone, 'Convention confirmée. L\'école doit maintenant affecter un encadrant, qui la validera : vous n\'avez plus rien à faire pour l\'instant.');
+  } else if (action === 'confirmer') {
+    afficherSucces(zone, 'Convention confirmée. L\'encadrant de l\'école doit maintenant la valider : vous n\'avez plus rien à faire pour l\'instant.');
+  } else {
+    afficherSucces(zone, 'Demande de correction envoyée. L\'étudiant corrige sa convention, puis elle revient vers vous.');
+  }
+}
+
 async function envoyerDecision(action, corps) {
   cacherMessage(alerteFenetre);
   verrouillerBoutons(true);
+  let convention;
   try {
-    await appelerApi('POST', '/conventions/' + conventionOuverteId + '/' + action, corps);
+    convention = await appelerApi('POST', '/conventions/' + conventionOuverteId + '/' + action, corps);
   } catch (err) {
     afficherErreur(alerteFenetre, err.message);
     verrouillerBoutons(false);
@@ -167,6 +189,7 @@ async function envoyerDecision(action, corps) {
   verrouillerBoutons(false);
   fermerFenetre('fenetre-confirmer-convention');
   await apresDecision();
+  annoncerDecision(action, convention);
 }
 
 caseConfirmation.addEventListener('change', function () {

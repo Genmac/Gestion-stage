@@ -5,10 +5,13 @@
 
 -- Nettoyage des anciennes tables si elles existent
 -- dans l'ordre inverse de la création
+DROP TABLE IF EXISTS envois_cv_candidatures CASCADE;
+DROP TABLE IF EXISTS envois_cv CASCADE;
 DROP TABLE IF EXISTS candidatures CASCADE;
 DROP TABLE IF EXISTS reinitialisations_mot_de_passe CASCADE;
 DROP TABLE IF EXISTS notifications CASCADE;
 DROP TABLE IF EXISTS historique CASCADE;
+DROP TABLE IF EXISTS membres_jury CASCADE;
 DROP TABLE IF EXISTS soutenances CASCADE;
 DROP TABLE IF EXISTS salles CASCADE;
 DROP TABLE IF EXISTS evaluation_niveaux CASCADE;
@@ -208,7 +211,7 @@ CREATE TABLE candidatures (
     cv_mime_type VARCHAR(100) NOT NULL,
     cv_taille INT NOT NULL CHECK (cv_taille > 0),
     -- La lettre de motivation (PDF), facultative, seulement pour une offre (décidé le 21 décembre) :
-    -- l'admin l'envoie à l'entreprise avec le CV, hors plateforme. Les quatre colonnes sont vides ensemble.
+    -- elle part à l'entreprise avec le CV. Les quatre colonnes sont vides ensemble.
     lettre_nom_original VARCHAR(255),
     lettre_chemin VARCHAR(500),
     lettre_mime_type VARCHAR(100),
@@ -228,6 +231,27 @@ CREATE UNIQUE INDEX uq_candidature_active ON candidatures (campagne_id, etudiant
 
 CREATE INDEX idx_candidatures_campagne_id ON candidatures(campagne_id);
 CREATE INDEX idx_candidatures_etudiant_id ON candidatures(etudiant_id);
+
+-- 7 ter. Table Envois CV : un e-mail envoyé à une entreprise, avec des CV en pièces jointes (décidé le 27 décembre).
+-- Seulement les e-mails vraiment partis : l'admin voit à qui il a déjà écrit.
+CREATE TABLE envois_cv (
+    id SERIAL PRIMARY KEY,
+    campagne_id INT NOT NULL REFERENCES campagnes(id) ON DELETE CASCADE,
+    destinataire VARCHAR(255) NOT NULL,   -- une seule adresse, saisie par l'admin (pas forcément une entreprise inscrite)
+    objet VARCHAR(150) NOT NULL,
+    texte TEXT NOT NULL,
+    envoye_par INT REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_envois_cv_campagne_id ON envois_cv(campagne_id);
+
+-- 7 quater. Table Envois CV candidatures : les CV joints à chaque e-mail (un CV peut partir à plusieurs entreprises)
+CREATE TABLE envois_cv_candidatures (
+    envoi_id INT NOT NULL REFERENCES envois_cv(id) ON DELETE CASCADE,
+    candidature_id INT NOT NULL REFERENCES candidatures(id) ON DELETE CASCADE,
+    PRIMARY KEY (envoi_id, candidature_id)
+);
 
 -- 8. Table Conventions (une par stage)
 CREATE TABLE conventions (
@@ -365,16 +389,27 @@ CREATE TABLE soutenances (
     heure_debut TIME NOT NULL,
     heure_fin TIME NOT NULL CHECK (heure_fin > heure_debut),
     salle_id INT NOT NULL REFERENCES salles(id) ON DELETE RESTRICT,
-    -- Le jury (12 décembre) : président et rapporteur saisis par l'admin, sans compte sur la plateforme.
-    -- L'encadrant et le maître de stage font aussi partie du jury : on les connaît déjà par le stage.
-    president_nom VARCHAR(150) NOT NULL,
-    rapporteur_nom VARCHAR(150) NOT NULL,
     statut VARCHAR(20) NOT NULL DEFAULT 'planifiee' CHECK (statut IN ('planifiee', 'realisee', 'annulee')),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Sert à la recherche de conflits : « même jour, même salle »
 CREATE INDEX idx_soutenances_date_salle ON soutenances(date, salle_id);
+
+-- 16 bis. Table Membres du jury (27 décembre) : leur nombre n'est pas fixe, donc une ligne par personne.
+-- Des noms saisis par l'admin, sans compte sur la plateforme. L'encadrant et le maître de stage font aussi
+-- partie du jury, mais on les connaît déjà par le stage : ils ne sont pas dans cette table.
+-- « Exactement un président, au moins un rapporteur » est vérifié par le serveur (controllers/soutenances.js).
+CREATE TABLE membres_jury (
+    id SERIAL PRIMARY KEY,                              -- donne aussi l'ordre de saisie
+    soutenance_id INT NOT NULL REFERENCES soutenances(id) ON DELETE CASCADE,
+    nom VARCHAR(150) NOT NULL,
+    qualite VARCHAR(20) NOT NULL CHECK (qualite IN ('president', 'rapporteur', 'examinateur', 'invite'))
+);
+
+-- La base refuse un deuxième président pour la même soutenance
+CREATE UNIQUE INDEX idx_membres_jury_un_president ON membres_jury(soutenance_id) WHERE qualite = 'president';
+CREATE INDEX idx_membres_jury_soutenance ON membres_jury(soutenance_id);
 
 -- ===================== TRAÇABILITÉ ET NOTIFICATIONS =====================
 

@@ -7,7 +7,8 @@
 
 import { appelerApi } from '../commun/api.js';
 import { creerElement, viderElement, formaterDate, formaterDateHeure, decrireLieu, ouvrirFenetre, fermerFenetre, cacherMessage, afficherErreur, raccourcirListe } from '../commun/outils.js';
-import { creerBadgeStatutStage, creerBadgeStatutConvention, creerPetitBouton, nomComplet } from './badges.js';
+import { creerBadgeStatutStage, creerBadgeStatutConvention, creerPetitBouton, nomComplet, decrireHistorique } from './badges.js';
+import { ouvrirApercu } from '../commun/apercu.js';
 import { peutEcrire } from './etat.js';
 import { demanderConfirmation } from './confirmation.js';
 import { ouvrirConvention, ouvrirContenuConvention } from './conventions.js';
@@ -53,6 +54,27 @@ function creerBoutonMaitreStage(dossier) {
   return creerPetitBouton('Rattacher un compte', 'link', 'secondaire', () => ouvrirChoixMaitreStage(dossier));
 }
 
+// La preuve déposée à la déclaration : l'admin doit pouvoir la vérifier sans attendre la convention
+function creerLignePreuve(dossier) {
+  const preuve = dossier.documents.find((piece) => piece.type === 'preuve_acceptation');
+  if (preuve === undefined) {
+    return creerLigne('Preuve d\'acceptation', 'aucune');
+  }
+  return creerLigne('Preuve d\'acceptation', preuve.nom_original, creerPetitBouton('Voir', 'visibility', 'secondaire', function () {
+    ouvrirApercu(preuve.id, preuve.nom_original);
+  }));
+}
+
+// Sans compte de maître de stage, l'étudiant est bloqué : on dit à l'admin quoi faire, dans l'ordre
+function creerAideCompteMaitreStage() {
+  return creerElement('p', 'px-3 py-2 rounded bg-status-pending-bg text-status-pending-text font-body text-body-sm',
+    'L\'étudiant ne peut pas envoyer sa convention tant que son maître de stage n\'a pas de compte. '
+    + '1. Validez l\'entreprise si elle est nouvelle (onglet « Entreprises »). '
+    + '2. Créez le compte du maître de stage (onglet « Utilisateurs »). '
+    + '3. Revenez ici : « Rattacher un compte ». '
+    + '4. L\'étudiant envoie sa convention.');
+}
+
 function libelleOrigine(origine) {
   const libelles = {
     individuelle: 'Recherche individuelle',
@@ -77,9 +99,13 @@ function afficherInformations(dossier) {
     creerLigne('Formation', [etudiant.filiere, etudiant.niveau, etudiant.departement].filter(Boolean).join(' · ')),
     creerLigne('Entreprise', dossier.entreprise.raison_sociale + ' · ' + decrireLieu(dossier.entreprise.ville, dossier.entreprise.pays)),
     creerLigne('Poste', dossier.poste + ' · accepté le ' + formaterDate(dossier.date_acceptation)),
+    creerLignePreuve(dossier),
     creerLigne('Encadrant', encadrant, creerBoutonEncadrant(dossier)),
     creerLigne('Maître de stage', nomMaitre, creerBoutonMaitreStage(dossier))
   );
+  if (!maitre.a_un_compte && dossier.statut === 'declare' && peutEcrire()) {
+    zoneInformations.appendChild(creerAideCompteMaitreStage());
+  }
   if (dossier.motif_annulation) {
     zoneInformations.appendChild(creerLigne('Motif de l\'annulation', dossier.motif_annulation));
   }
@@ -111,8 +137,7 @@ function afficherHistorique(lignes) {
   }
   for (const ligne of lignes) {
     const bloc = creerElement('div', 'border-l-2 border-border-subtle pl-3 flex flex-col gap-0.5');
-    const changement = ligne.objet + ' : ' + (ligne.ancien_statut || '—') + ' → ' + ligne.nouveau_statut;
-    bloc.appendChild(creerElement('p', 'font-label text-label-md text-text-primary', changement));
+    bloc.appendChild(creerElement('p', 'font-label text-label-md text-text-primary', decrireHistorique(ligne)));
     bloc.appendChild(creerElement('p', 'font-body text-body-sm text-text-secondary',
       formaterDateHeure(ligne.fait_le) + ' · ' + nomComplet(ligne.fait_par_prenom, ligne.fait_par_nom, 'Système')));
     if (ligne.commentaire) {

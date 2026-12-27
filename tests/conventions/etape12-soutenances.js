@@ -7,7 +7,7 @@
 //   soutenance 2 : stage 11, réalisée (stage clôturé), Salle A101
 //   stage 9 (Cheikh Faye) : en cours, mais pas planifiable tant que son rapport final n'est pas validé :
 //   preparerStage9 le règle en SQL. (La note de rapport n'existe plus depuis le 12 décembre.)
-// Chaque planification envoie aussi le jury : le président et le rapporteur.
+// Chaque planification envoie aussi le jury : une liste de membres (nom, qualité).
 // Comptes : adminInformatique (11), adminGestion (20), adminTous (1), mamadou (encadrant 2),
 // lamine (maître de stage 8), ndeye (maître de stage 9), awa (4), cheikh (3).
 
@@ -16,6 +16,10 @@ const assert = require('node:assert/strict');
 const aide = require('./aide');
 
 // ===================== PETITES FONCTIONS DE CE FICHIER =====================
+
+const PRESIDENT = { nom: 'Pr Abdou Karim Ndoye', qualite: 'president' };
+const RAPPORTEUR = { nom: 'Dr Coumba Sarr', qualite: 'rapporteur' };
+const JURY = [PRESIDENT, RAPPORTEUR];
 
 // La date d'aujourd'hui + N jours, vue par la base ('AAAA-MM-JJ').
 async function dateDans(jours) {
@@ -47,7 +51,7 @@ async function preparerStage9() {
 function corpsPlanification(date, surcharge) {
   const corps = {
     stage_id: 9, date: date, heure_debut: '10:00', heure_fin: '11:00', salle_id: 1,
-    president_nom: 'Pr Abdou Karim Ndoye', rapporteur_nom: 'Dr Coumba Sarr',
+    jury: JURY,
   };
   return Object.assign(corps, surcharge);
 }
@@ -56,7 +60,7 @@ function corpsPlanification(date, surcharge) {
 function corpsModification(date, surcharge) {
   const corps = {
     date: date, heure_debut: '10:00', heure_fin: '11:00', salle_id: 1,
-    president_nom: 'Pr Abdou Karim Ndoye', rapporteur_nom: 'Dr Coumba Sarr',
+    jury: JURY,
   };
   return Object.assign(corps, surcharge);
 }
@@ -293,21 +297,26 @@ describe('Étape 12e : planifier, la vérification des champs', () => {
     }
   });
 
-  it('jury : président ou rapporteur absent, vide, pas du texte ou trop long : 400', async () => {
+  it('jury : pas exactement un président, aucun rapporteur, nom ou qualité invalide, trop de membres : 400', async () => {
     const date = await dateDans(14);
     const corpsInvalides = [
-      { president_nom: undefined },
-      { president_nom: '   ' },
-      { president_nom: 42 },
-      { president_nom: 'x'.repeat(151) },
-      { rapporteur_nom: undefined },
-      { rapporteur_nom: '' },
-      { rapporteur_nom: ['Dr Sarr'] },
+      { jury: undefined },
+      { jury: 'Pr Ndoye' },
+      { jury: [] },
+      { jury: [RAPPORTEUR] },
+      { jury: [PRESIDENT, PRESIDENT, RAPPORTEUR] },
+      { jury: [PRESIDENT] },
+      { jury: [PRESIDENT, RAPPORTEUR, null] },
+      { jury: [PRESIDENT, RAPPORTEUR, { nom: '   ', qualite: 'invite' }] },
+      { jury: [PRESIDENT, RAPPORTEUR, { nom: 42, qualite: 'invite' }] },
+      { jury: [PRESIDENT, RAPPORTEUR, { nom: 'x'.repeat(151), qualite: 'invite' }] },
+      { jury: [PRESIDENT, RAPPORTEUR, { nom: 'Dr Fall', qualite: 'visiteur' }] },
+      { jury: [PRESIDENT, ...Array(20).fill(RAPPORTEUR)] },
     ];
     for (const surcharge of corpsInvalides) {
       const reponse = await aide.appeler('POST', '/api/soutenances', 'adminInformatique', corpsPlanification(date, surcharge));
       aide.verifierRefus(reponse, 400);
-      assert.match(reponse.json.error.message, /président|rapporteur/);
+      assert.match(reponse.json.error.message, /jury/);
     }
     assert.equal(await compterSoutenancesDuStage(9), 0);
   });
@@ -430,9 +439,8 @@ describe('Étape 12g : planifier, le succès', () => {
     assert.equal(soutenance.heure_fin, '15:30');
     assert.equal(soutenance.salle, 'Salle A102');
     assert.equal(soutenance.etudiant_nom, 'Faye');
-    // le jury : président et rapporteur saisis, encadrant et maître de stage lus par le stage
-    assert.equal(soutenance.president_nom, 'Pr Abdou Karim Ndoye');
-    assert.equal(soutenance.rapporteur_nom, 'Dr Coumba Sarr');
+    // le jury : les membres saisis, puis l'encadrant et le maître de stage lus par le stage
+    assert.deepEqual(soutenance.jury, JURY);
     assert.equal(soutenance.encadrant_nom, 'Mamadou Diagne');
     assert.equal(soutenance.maitre_stage_nom, 'Lamine Thiam');
 
@@ -549,14 +557,27 @@ describe('Étape 12i : modifier (PUT /api/soutenances/:id)', () => {
 
   it('l\'admin Informatique modifie la soutenance 1 : 200, historique, étudiant et encadrant prévenus', async () => {
     const date = await dateDans(10);
+    const nouveauJury = [
+      PRESIDENT,
+      { nom: '  Dr Mame Fall  ', qualite: 'rapporteur' },
+      { nom: 'Dr Aliou Ba', qualite: 'rapporteur' },
+      { nom: 'Mme Ndiaye', qualite: 'examinateur' },
+      { nom: 'M. Lo', qualite: 'invite' },
+    ];
     const reponse = await aide.appeler('PUT', '/api/soutenances/1', 'adminInformatique',
-      corpsModification(date, { heure_debut: '11:00', heure_fin: '12:00', salle_id: 2, rapporteur_nom: '  Dr Mame Fall  ' }));
+      corpsModification(date, { heure_debut: '11:00', heure_fin: '12:00', salle_id: 2, jury: nouveauJury }));
     aide.verifierSucces(reponse, 200);
     assert.equal(reponse.json.data.date, date);
     assert.equal(reponse.json.data.heure_debut, '11:00');
     assert.equal(reponse.json.data.salle, 'Salle A102');
     assert.equal(reponse.json.data.statut, 'planifiee');
-    assert.equal(reponse.json.data.rapporteur_nom, 'Dr Mame Fall');   // le jury se modifie aussi
+    // le nouveau jury remplace l'ancien en entier : cinq membres, deux rapporteurs, noms sans espaces autour
+    nouveauJury[1].nom = 'Dr Mame Fall';
+    assert.deepEqual(reponse.json.data.jury, nouveauJury);
+
+    // l'étudiante voit le même jury dans sa liste
+    const liste = await aide.appeler('GET', '/api/soutenances', 'awa');
+    assert.deepEqual(liste.json.data[0].jury, nouveauJury);
 
     const ligne = await derniereLigneHistoriqueSoutenance(1);
     assert.equal(ligne.ancien_statut, 'planifiee');
@@ -582,8 +603,8 @@ describe('Étape 12j : modifier, le conflit de salle', () => {
     // Le stage 9 a une soutenance à côté de celle d'Awa : même jour (J+7), même salle, 10 h-11 h
     await preparerStage9();
     await aide.interrogerBase(
-      `INSERT INTO soutenances (stage_id, date, heure_debut, heure_fin, salle_id, president_nom, rapporteur_nom)
-       VALUES (9, CURRENT_DATE + 7, '10:00', '11:00', 1, 'Pr Ndoye', 'Dr Sarr')`
+      `INSERT INTO soutenances (stage_id, date, heure_debut, heure_fin, salle_id)
+       VALUES (9, CURRENT_DATE + 7, '10:00', '11:00', 1)`
     );
   });
 
@@ -662,11 +683,11 @@ describe('Étape 12k : annuler (PUT /:id/annuler) puis replanifier', () => {
   it('on replanifie le stage 10 : la ligne annulée est RÉUTILISÉE (même id, 201), l\'historique garde la trace', async () => {
     const jourPris = await dateDeLaSoutenance1();
     const reponse = await aide.appeler('POST', '/api/soutenances', 'adminInformatique',
-      corpsPlanification(jourPris, { stage_id: 10, heure_debut: '09:00', heure_fin: '10:00', president_nom: 'Pr Aïda Diallo' }));
+      corpsPlanification(jourPris, { stage_id: 10, heure_debut: '09:00', heure_fin: '10:00', jury: [{ nom: 'Pr Aïda Diallo', qualite: 'president' }, RAPPORTEUR] }));
     aide.verifierSucces(reponse, 201);
     assert.equal(reponse.json.data.id, 1);
     assert.equal(reponse.json.data.statut, 'planifiee');
-    assert.equal(reponse.json.data.president_nom, 'Pr Aïda Diallo');   // le nouveau jury remplace l'ancien
+    assert.deepEqual(reponse.json.data.jury, [{ nom: 'Pr Aïda Diallo', qualite: 'president' }, RAPPORTEUR]);   // le nouveau jury remplace l'ancien
     assert.equal(await compterSoutenancesDuStage(10), 1);
 
     const ligne = await derniereLigneHistoriqueSoutenance(1);

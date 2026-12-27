@@ -1,4 +1,4 @@
-// Requêtes SQL des jalons : lecture, ajout, changement de date, dépôt d'un fichier, décision de l'encadrant.
+// Requêtes SQL des jalons : lecture, ajout, modification, suppression, dépôt d'un fichier, décision de l'encadrant.
 // Le service ne vérifie aucun droit : le contrôleur l'a déjà fait (voir services/acces.js).
 // « En retard » n'est pas un statut en base : on le calcule dans la requête (date_limite dépassée et jalon non validé).
 
@@ -175,6 +175,68 @@ async function changerDateLimite(jalonId, dateLimite) {
   return resultat.rowCount > 0;
 }
 
+// Change le libellé et la date limite d'un jalon ajouté (type « autre »).
+// Le rappel « échéance proche » déjà envoyé n'est oublié que si la date change : un simple changement
+// de nom ne doit pas renvoyer un rappel. (Dans SET, « date_limite = $3 » compare avec l'ANCIENNE date.)
+// Un jalon validé ne change plus : rowCount vaut 0, on renvoie false.
+async function modifierJalon(jalonId, libelle, dateLimite) {
+  const resultat = await db.query(
+    `UPDATE jalons
+     SET libelle = $2,
+         date_limite = $3,
+         rappel_envoye = (rappel_envoye AND date_limite = $3)
+     WHERE id = $1 AND type = 'autre' AND statut <> 'valide'`,
+    [jalonId, libelle, dateLimite],
+  );
+  return resultat.rowCount > 0;
+}
+
+// Vrai si au moins un fichier est déposé sur ce jalon (même une ancienne version)
+async function jalonADesDocuments(jalonId) {
+  const resultat = await db.query(
+    `SELECT id FROM documents WHERE jalon_id = $1 LIMIT 1`,
+    [jalonId],
+  );
+  return resultat.rows.length > 0;
+}
+
+// Supprime un jalon ajouté (type « autre »). La ligne d'historique garde la trace de son nom.
+// « AND statut = $2 » : si l'étudiant dépose un fichier au même moment, le statut a changé,
+// rien n'est supprimé et on renvoie false (409).
+async function supprimerJalon(jalon, auteurId) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+    const resultat = await client.query(
+      `DELETE FROM jalons
+       WHERE id = $1 AND statut = $2 AND type = 'autre'`,
+      [jalon.id, jalon.statut],
+    );
+    if (resultat.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    await client.query(
+      `INSERT INTO historique (stage_id, objet, objet_id, ancien_statut, nouveau_statut, commentaire, fait_par)
+       VALUES ($1, 'jalon', $2, $3, 'supprime', $4, $5)`,
+      [
+        jalon.stage_id,
+        jalon.id,
+        jalon.statut,
+        `Jalon supprimé : ${jalon.libelle}`,
+        auteurId,
+      ],
+    );
+    await client.query('COMMIT');
+    return true;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 // Dépose un fichier sur un jalon : le document, le passage à « depose » et l'historique, ensemble.
 // fichier : { nomOriginal, chemin, typeMime, taille }. Un nouveau dépôt après « a_revoir » AJOUTE un document :
 // l'ancien reste, il fait partie de l'histoire du dossier.
@@ -228,8 +290,9 @@ async function deposerDocument(jalon, fichier, auteurId) {
 
 // La décision sur un jalon déposé : nouveauStatut vaut 'valide' ou 'a_revoir'.
 // Le commentaire va dans le jalon ET dans l'historique. Sans commentaire (validation), le commentaire
-// déjà présent sur le jalon est conservé.
-async function deciderJalon(jalon, nouveauStatut, commentaire, auteurId) {
+// déjà présent sur le jalon est conservé. nouvelleDate : la nouvelle date limite (« à revoir »), ou null ;
+// avec une nouvelle date, le rappel « échéance proche » doit pouvoir repartir.
+async function deciderJalon(jalon, nouveauStatut, commentaire, nouvelleDate, auteurId) {
   const client = await db.getTransactionClient();
   try {
     await client.query('BEGIN');
@@ -247,6 +310,12 @@ async function deciderJalon(jalon, nouveauStatut, commentaire, auteurId) {
        VALUES ($1, 'jalon', $2, 'depose', $3, $4, $5)`,
       [jalon.stage_id, jalon.id, nouveauStatut, commentaire, auteurId],
     );
+    if (nouvelleDate !== null) {
+      await client.query(
+        'UPDATE jalons SET date_limite = $2, rappel_envoye = FALSE WHERE id = $1',
+        [jalon.id, nouvelleDate],
+      );
+    }
     await client.query('COMMIT');
     return true;
   } catch (err) {
@@ -267,6 +336,9 @@ module.exports = {
   listerATraiterAdminTous,
   ajouterJalon,
   changerDateLimite,
+  modifierJalon,
+  jalonADesDocuments,
+  supprimerJalon,
   deposerDocument,
   deciderJalon,
 };

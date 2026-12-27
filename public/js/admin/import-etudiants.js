@@ -66,7 +66,7 @@ document.getElementById('formulaire-import-csv').addEventListener('submit', asyn
     const resultat = await appelerApi('POST', '/utilisateurs/import', corps);
     fermerFenetre('fenetre-import-csv');
     await chargerUtilisateurs();
-    afficherSucces(alerteOnglet, resultat.crees + ' compte(s) étudiant créé(s). Ils recevront leurs accès par e-mail quand l\'envoi sera en place.');
+    afficherSucces(alerteOnglet, resultat.crees + ' compte(s) étudiant créé(s). Cliquez sur « Envoyer les accès aux comptes importés » pour qu\'ils reçoivent leur mot de passe.');
   } catch (err) {
     afficherErreur(alerte, err.message);
     if (err.details) {

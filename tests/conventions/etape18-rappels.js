@@ -1,5 +1,5 @@
 // tests/conventions/etape18-rappels.js
-// Étape 18 : le rappel « échéance proche » (conception.md §7, décidé le 12 décembre).
+// Étape 18 : le rappel « échéance proche » (décidé le 12 décembre).
 // La fonction est appelée directement : les tests importent le serveur sans lancer les rappels automatiques.
 // Le seed : le jalon 4 (Cheikh, « Fiche de présence signée ») a sa date limite dans 3 jours, pas encore rappelé.
 

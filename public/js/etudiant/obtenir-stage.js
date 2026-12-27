@@ -103,6 +103,12 @@ function remplirListeEntreprises(idASelectionner) {
     }
   }
 
+  // Une seule option (« Choisir une entreprise ») : la recherche ne donne rien
+  element("declarer-aucune-entreprise").classList.toggle(
+    "hidden",
+    filtre === "" || select.options.length > 1,
+  );
+
   select.value = precedent;
   if (select.selectedIndex === -1) {
     select.selectedIndex = 0;

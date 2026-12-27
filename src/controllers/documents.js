@@ -38,8 +38,8 @@ function lireIdentifiantDeLUrl(req) {
   return identifiant;
 }
 
-// Le fichier existe-t-il vraiment sur le disque ? (les documents du seed pointent vers uploads/demo/…,
-// qui n'existe pas ; un fichier peut aussi avoir été supprimé à la main)
+// Le fichier existe-t-il vraiment sur le disque ? (il peut avoir été supprimé à la main,
+// ou oublié en déplaçant la base sur un autre ordinateur)
 async function fichierExiste(chemin) {
   try {
     await fs.promises.access(chemin);

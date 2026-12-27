@@ -51,6 +51,7 @@ async function demander(req, res, next) {
         destinataires: compte.email,
         objet: message.objet,
         texte: message.texte,
+        texteBouton: "Choisir un nouveau mot de passe",
       });
     }
     return res.json({ success: true, data: { message: MESSAGE_DEMANDE } });

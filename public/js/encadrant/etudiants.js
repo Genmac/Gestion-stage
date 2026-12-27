@@ -25,9 +25,9 @@ const alerteDossier = document.getElementById('alerte-dossier');
 let lignes = [];
 // Le filtre de statut choisi : 'tous', 'en_cours', 'declare' ou 'cloture'
 let filtreActif = 'tous';
-// L'étudiant dont le dossier est ouvert, et le jalon dont on change la date
+// L'étudiant dont le dossier est ouvert, et le jalon qu'on modifie ou qu'on supprime
 let ligneOuverte = null;
-let jalonADater = null;
+let jalonChoisi = null;
 
 // ===================== PETITES FONCTIONS =====================
 
@@ -362,7 +362,28 @@ function afficherConvention(convention) {
   }
 }
 
-// stageEnCours : la date d'un jalon ne change que pendant le stage, et pas une fois le jalon validé (règle du serveur)
+// Les boutons d'un jalon pas encore validé. « Supprimer » : seulement un jalon ajouté (type « autre »),
+// et tant qu'aucun fichier n'est déposé (le serveur vérifie les mêmes règles).
+function creerBoutonsJalon(jalon) {
+  const boutons = creerElement('div', 'flex flex-wrap items-center gap-4 mt-1');
+  const boutonModifier = creerBouton('Modifier', 'edit', 'text-primary-dark font-label text-label-sm hover:underline');
+  boutonModifier.addEventListener('click', function (evenement) {
+    evenement.stopPropagation(); // sinon le clic ouvrirait aussi l'aperçu de la ligne
+    ouvrirModificationJalon(jalon);
+  });
+  boutons.appendChild(boutonModifier);
+  if (jalon.type === 'autre' && jalon.documents.length === 0) {
+    const boutonSupprimer = creerBouton('Supprimer', 'delete', 'text-status-refused-text font-label text-label-sm hover:underline');
+    boutonSupprimer.addEventListener('click', function (evenement) {
+      evenement.stopPropagation();
+      ouvrirSuppressionJalon(jalon);
+    });
+    boutons.appendChild(boutonSupprimer);
+  }
+  return boutons;
+}
+
+// stageEnCours : un jalon ne change que pendant le stage, et pas une fois validé (règle du serveur)
 function afficherJalons(jalons, stageEnCours) {
   const conteneur = document.getElementById('dossier-jalons');
   viderElement(conteneur);
@@ -377,12 +398,7 @@ function afficherJalons(jalons, stageEnCours) {
     }
     const ligne = creerLigneDossier(creerBadgeJalon(jalon), jalon.libelle, sousTitre);
     if (stageEnCours && jalon.statut !== 'valide') {
-      const bouton = creerBouton('Modifier la date', 'edit_calendar', 'self-start mt-1 text-primary-dark font-label text-label-sm hover:underline');
-      bouton.addEventListener('click', function (evenement) {
-        evenement.stopPropagation(); // sinon le clic ouvrirait aussi l'aperçu de la ligne
-        ouvrirDateJalon(jalon);
-      });
-      ligne.firstChild.appendChild(bouton); // sous le titre et la date, à gauche du badge
+      ligne.firstChild.appendChild(creerBoutonsJalon(jalon)); // sous le titre et la date, à gauche du badge
     }
     // Un jalon déposé ou validé : un clic montre son fichier
     const fichier = dernierDocumentDuJalon(jalon);
@@ -393,28 +409,44 @@ function afficherJalons(jalons, stageEnCours) {
   }
 }
 
-// ===================== MODIFIER LA DATE LIMITE D'UN JALON =====================
+// ===================== MODIFIER OU SUPPRIMER UN JALON =====================
 
-function ouvrirDateJalon(jalon) {
-  jalonADater = jalon;
+// Un jalon ajouté : le nom et la date. Un jalon automatique (rapports, attestation) : la date seulement.
+function ouvrirModificationJalon(jalon) {
+  jalonChoisi = jalon;
+  document.getElementById('bloc-libelle-jalon-modifie').classList.toggle('hidden', jalon.type !== 'autre');
   ouvrirFenetre('fenetre-date-jalon');
+  document.getElementById('champ-nouveau-libelle-jalon').value = jalon.libelle;
   document.getElementById('nom-jalon-date').textContent = jalon.libelle;
   document.getElementById('champ-nouvelle-date-jalon').value = jalon.date_limite;
 }
 
-async function enregistrerDateJalon(evenement) {
+async function envoyerModificationJalon(libelle, dateLimite) {
+  if (jalonChoisi.type === 'autre') {
+    await appelerApi('PUT', '/jalons/' + jalonChoisi.id, { libelle: libelle, date_limite: dateLimite });
+    return;
+  }
+  await appelerApi('PUT', '/jalons/' + jalonChoisi.id + '/date-limite', { date_limite: dateLimite });
+}
+
+async function enregistrerJalonModifie(evenement) {
   evenement.preventDefault();
   const alerte = document.getElementById('alerte-date-jalon');
   const bouton = document.getElementById('bouton-enregistrer-date-jalon');
   cacherMessage(alerte);
+  const libelle = document.getElementById('champ-nouveau-libelle-jalon').value.trim();
   const dateLimite = document.getElementById('champ-nouvelle-date-jalon').value;
+  if (libelle === '') {
+    afficherErreur(alerte, 'Le libellé est obligatoire.');
+    return;
+  }
   if (dateLimite === '') {
     afficherErreur(alerte, 'Choisissez une date.');
     return;
   }
   bouton.disabled = true; // contre le double clic
   try {
-    await appelerApi('PUT', '/jalons/' + jalonADater.id + '/date-limite', { date_limite: dateLimite });
+    await envoyerModificationJalon(libelle, dateLimite);
   } catch (err) {
     afficherErreur(alerte, err.message);
     return;
@@ -427,7 +459,34 @@ async function enregistrerDateJalon(evenement) {
   await chargerEtudiants();
 }
 
-document.getElementById('formulaire-date-jalon').addEventListener('submit', enregistrerDateJalon);
+document.getElementById('formulaire-date-jalon').addEventListener('submit', enregistrerJalonModifie);
+
+function ouvrirSuppressionJalon(jalon) {
+  jalonChoisi = jalon;
+  document.getElementById('nom-jalon-supprime').textContent = jalon.libelle;
+  ouvrirFenetre('fenetre-supprimer-jalon');
+}
+
+async function supprimerJalon(evenement) {
+  evenement.preventDefault();
+  const alerte = document.getElementById('alerte-supprimer-jalon');
+  const bouton = document.getElementById('bouton-confirmer-suppression-jalon');
+  cacherMessage(alerte);
+  bouton.disabled = true; // contre le double clic
+  try {
+    await appelerApi('DELETE', '/jalons/' + jalonChoisi.id);
+  } catch (err) {
+    afficherErreur(alerte, err.message);
+    return;
+  } finally {
+    bouton.disabled = false;
+  }
+  fermerFenetre('fenetre-supprimer-jalon');
+  await ouvrirDossier(ligneOuverte);
+  await chargerEtudiants();
+}
+
+document.getElementById('formulaire-supprimer-jalon').addEventListener('submit', supprimerJalon);
 
 // Un document se télécharge avec le jeton (un simple lien <a> répondrait 401)
 async function telechargerDocument(fichier) {

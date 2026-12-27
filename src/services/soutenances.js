@@ -1,6 +1,6 @@
 // src/services/soutenances.js
 // Requêtes SQL des salles et des soutenances (date, horaires, salle et jury).
-// Le jury (12 décembre) : président et rapporteur saisis par l'admin, sans compte ; l'encadrant et
+// Le jury : une liste de membres saisie par l'admin (table membres_jury, sans compte) ; l'encadrant et
 // le maître de stage du stage en font aussi partie (on lit leurs noms par le stage).
 // Ce fichier ne vérifie aucune règle d'accès et ne touche jamais à « res » :
 // les vérifications sont dans controllers/soutenances.js.
@@ -15,7 +15,6 @@ const COLONNES_SOUTENANCE = `
   to_char(so.heure_debut, 'HH24:MI') AS heure_debut,
   to_char(so.heure_fin, 'HH24:MI') AS heure_fin,
   so.salle_id, sa.nom AS salle, so.statut,
-  so.president_nom, so.rapporteur_nom,
   encadrant.prenom || ' ' || encadrant.nom AS encadrant_nom,
   maitre.prenom || ' ' || maitre.nom AS maitre_stage_nom,
   s.etudiant_id, ue.prenom AS etudiant_prenom, ue.nom AS etudiant_nom,
@@ -31,6 +30,25 @@ const JOINTURES_SOUTENANCE = `
   LEFT JOIN utilisateurs maitre ON maitre.id = s.maitre_stage_id`;
 
 // ===================== LECTURE =====================
+
+// Ajoute à chaque soutenance son jury : [{ nom, qualite }], dans l'ordre de saisie.
+// Une seule requête pour toute la liste, au lieu d'une par soutenance.
+async function ajouterLesJurys(soutenances) {
+  const identifiants = soutenances.map((soutenance) => soutenance.id);
+  const resultat = await db.query(
+    'SELECT soutenance_id, nom, qualite FROM membres_jury WHERE soutenance_id = ANY($1) ORDER BY id',
+    [identifiants]
+  );
+  for (const soutenance of soutenances) {
+    soutenance.jury = [];
+    for (const membre of resultat.rows) {
+      if (membre.soutenance_id === soutenance.id) {
+        soutenance.jury.push({ nom: membre.nom, qualite: membre.qualite });
+      }
+    }
+  }
+  return soutenances;
+}
 
 // Renvoie { id, nom } ou null
 async function trouverSalle(salleId) {
@@ -48,7 +66,7 @@ async function lireDateDuJour() {
   return resultat.rows[0].date_du_jour;
 }
 
-// Une soutenance avec sa salle et l'étudiant, ou null
+// Une soutenance avec sa salle, l'étudiant et le jury, ou null
 async function lireSoutenance(soutenanceId) {
   const resultat = await db.query(
     `SELECT ${COLONNES_SOUTENANCE} ${JOINTURES_SOUTENANCE} WHERE so.id = $1`,
@@ -57,7 +75,8 @@ async function lireSoutenance(soutenanceId) {
   if (resultat.rows.length === 0) {
     return null;
   }
-  return resultat.rows[0];
+  const soutenances = await ajouterLesJurys(resultat.rows);
+  return soutenances[0];
 }
 
 // La soutenance d'un stage (une seule par stage), ou null
@@ -93,7 +112,7 @@ async function listerPourEtudiant(etudiantId) {
      ORDER BY so.date, so.heure_debut, so.id`,
     [etudiantId]
   );
-  return resultat.rows;
+  return ajouterLesJurys(resultat.rows);
 }
 
 async function listerPourMaitreStage(maitreStageId) {
@@ -103,7 +122,7 @@ async function listerPourMaitreStage(maitreStageId) {
      ORDER BY so.date, so.heure_debut, so.id`,
     [maitreStageId]
   );
-  return resultat.rows;
+  return ajouterLesJurys(resultat.rows);
 }
 
 async function listerPourEncadrant(encadrantId) {
@@ -113,7 +132,7 @@ async function listerPourEncadrant(encadrantId) {
      ORDER BY so.date, so.heure_debut, so.id`,
     [encadrantId]
   );
-  return resultat.rows;
+  return ajouterLesJurys(resultat.rows);
 }
 
 // Le département décisif est celui du STAGE (s.departement_id), figé à la déclaration
@@ -124,7 +143,7 @@ async function listerPourAdminDepartement(departementId) {
      ORDER BY so.date, so.heure_debut, so.id`,
     [departementId]
   );
-  return resultat.rows;
+  return ajouterLesJurys(resultat.rows);
 }
 
 async function listerPourAdminGeneral() {
@@ -132,7 +151,7 @@ async function listerPourAdminGeneral() {
     `SELECT ${COLONNES_SOUTENANCE} ${JOINTURES_SOUTENANCE}
      ORDER BY so.date, so.heure_debut, so.id`
   );
-  return resultat.rows;
+  return ajouterLesJurys(resultat.rows);
 }
 
 // ===================== LES STAGES « À PLANIFIER » =====================
@@ -221,10 +240,21 @@ async function ecrireHistorique(client, stageId, soutenanceId, ancienStatut, nou
   );
 }
 
+// Enregistre le jury : on efface l'ancien et on écrit le nouveau (plus simple que chercher ce qui a changé)
+async function remplacerJury(client, soutenanceId, jury) {
+  await client.query('DELETE FROM membres_jury WHERE soutenance_id = $1', [soutenanceId]);
+  for (const membre of jury) {
+    await client.query(
+      'INSERT INTO membres_jury (soutenance_id, nom, qualite) VALUES ($1, $2, $3)',
+      [soutenanceId, membre.nom, membre.qualite]
+    );
+  }
+}
+
 // ===================== PLANIFIER =====================
 
 // Crée la soutenance du stage, OU réutilise la ligne « annulée » (stage_id est UNIQUE : une 2e ligne est interdite).
-// creneau : { date, heureDebut, heureFin, salleId, presidentNom, rapporteurNom }.
+// creneau : { date, heureDebut, heureFin, salleId, jury }.
 // Renvoie { resultat: 'ok', soutenanceId, reutilisee }, ou { resultat: 'salle_introuvable' | 'stage_non_en_cours'
 // | 'deja_planifiee' | 'conflit', conflit } : dans tous ces cas rien n'est écrit.
 // Deux envois en même temps pour deux salles différentes : l'index unique (stage_id) refuse le second
@@ -270,23 +300,23 @@ async function planifierSoutenance(stageId, creneau, utilisateurId, commentaire)
     let ancienStatut = null;
     if (ligneAnnuleeId === 0) {
       const insertion = await client.query(
-        `INSERT INTO soutenances (stage_id, date, heure_debut, heure_fin, salle_id, president_nom, rapporteur_nom)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `INSERT INTO soutenances (stage_id, date, heure_debut, heure_fin, salle_id)
+         VALUES ($1, $2, $3, $4, $5)
          RETURNING id`,
-        [stageId, creneau.date, creneau.heureDebut, creneau.heureFin, creneau.salleId, creneau.presidentNom, creneau.rapporteurNom]
+        [stageId, creneau.date, creneau.heureDebut, creneau.heureFin, creneau.salleId]
       );
       soutenanceId = insertion.rows[0].id;
     } else {
       await client.query(
         `UPDATE soutenances
-         SET statut = 'planifiee', date = $2, heure_debut = $3, heure_fin = $4, salle_id = $5,
-             president_nom = $6, rapporteur_nom = $7
+         SET statut = 'planifiee', date = $2, heure_debut = $3, heure_fin = $4, salle_id = $5
          WHERE id = $1`,
-        [ligneAnnuleeId, creneau.date, creneau.heureDebut, creneau.heureFin, creneau.salleId, creneau.presidentNom, creneau.rapporteurNom]
+        [ligneAnnuleeId, creneau.date, creneau.heureDebut, creneau.heureFin, creneau.salleId]
       );
       ancienStatut = 'annulee';
     }
 
+    await remplacerJury(client, soutenanceId, creneau.jury);
     await ecrireHistorique(client, stageId, soutenanceId, ancienStatut, 'planifiee', commentaire, utilisateurId);
     await client.query('COMMIT');
     return { resultat: 'ok', soutenanceId: soutenanceId, reutilisee: ligneAnnuleeId !== 0 };
@@ -330,10 +360,11 @@ async function modifierSoutenance(soutenanceId, stageId, creneau, utilisateurId,
 
     await client.query(
       `UPDATE soutenances
-       SET date = $2, heure_debut = $3, heure_fin = $4, salle_id = $5, president_nom = $6, rapporteur_nom = $7
+       SET date = $2, heure_debut = $3, heure_fin = $4, salle_id = $5
        WHERE id = $1`,
-      [soutenanceId, creneau.date, creneau.heureDebut, creneau.heureFin, creneau.salleId, creneau.presidentNom, creneau.rapporteurNom]
+      [soutenanceId, creneau.date, creneau.heureDebut, creneau.heureFin, creneau.salleId]
     );
+    await remplacerJury(client, soutenanceId, creneau.jury);
     await ecrireHistorique(client, stageId, soutenanceId, 'planifiee', 'planifiee', commentaire, utilisateurId);
     await client.query('COMMIT');
     return { resultat: 'ok' };

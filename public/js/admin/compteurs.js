@@ -8,6 +8,7 @@ import { appelerApi } from '../commun/api.js';
 
 // indicateurs : la réponse de GET /api/indicateurs
 export function afficherCompteurs(indicateurs) {
+  document.getElementById('annee-des-compteurs').textContent = 'Chiffres de l\'année universitaire ' + indicateurs.annee;
   document.getElementById('compteur-en-cours').textContent = indicateurs.stages_par_statut.en_cours;
   document.getElementById('compteur-en-retard').textContent = indicateurs.jalons_en_retard.length;
   document.getElementById('compteur-termines').textContent = indicateurs.stages_par_statut.cloture;

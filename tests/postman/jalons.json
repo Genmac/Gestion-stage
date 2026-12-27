@@ -6843,7 +6843,7 @@
           }
         }
       ],
-      "description": "À la main, après le dossier 6 : les fichiers retirés sont supprimés du disque APRÈS le COMMIT.\nDans uploads/, les deux fichiers du rapport de Cheikh (envoyés puis retirés) ont disparu ; seuls restent ceux des attestations encore référencées par la table documents.\nSELECT COUNT(*) FROM documents WHERE chemin LIKE 'uploads/%';   -- autant de lignes que de fichiers dans uploads/\nLes documents du seed (uploads/demo/…) n'existent pas sur le disque : leur retrait réussit quand même."
+      "description": "À la main, après le dossier 6 : les fichiers retirés sont supprimés du disque APRÈS le COMMIT.\nDans uploads/, les deux fichiers du rapport de Cheikh (envoyés puis retirés) ont disparu ; seuls restent ceux des attestations encore référencées par la table documents.\nSELECT COUNT(*) FROM documents WHERE chemin LIKE 'uploads/%';   -- autant de lignes que de fichiers dans uploads/\nRetirer un document du seed efface aussi son fichier de uploads/demo/ : npm run db:reset le recrée."
     },
     {
       "name": "6. État final",

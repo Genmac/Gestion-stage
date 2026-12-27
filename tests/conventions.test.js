@@ -80,3 +80,19 @@ require("./conventions/etape28-annees");
 // ===================== 21 DÉCEMBRE : SUPPRIMER UN STAGE DÉCLARÉ PAR ERREUR =====================
 
 require("./conventions/etape29-supprimer-declaration");
+
+// ===================== 27 DÉCEMBRE : MODIFIER OU SUPPRIMER UN JALON AJOUTÉ =====================
+
+require("./conventions/etape30-modifier-jalon");
+
+// ===================== 27 DÉCEMBRE : ENVOYER DES CV PAR E-MAIL =====================
+
+require("./conventions/etape31-envoi-cv");
+
+// ===================== 27 DÉCEMBRE : LE MODÈLE DES E-MAILS =====================
+
+require("./conventions/etape32-modele-email");
+
+// ===================== 27 DÉCEMBRE : LES CORRECTIONS DU TEST UTILISATEUR =====================
+
+require("./conventions/etape33-test-utilisateur");

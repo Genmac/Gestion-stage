@@ -6,7 +6,7 @@
 const db = require('../config/db');
 
 // Ce qui manque pour clôturer : une liste de codes, vide si tout est en ordre.
-// Les 6 conditions de la clôture (conception 4.6, revue le 12 décembre) : convention validée,
+// Les 6 conditions de la clôture (revues le 12 décembre) : convention validée,
 // rapport final validé, attestation validée, note de stage saisie, soutenance réalisée, note du jury saisie.
 // « client » est la connexion de la transaction en cours : on lit ces conditions APRÈS avoir verrouillé le stage.
 async function listerManques(client, stageId) {

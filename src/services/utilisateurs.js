@@ -1,7 +1,7 @@
 // src/services/utilisateurs.js
 // Les requêtes SQL des comptes (gérés par les admins) et la règle « quel admin gère quel compte ».
 //
-// Portée d'un admin (conception 4.7, décidé le 7 décembre) :
+// Portée d'un admin (décidé le 7 décembre) :
 //   admin « ALL »           → tous les comptes
 //   admin d'un département  → les étudiants et encadrants de SON département, et tous les maîtres de stage
 //                             (ils n'ont pas de département). Il peut CRÉER un admin de son département,

@@ -1,5 +1,5 @@
 // src/controllers/soutenances.js
-// Les salles et les soutenances (date, horaires, salle et jury : président et rapporteur, sans compte).
+// Les salles et les soutenances (date, horaires, salle et jury : une liste de noms, sans compte).
 // Chaque fonction : lit la requête, vérifie, appelle le service, répond. Aucun SQL ici.
 
 const soutenancesService = require('../services/soutenances');
@@ -106,24 +106,52 @@ function verifierHoraires(corps) {
   return null;
 }
 
-// Le jury (décidé le 12 décembre) : le nom du président et celui du rapporteur, obligatoires.
-// Ce ne sont pas des comptes : on garde seulement le texte, par exemple « Pr Abdou Karim Ndoye ».
-function verifierNomMembreJury(valeur, role) {
-  if (typeof valeur !== 'string' || valeur.trim() === '') {
-    return 'Indiquez le nom du ' + role + ' du jury.';
+// Le jury (27 décembre) : son nombre de membres n'est pas fixe. Ce ne sont pas des comptes : on garde
+// seulement un nom, par exemple « Pr Abdou Karim Ndoye », et une qualité.
+const QUALITES_JURY = ['president', 'rapporteur', 'examinateur', 'invite'];
+const NOMBRE_MAXIMAL_MEMBRES = 20;
+
+function verifierMembreJury(membre) {
+  if (membre === null || typeof membre !== 'object') {
+    return 'Chaque membre du jury doit avoir un nom et une qualité.';
   }
-  if (valeur.trim().length > 150) {
-    return 'Le nom du ' + role + ' ne doit pas dépasser 150 caractères.';
+  if (typeof membre.nom !== 'string' || membre.nom.trim() === '') {
+    return 'Indiquez le nom de chaque membre du jury.';
+  }
+  if (membre.nom.trim().length > 150) {
+    return 'Le nom d\'un membre du jury ne doit pas dépasser 150 caractères.';
+  }
+  if (!QUALITES_JURY.includes(membre.qualite)) {
+    return 'La qualité d\'un membre du jury doit être : président, rapporteur, examinateur ou invité.';
   }
   return null;
 }
 
+function compterMembres(jury, qualite) {
+  return jury.filter((membre) => membre.qualite === qualite).length;
+}
+
+// Exactement un président et au moins un rapporteur ; examinateurs et invités : autant qu'on veut
 function verifierJury(corps) {
-  const erreurPresident = verifierNomMembreJury(corps.president_nom, 'président');
-  if (erreurPresident !== null) {
-    return erreurPresident;
+  if (!Array.isArray(corps.jury)) {
+    return 'Précisez les membres du jury.';
   }
-  return verifierNomMembreJury(corps.rapporteur_nom, 'rapporteur');
+  if (corps.jury.length > NOMBRE_MAXIMAL_MEMBRES) {
+    return 'Le jury ne peut pas dépasser ' + NOMBRE_MAXIMAL_MEMBRES + ' membres.';
+  }
+  for (const membre of corps.jury) {
+    const erreurMembre = verifierMembreJury(membre);
+    if (erreurMembre !== null) {
+      return erreurMembre;
+    }
+  }
+  if (compterMembres(corps.jury, 'president') !== 1) {
+    return 'Le jury doit avoir un président, et un seul.';
+  }
+  if (compterMembres(corps.jury, 'rapporteur') === 0) {
+    return 'Le jury doit avoir au moins un rapporteur.';
+  }
+  return null;
 }
 
 function verifierSalleId(corps) {
@@ -178,8 +206,7 @@ function preparerCreneau(corps) {
     heureDebut: corps.heure_debut,
     heureFin: corps.heure_fin,
     salleId: corps.salle_id,
-    presidentNom: corps.president_nom.trim(),
-    rapporteurNom: corps.rapporteur_nom.trim(),
+    jury: corps.jury.map((membre) => ({ nom: membre.nom.trim(), qualite: membre.qualite })),
   };
 }
 
@@ -269,7 +296,7 @@ async function listerAPlanifier(req, res, next) {
 
 // ===================== LES ROUTES : ÉCRITURE =====================
 
-// POST /api/soutenances   corps : { stage_id, date, heure_debut, heure_fin, salle_id, president_nom, rapporteur_nom }
+// POST /api/soutenances   corps : { stage_id, date, heure_debut, heure_fin, salle_id, jury: [{ nom, qualite }] }
 // Les vérifications, dans cet ordre : stage_id (400), accès (404), conditions (409),
 // déjà planifiée (409), champs (400), salle (400), puis la transaction (conflit de salle : 409).
 async function planifier(req, res, next) {
@@ -348,7 +375,7 @@ async function trouverSoutenanceAccessible(utilisateur, soutenanceId) {
   return { soutenance: soutenance, stage: stage };
 }
 
-// PUT /api/soutenances/:id   corps : { date, heure_debut, heure_fin, salle_id, president_nom, rapporteur_nom }
+// PUT /api/soutenances/:id   corps : { date, heure_debut, heure_fin, salle_id, jury: [{ nom, qualite }] }
 // Seulement si la soutenance est « planifiee ».
 async function modifier(req, res, next) {
   try {

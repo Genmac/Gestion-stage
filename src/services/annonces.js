@@ -105,6 +105,7 @@ async function annoncerCampagne(campagneId) {
         destinataires: paquet,
         objet: `Nouvelle campagne : ${campagne.titre}`,
         texte,
+        texteBouton: "Voir la campagne",
         copieCachee: true,
       });
     }

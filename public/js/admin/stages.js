@@ -10,7 +10,7 @@ import {
 import { creerBadgeStatutStage, creerBadgeStatutConvention, creerPetitBouton, creerLigneDeListe, nomComplet, remplirListeDeroulante } from './badges.js';
 import { peutEcrire, estDuDepartementChoisi, lireDepartementFiltre } from './etat.js';
 import { afficherPagination } from './pagination.js';
-import { demanderConfirmation } from './confirmation.js';
+import { demanderRevision } from './revision.js';
 import { ouvrirDossier } from './dossier.js';
 
 const liste = document.getElementById('liste-stages');
@@ -40,11 +40,7 @@ function creerLigneAttestation(jalon) {
   }));
   if (peutEcrire()) {
     droite.appendChild(creerPetitBouton('Renvoyer', 'undo', 'danger', function () {
-      demanderConfirmation({ titre: 'Renvoyer l\'attestation', texte: 'Le maître de stage devra déposer une nouvelle attestation.', bouton: 'Renvoyer', motif: 'obligatoire' },
-        async function (motif) {
-          await appelerApi('PUT', '/jalons/' + jalon.id + '/a-revoir', { commentaire: motif });
-          await chargerStages();
-        });
+      demanderRevision(jalon, 'Le maître de stage devra déposer une nouvelle attestation.', chargerStages);
     }));
     droite.appendChild(creerPetitBouton('Valider', 'verified', 'principal', async function (bouton) {
       bouton.disabled = true;

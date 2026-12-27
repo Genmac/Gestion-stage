@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const db = require('../src/config/db');
+const { creerFichiersDeDemonstration } = require('./fichiers-demo');
 
 async function executerSeed() {
   // Pas de données de démonstration en production.
@@ -28,6 +29,10 @@ async function executerSeed() {
   try {
     //un seul bloc, tout passe ou rien ne passe
     await db.query(contenuSql);
+    // Les tests automatiques relancent le seed des dizaines de fois et n'ont pas besoin des fichiers
+    if (process.env.SEED_SANS_FICHIERS !== '1') {
+      await creerFichiersDeDemonstration();
+    }
     console.log('Données de démonstration insérées.');
   } catch (err) {
     console.error('Erreur pendant l\'insertion des données :', err.message);

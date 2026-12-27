@@ -11,7 +11,7 @@ import {
   decrireLieu,
 } from "../commun/outils.js";
 import { ouvrirDeclaration } from "./obtenir-stage.js";
-import { ouvrirConvention } from "./convention.js";
+import { ouvrirConvention, decrireAttenteConvention } from "./convention.js";
 import { ouvrirDepot, ouvrirDepotJalon } from "./depot.js";
 
 const ETAPES = [
@@ -199,6 +199,10 @@ function actionConvention(ctx) {
   }
   if (convention.statut === "brouillon" || convention.statut === "a_corriger") {
     let detail = ctx.stage.entreprise.raison_sociale;
+    if (!ctx.stage.maitre_stage.a_un_compte) {
+      detail =
+        "Vous pouvez la remplir, mais pas encore l'envoyer : l'administration doit d'abord créer le compte de votre maître de stage.";
+    }
     if (convention.statut === "a_corriger" && convention.motif) {
       detail = "Correction demandée : " + convention.motif;
     }
@@ -217,7 +221,10 @@ function actionConvention(ctx) {
     return {
       titre: "Déposer le scan signé",
       icone: "upload_file",
-      detail: "Convention " + convention.numero,
+      detail:
+        "Convention " +
+        convention.numero +
+        " : téléchargez le PDF, faites-le signer, scannez-le, puis déposez-le ici.",
       bouton: "Déposer",
       auClic: function () {
         aller("convention");
@@ -274,14 +281,51 @@ function deduireActions(ctx) {
     }
   }
 
+  // L'attestation n'est pas dans la liste : c'est le maître de stage qui la dépose (décidé le 27 décembre).
+  // L'étudiant peut toujours la déposer dans « Mon stage » s'il l'a reçue en main propre.
   if (ctx.stage.statut === "en_cours") {
     for (const jalon of ctx.jalons) {
-      if (jalon.statut === "a_faire" || jalon.statut === "a_revoir") {
+      const aDeposer = jalon.statut === "a_faire" || jalon.statut === "a_revoir";
+      if (aDeposer && jalon.type !== "attestation") {
         actions.push(actionJalon(jalon));
       }
     }
   }
   return actions;
+}
+
+// Ce que l'étudiant attend de quelqu'un d'autre : sans ces phrases, il croit que rien ne s'est passé
+function deduireAttentes(ctx) {
+  const attentes = [];
+  const attenteConvention = decrireAttenteConvention(ctx);
+  if (attenteConvention !== null) {
+    attentes.push(attenteConvention);
+  }
+  if (ctx.stage !== null && ctx.stage.statut === "en_cours") {
+    for (const jalon of ctx.jalons) {
+      if (jalon.statut === "depose" && jalon.type === "attestation") {
+        attentes.push("Attestation déposée. En attente de la validation de l'administration.");
+      } else if (jalon.statut === "depose") {
+        attentes.push("« " + jalon.libelle + " » déposé. En attente de la relecture de votre encadrant.");
+      }
+    }
+  }
+  return attentes;
+}
+
+function creerLigneAttente(texte) {
+  const ligne = creerElement(
+    "div",
+    "flex items-start gap-2.5 p-3 rounded bg-status-pending-bg border border-status-pending",
+  );
+  ligne.append(
+    creerIcone(
+      "hourglass_top",
+      "text-status-pending-text text-headline-sm shrink-0",
+    ),
+    creerElement("p", "font-body text-body-sm text-status-pending-text", texte),
+  );
+  return ligne;
 }
 
 function creerLigneAction(action, estPrincipale) {
@@ -333,9 +377,19 @@ function afficherActions(ctx) {
     actions.length,
   );
 
+  const attentes = deduireAttentes(ctx);
   const liste = document.getElementById("liste-actions");
   viderElement(liste);
-  if (actions.length === 0) {
+  if (actions.length === 0 && attentes.length > 0) {
+    liste.append(
+      creerElement(
+        "p",
+        "font-body text-body-sm text-text-secondary",
+        "Rien à faire de votre côté pour le moment.",
+      ),
+    );
+  }
+  if (actions.length === 0 && attentes.length === 0) {
     liste.append(
       creerElement(
         "p",
@@ -343,11 +397,13 @@ function afficherActions(ctx) {
         "Rien à faire pour le moment.",
       ),
     );
-    return;
   }
   actions.forEach(function (action, index) {
     liste.append(creerLigneAction(action, index === 0));
   });
+  for (const attente of attentes) {
+    liste.append(creerLigneAttente(attente));
+  }
 }
 
 // ---------- L'ensemble ----------

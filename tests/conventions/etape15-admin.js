@@ -1,5 +1,5 @@
 // tests/conventions/etape15-admin.js
-// Étape 15 : les pouvoirs de l'admin (décidé le 12 décembre, conception.md §11 point 14).
+// Étape 15 : les pouvoirs de l'admin (décidé le 12 décembre).
 //   - l'admin d'un département fait, sur les stages de son département, ce que font les autres
 //     (étudiant, maître de stage, encadrant), et la personne concernée est toujours prévenue ;
 //   - il gère les entreprises et les salles, communes à l'école ;

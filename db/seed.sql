@@ -9,7 +9,7 @@
 -- Un seul le stage clôturé (année 2025-2026) a des dates fixes.
 --
 -- Mot de passe de tous les comptes : password123
--- Les fichiers cités dans « documents » (uploads/demo/...) n'existent pas encore sur le disque.
+-- Les fichiers cités dans « documents » (uploads/demo/...) sont créés par db/fichiers-demo.js, après l'insertion.
 --
 -- Les 13 stages (id = numéro du stage ; la convention a le même id que son stage) :
 --   1  Ousmane Diallo     convention en brouillon, pas encore d'encadrant
@@ -35,7 +35,7 @@
 --   3  offre FERMÉE                 « Analyste de données junior » chez Sahel Finance, date limite passée (J-5)
 -- Deux candidatures de Moussa Camara (compte 5 : il n'a pas de stage en 2026-2027, il peut candidater) :
 --   1  ENVOYÉE à la campagne 1       2  TRANSMISE à la campagne 2 (l'admin a envoyé le CV hors plateforme)
--- Les fichiers de CV (uploads/demo/cv_...) n'existent pas sur le disque, comme les documents ci-dessus.
+-- Les fichiers de CV (uploads/demo/cv_...) sont créés comme les documents ci-dessus.
 -- acces_envoyes_le = created_at pour tous les comptes : ils ont déjà leur mot de passe, « Envoyer les accès
 -- aux comptes importés » ne doit pas leur écrire.
 
@@ -357,11 +357,22 @@ INSERT INTO salles (nom) VALUES
 ('Salle A102'),   -- 2
 ('Amphi B');      -- 3
 
--- la date, les horaires, la salle et le jury (président et rapporteur, sans compte)
-INSERT INTO soutenances (stage_id, date, heure_debut, heure_fin, salle_id, president_nom, rapporteur_nom, statut) VALUES
-(10, CURRENT_DATE + 7, '09:00', '10:00', 1, 'Pr Abdou Karim Ndoye', 'Dr Coumba Sarr', 'planifiee'),   -- 1 : Awa, à venir
-(11, '2026-07-08', '10:00', '11:00', 1, 'Pr Abdou Karim Ndoye', 'Dr Ousseynou Fall', 'realisee'),     -- 2 : Moussa, passée
-(13, CURRENT_DATE - 1, '14:00', '15:00', 2, 'Pr Fatou Bintou Diallo', 'Dr Ousseynou Fall', 'planifiee');  -- 3 : Astou, hier, à marquer réalisée
+-- la date, les horaires et la salle
+INSERT INTO soutenances (stage_id, date, heure_debut, heure_fin, salle_id, statut) VALUES
+(10, CURRENT_DATE + 7, '09:00', '10:00', 1, 'planifiee'),   -- 1 : Awa, à venir
+(11, '2026-07-08', '10:00', '11:00', 1, 'realisee'),     -- 2 : Moussa, passée
+(13, CURRENT_DATE - 1, '14:00', '15:00', 2, 'planifiee');  -- 3 : Astou, hier, à marquer réalisée
+
+-- le jury : des noms sans compte ; celui d'Awa est plus grand, pour montrer les quatre qualités
+INSERT INTO membres_jury (soutenance_id, nom, qualite) VALUES
+(1, 'Pr Abdou Karim Ndoye', 'president'),
+(1, 'Dr Coumba Sarr', 'rapporteur'),
+(1, 'Dr Mame Diarra Bousso Gueye', 'examinateur'),
+(1, 'M. Serigne Mbacké Lo', 'invite'),
+(2, 'Pr Abdou Karim Ndoye', 'president'),
+(2, 'Dr Ousseynou Fall', 'rapporteur'),
+(3, 'Pr Fatou Bintou Diallo', 'president'),
+(3, 'Dr Ousseynou Fall', 'rapporteur');
 
 
 -- ===================== CAMPAGNES ET CANDIDATURES =====================

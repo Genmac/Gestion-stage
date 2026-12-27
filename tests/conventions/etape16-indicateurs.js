@@ -1,6 +1,6 @@
 
 // tests/conventions/etape16-indicateurs.js
-// Étape 16 : le tableau de bord de l'admin, GET /api/indicateurs (conception, section 6).
+// Étape 16 : le tableau de bord de l'admin, GET /api/indicateurs.
 // Le seed : en 2026-2027, l'Informatique a 7 stages déclarés, 1 en cours (Cheikh, stage 9), 1 annulé ;
 // la Gestion a 1 stage déclaré (Ibrahima). En 2025-2026 : 2 stages en cours (Awa, Astou) et 1 clôturé (Moussa).
 // Un jalon est en retard s'il a dépassé sa date limite sans fichier déposé (« à faire » ou « à revoir ») :

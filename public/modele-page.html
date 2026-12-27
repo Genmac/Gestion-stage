@@ -6,7 +6,7 @@
 
   À garder tel quel : le <head>, l'en-tête (tout ce qui a un id « entete-… » est rempli par js/commun/entete.js).
   À adapter : le titre, les onglets (un bouton data-onglet="x" ET une section id="onglet-x" par onglet,
-  noms fixés dans les consignes), les fenêtres (à la fin, avant le <script>), le chemin du script.
+  noms fixés : les notifications s'en servent), les fenêtres (à la fin, avant le <script>), le chemin du script.
   Pas de onclick ni de <script> dans le HTML : tout le JavaScript est dans js/<role>/.
 -->
 <html lang="fr">
@@ -80,7 +80,7 @@
     <main class="max-w-7xl w-full mx-auto px-6 py-8 flex flex-col gap-6">
       <h1 class="font-headline text-headline-lg text-text-primary">Titre de la page</h1> <!-- À CHANGER -->
 
-      <!-- Barre d'onglets : un bouton par onglet, data-onglet = le nom fixé dans les consignes. À CHANGER -->
+      <!-- Barre d'onglets : un bouton par onglet, data-onglet = le nom fixé de l'onglet. À CHANGER -->
       <div role="tablist" class="flex items-center gap-6 border-b border-border-subtle overflow-x-auto">
         <button type="button" role="tab" data-onglet="premier" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Premier onglet</button>
         <button type="button" role="tab" data-onglet="second" class="pb-3 border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-lg whitespace-nowrap">Second onglet</button>

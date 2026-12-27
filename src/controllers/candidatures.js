@@ -44,7 +44,7 @@ function lireIdentifiantDeLUrl(req) {
   return identifiant;
 }
 
-// Le fichier existe-t-il vraiment sur le disque ? (les CV du seed pointent vers uploads/demo/…, qui n'existe pas)
+// Le fichier existe-t-il vraiment sur le disque ? (il peut avoir été supprimé à la main)
 async function fichierExiste(chemin) {
   try {
     await fs.promises.access(chemin);
@@ -85,7 +85,7 @@ function verifierLettre(lettre, campagne) {
 }
 
 // POST /api/campagnes/:id/candidatures   (étudiant ; formulaire avec les fichiers « cv » et « lettre » (facultatif))
-// Les six vérifications, dans cet ordre (campagnes-et-emails.md §4.4), chacune avec un return tôt.
+// Les six vérifications, dans cet ordre, chacune avec un return tôt.
 // Le middleware d'upload accepte aussi les images : c'est ici qu'on exige des PDF.
 async function candidater(req, res, next) {
   try {
@@ -526,6 +526,7 @@ async function prevenirEtudiantRetenu(candidature, nomEntreprise, poste) {
     destinataires: candidature.etudiant_email,
     objet: email.objet,
     texte: email.texte,
+    texteBouton: "Rédiger ma convention",
   });
 }
 

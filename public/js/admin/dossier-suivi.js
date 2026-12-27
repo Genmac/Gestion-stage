@@ -1,6 +1,6 @@
 // public/js/admin/dossier-suivi.js
 // Les jalons et les visites dans le tiroir du dossier. L'admin du département peut tout faire à la place
-// de l'encadrant et des autres (décidé le 12 décembre) : ajouter un jalon, changer sa date, déposer un fichier,
+// de l'encadrant et des autres (décidé le 12 décembre) : ajouter un jalon, le modifier, le supprimer, déposer un fichier,
 // valider ou renvoyer « à revoir », retirer un fichier ; planifier une visite, la marquer réalisée, l'annuler.
 // Le serveur vérifie chaque règle (stage en cours, jalon pas validé…) : un refus s'affiche en haut du dossier.
 
@@ -10,6 +10,7 @@ import { rendreLigneCliquable, dernierDocumentDuJalon } from '../commun/apercu.j
 import { creerBadgeJalon, creerBadge, creerPetitBouton, nomComplet } from './badges.js';
 import { peutEcrire } from './etat.js';
 import { demanderConfirmation } from './confirmation.js';
+import { demanderRevision } from './revision.js';
 import { ouvrirDepot } from './depot.js';
 import { brancherFormulaire } from './formulaires.js';
 import { stageDuDossier, rechargerDossier } from './etat-dossier.js';
@@ -38,26 +39,42 @@ async function agir(bouton, appel) {
 
 // ===================== Les jalons =====================
 
+// Un jalon ajouté (type « autre ») : le nom et la date. Un jalon automatique : la date seulement.
+function ouvrirModificationJalon(jalon) {
+  jalonChoisi = jalon;
+  document.getElementById('nom-jalon-date').textContent = jalon.libelle;
+  document.getElementById('bloc-libelle-jalon-modifie').classList.toggle('hidden', jalon.type !== 'autre');
+  document.getElementById('champ-nouveau-libelle-jalon').value = jalon.libelle;
+  document.getElementById('champ-nouvelle-date-jalon').value = jalon.date_limite;
+  ouvrirFenetre('fenetre-date-jalon');
+}
+
+function confirmerSuppressionJalon(jalon) {
+  demanderConfirmation({ titre: 'Supprimer le jalon', texte: '« ' + jalon.libelle + ' » sera supprimé définitivement. L\'étudiant et l\'encadrant sont prévenus.', bouton: 'Supprimer', motif: 'aucun' },
+    async function () {
+      await appelerApi('DELETE', '/jalons/' + jalon.id);
+      await rechargerDossier();
+    });
+}
+
 function creerBoutonsJalon(jalon, fichier) {
   const boutons = creerElement('div', 'flex flex-wrap items-center gap-2');
   if (jalon.statut !== 'valide') {
-    boutons.appendChild(creerPetitBouton('Modifier la date', 'edit_calendar', 'secondaire', function () {
-      jalonChoisi = jalon;
-      document.getElementById('nom-jalon-date').textContent = jalon.libelle;
-      document.getElementById('champ-nouvelle-date-jalon').value = jalon.date_limite;
-      ouvrirFenetre('fenetre-date-jalon');
+    boutons.appendChild(creerPetitBouton('Modifier', 'edit', 'secondaire', function () {
+      ouvrirModificationJalon(jalon);
     }));
+    if (jalon.type === 'autre' && jalon.documents.length === 0) {
+      boutons.appendChild(creerPetitBouton('Supprimer', 'delete', 'danger', function () {
+        confirmerSuppressionJalon(jalon);
+      }));
+    }
     boutons.appendChild(creerPetitBouton('Déposer', 'upload_file', 'secondaire', function () {
       ouvrirDepot(jalon.libelle, '/jalons/' + jalon.id + '/depot', rechargerDossier);
     }));
   }
   if (jalon.statut === 'depose') {
     boutons.appendChild(creerPetitBouton('À revoir', 'undo', 'danger', function () {
-      demanderConfirmation({ titre: 'Renvoyer « ' + jalon.libelle + ' »', texte: 'La personne qui a déposé le fichier devra en déposer un nouveau.', bouton: 'Renvoyer', motif: 'obligatoire' },
-        async function (motif) {
-          await appelerApi('PUT', '/jalons/' + jalon.id + '/a-revoir', { commentaire: motif });
-          await rechargerDossier();
-        });
+      demanderRevision(jalon, 'La personne qui a déposé le fichier devra en déposer un nouveau.', rechargerDossier);
     }));
     boutons.appendChild(creerPetitBouton('Valider', 'verified', 'principal', function (bouton) {
       agir(bouton, () => appelerApi('PUT', '/jalons/' + jalon.id + '/valider', {}));
@@ -124,9 +141,15 @@ brancherFormulaire('jalon', async function () {
 });
 
 brancherFormulaire('date-jalon', async function () {
-  await appelerApi('PUT', '/jalons/' + jalonChoisi.id + '/date-limite', {
-    date_limite: document.getElementById('champ-nouvelle-date-jalon').value,
-  });
+  const dateLimite = document.getElementById('champ-nouvelle-date-jalon').value;
+  if (jalonChoisi.type === 'autre') {
+    await appelerApi('PUT', '/jalons/' + jalonChoisi.id, {
+      libelle: document.getElementById('champ-nouveau-libelle-jalon').value.trim(),
+      date_limite: dateLimite,
+    });
+  } else {
+    await appelerApi('PUT', '/jalons/' + jalonChoisi.id + '/date-limite', { date_limite: dateLimite });
+  }
   await rechargerDossier();
 });
 

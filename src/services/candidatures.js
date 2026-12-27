@@ -111,7 +111,7 @@ async function retirerCandidature(candidatureId, etudiantId) {
 
 // Crée le stage d'un étudiant retenu, dans la transaction de l'appelant (« client »).
 // Le stage est « declare », comme après une déclaration, mais sans preuve d'acceptation : la décision de l'admin
-// en tient lieu (campagnes-et-emails.md §4.5). On ne réutilise pas declarerStage, qui exige cette preuve.
+// en tient lieu. On ne réutilise pas declarerStage, qui exige cette preuve.
 // - departement_id : celui de l'étudiant aujourd'hui (comme à la déclaration), recopié puis figé ;
 // - entreprise : celle de l'offre, ou celle choisie par l'admin pour un envoi de CV (décidé le 20 décembre) ;
 // - origine : le type de la campagne ('offre' ou 'envoi_cv') ; campagne_id : la campagne ;

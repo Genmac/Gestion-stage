@@ -87,7 +87,8 @@ describe('Étape 7a : la génération crée le PDF, le téléchargement le sert'
     aide.verifierRefus(inexistante, 404);
   });
 
-  it('une convention du seed dont le fichier n\'existe pas sur le disque : 404 propre', async () => {
+  it('une convention dont le fichier n\'existe pas sur le disque : 404 propre', async () => {
+    await aide.interrogerBase("UPDATE conventions SET chemin_pdf = 'uploads/demo/absent.pdf' WHERE id = 6");
     const reponse = await aide.appelerFichier('/api/conventions/6/pdf', 'fatou');
     aide.verifierRefus(reponse, 404);
     assert.match(reponse.json.error.message, /introuvable/);

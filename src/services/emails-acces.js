@@ -22,11 +22,13 @@ function composerEmailAcces(compte, motDePasse) {
     "",
     "Voici vos accès à la plateforme des stages de Polytech Diamniadio.",
     "",
-    "Adresse de la plateforme : " + lireAdresseDeLaPlateforme(),
     "E-mail de connexion : " + compte.email,
     "Mot de passe provisoire : " + motDePasse,
     "",
     "Ce mot de passe est provisoire : vous devrez le changer dès votre première connexion.",
+    "",
+    "Connectez-vous à cette adresse :",
+    lireAdresseDeLaPlateforme(),
     "",
     "La plateforme des stages, Polytech Diamniadio",
   ];
@@ -74,6 +76,7 @@ async function envoyerAcces(compteId, compte, motDePasse) {
     destinataires: compte.email,
     objet: message.objet,
     texte: message.texte,
+    texteBouton: "Se connecter",
   });
   if (parti) {
     try {

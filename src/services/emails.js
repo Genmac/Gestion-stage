@@ -1,8 +1,10 @@
 // L'envoi des e-mails de la plateforme (nodemailer). Une seule fonction publique : envoyerEmail.
 // Règle de l'équipe, comme pour une notification : un e-mail ne bloque jamais l'action qui l'a déclenché.
 // Si l'envoi échoue, on le note dans la console et on renvoie false, sans lever d'erreur.
-// (Les CV ne passent plus par ici : depuis le 20 décembre, l'admin les envoie lui-même, hors plateforme.)
-// À appeler APRÈS le commit d'une transaction, jamais dedans.
+// À appeler APRÈS le commit d'une transaction, jamais dedans. Une seule exception : l'envoi des CV à une entreprise
+// (services/envois-cv.js), où l'e-mail EST l'action : s'il ne part pas, rien ne doit être enregistré.
+
+const { habillerEmail, LOGO } = require("./modele-email");
 
 // Pendant les tests (NODE_ENV=test) : rien ne part, chaque e-mail est rangé ici pour que les tests le lisent.
 const emailsDesTests = [];
@@ -74,13 +76,18 @@ function fabriquerMessage(
   destinataires,
   objet,
   texte,
+  texteBouton,
   piecesJointes,
   copieCachee,
+  repondreA,
+  copieA,
 ) {
   const message = {
     from: lireExpediteur(),
     subject: objet,
     text: texte,
+    html: habillerEmail(texte, texteBouton), // la version présentable ; « text » reste en secours
+    attachments: [LOGO],
   };
   if (copieCachee === true) {
     message.to = process.env.SMTP_USER || lireExpediteur();
@@ -88,25 +95,37 @@ function fabriquerMessage(
   } else {
     message.to = destinataires;
   }
+  if (repondreA) {
+    message.replyTo = repondreA;
+  }
+  if (copieA) {
+    message.bcc = copieA;
+  }
   if (Array.isArray(piecesJointes) && piecesJointes.length > 0) {
-    message.attachments = piecesJointes.map(function (piece) {
-      return { filename: piece.nom, path: piece.chemin };
-    });
+    for (const piece of piecesJointes) {
+      message.attachments.push({ filename: piece.nom, path: piece.chemin });
+    }
   }
   return message;
 }
 
 // Envoie un e-mail. Ne lève JAMAIS d'erreur : renvoie true si l'e-mail est parti, false sinon.
 //   destinataires : une adresse ou un tableau d'adresses ;
-//   objet, texte  : le sujet et le corps (texte simple, pas de HTML) ;
+//   objet, texte  : le sujet et le corps, en texte simple (services/modele-email.js le met en forme) ;
+//   texteBouton   : facultatif, ex. « Se connecter » : l'adresse web seule sur sa ligne devient ce bouton ;
 //   piecesJointes : facultatif, tableau de { nom, chemin } (le fichier sur le disque) ;
-//   copieCachee   : true pour mettre les adresses en copie cachée (annonce à plusieurs étudiants).
+//   copieCachee   : true pour mettre les adresses en copie cachée (annonce à plusieurs étudiants) ;
+//   repondreA     : facultatif, l'adresse qui recevra les réponses (sinon : l'adresse de la plateforme) ;
+//   copieA        : facultatif, une adresse qui reçoit une copie cachée. Ne pas combiner avec copieCachee.
 async function envoyerEmail({
   destinataires,
   objet,
   texte,
+  texteBouton,
   piecesJointes,
   copieCachee,
+  repondreA,
+  copieA,
 }) {
   try {
     const adresses = lireDestinataires(destinataires);
@@ -126,8 +145,11 @@ async function envoyerEmail({
         destinataires: adresses,
         objet: objet,
         texte: texte,
+        html: habillerEmail(texte, texteBouton),
         piecesJointes: piecesJointes || [],
         copieCachee: copieCachee === true,
+        repondreA: repondreA || null,
+        copieA: copieA || null,
       });
       return true;
     }
@@ -150,13 +172,18 @@ async function envoyerEmail({
       }
     }
     const envoi = appliquerRedirection(adresses, objet);
+    // Avec la redirection (développement), aucune vraie adresse ne doit rien recevoir : pas de copie non plus
+    const redirectionActive = (process.env.EMAIL_REDIRECTION || "").trim() !== "";
     await transporteur.sendMail(
       fabriquerMessage(
         envoi.destinataires,
         envoi.objet,
         texte,
+        texteBouton,
         piecesJointes,
         copieCachee,
+        repondreA,
+        redirectionActive ? null : copieA,
       ),
     );
     return true;

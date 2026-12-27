@@ -10,6 +10,7 @@ import {
   formaterDate,
   formaterDateHeure,
   afficherErreur,
+  afficherSucces,
   cacherMessage,
   ouvrirFenetre,
   fermerFenetre,
@@ -35,6 +36,8 @@ const CLASSES_ROND_ACTIF =
   'w-6 h-6 rounded-full bg-accent text-on-accent font-label text-label-sm flex items-center justify-center shrink-0 font-bold';
 const CLASSES_ROND_FAIT =
   'w-6 h-6 rounded-full bg-status-validated text-white font-label text-label-sm flex items-center justify-center shrink-0';
+const CLASSES_ROND_INCOMPLET =
+  'w-6 h-6 rounded-full bg-status-pending-bg text-status-pending-text border border-status-pending font-label text-label-sm flex items-center justify-center shrink-0';
 const CLASSES_ROND_A_VENIR =
   'w-6 h-6 rounded-full bg-surface-muted text-text-secondary border border-border-strong font-label text-label-sm flex items-center justify-center shrink-0';
 const CLASSES_NOM_ACTIF =
@@ -61,7 +64,54 @@ function afficherErreurPage(err) {
   afficherErreur(element('message-page'), err.message);
 }
 
+// Quand la convention est chez quelqu'un d'autre : qui doit agir maintenant ? Renvoie la phrase, ou null
+// si c'est à l'étudiant d'agir. Sert à l'onglet, au message après l'envoi et au haut de la page.
+export function decrireAttenteConvention(ctx) {
+  if (ctx.stage === null || ctx.stage.statut !== 'declare' || ctx.convention === null) {
+    return null;
+  }
+  const statut = ctx.convention.statut;
+  if (statut === 'soumise') {
+    const nom = nomMaitreStage(ctx.stage.maitre_stage) || 'votre maître de stage';
+    return 'Convention envoyée. En attente de la confirmation de ' + nom + ' (maître de stage).';
+  }
+  if (statut === 'confirmee' && ctx.stage.encadrant === null) {
+    return "Convention confirmée par votre maître de stage. En attente : l'administration doit vous affecter un encadrant, qui la validera.";
+  }
+  if (statut === 'confirmee') {
+    const encadrant = ctx.stage.encadrant.prenom + ' ' + ctx.stage.encadrant.nom;
+    return 'Convention confirmée par votre maître de stage. En attente de la validation de ' + encadrant + ' (encadrant).';
+  }
+  if (statut === 'validee_encadrant') {
+    return "Convention validée par votre encadrant. L'administration prépare le PDF à faire signer.";
+  }
+  if (statut === 'signee') {
+    return "Scan signé déposé. En attente de la vérification de l'administration : votre stage passera ensuite « en cours ».";
+  }
+  return null;
+}
+
 // ===================== L'ONGLET =====================
+
+function afficherAttente(ctx) {
+  const phrase = decrireAttenteConvention(ctx);
+  element('convention-attente').textContent = phrase || '';
+  element('convention-attente').classList.toggle('hidden', phrase === null);
+  const aSigner = ctx.convention !== null && ctx.convention.statut === 'generee';
+  element('convention-signature').classList.toggle('hidden', !aSigner);
+}
+
+// Le motif reste enregistré après la correction : on dit s'il est encore à traiter ou déjà traité
+function decrireMotif(convention) {
+  const motif = '« ' + convention.motif + ' »';
+  if (convention.statut === 'a_corriger') {
+    return 'Correction demandée : ' + motif;
+  }
+  if (convention.statut === 'refusee') {
+    return 'Motif du refus : ' + motif;
+  }
+  return 'Dernière correction demandée (déjà renvoyée) : ' + motif;
+}
 
 function afficherHistorique(ctx) {
   const liste = element('convention-historique');
@@ -133,8 +183,11 @@ function afficherResume(ctx) {
   const aRenseigner = 'Non renseigné';
   element('convention-resume-sujet').textContent = convention.sujet || aRenseigner;
   element('convention-resume-missions').textContent = convention.missions || aRenseigner;
-  let gratification = 'Aucune';
-  if (convention.gratification !== null && convention.gratification !== 0) {
+  // Vide : pas encore renseignée ; 0 : l'étudiant a indiqué qu'il n'y en a pas
+  let gratification = aRenseigner;
+  if (convention.gratification === 0) {
+    gratification = 'Aucune';
+  } else if (convention.gratification !== null) {
     gratification = formaterMontant(convention.gratification) + ' / mois';
   }
   element('convention-resume-gratification').textContent = gratification;
@@ -168,10 +221,13 @@ export function chargerConvention(ctx) {
     sansStage || convention === null,
   );
   if (sansStage) {
+    element('convention-attente').classList.add('hidden');
+    element('convention-signature').classList.add('hidden');
     return;
   }
 
   afficherBoutons(ctx);
+  afficherAttente(ctx);
   const badge = element('convention-statut');
   if (convention === null) {
     element('convention-titre').textContent = 'Convention de stage';
@@ -196,11 +252,25 @@ export function chargerConvention(ctx) {
 
   const motif = element('convention-motif');
   motif.classList.toggle('hidden', !convention.motif);
-  element('convention-motif-texte').textContent =
-    'Motif de correction précédent : « ' + (convention.motif || '') + ' »';
+  if (convention.motif) {
+    element('convention-motif-texte').textContent = decrireMotif(convention);
+  }
 }
 
 // ===================== LA FENÊTRE EN 4 ÉTAPES =====================
+
+// Une étape est verte seulement si tous ses champs sont remplis (l'étape 1 vient de la déclaration du stage).
+// lireChamps() donne null pour un champ vide.
+function etapeEstComplete(numero) {
+  const champs = lireChamps();
+  if (numero === 2) {
+    return champs.date_debut !== null && champs.date_fin !== null;
+  }
+  if (numero === 3) {
+    return champs.sujet !== null && champs.missions !== null && champs.gratification !== null;
+  }
+  return true;
+}
 
 function afficherEtape(numero) {
   etapeCourante = numero;
@@ -212,6 +282,9 @@ function afficherEtape(numero) {
     if (i === numero) {
       rond.className = CLASSES_ROND_ACTIF;
       nom.className = CLASSES_NOM_ACTIF;
+    } else if (i < numero && !etapeEstComplete(i)) {
+      rond.className = CLASSES_ROND_INCOMPLET;
+      nom.className = CLASSES_NOM_NORMAL;
     } else if (i < numero) {
       rond.className = CLASSES_ROND_FAIT;
       nom.className = CLASSES_NOM_NORMAL;
@@ -258,10 +331,16 @@ function calculerDuree() {
   zone.textContent = morceaux.join(' et ');
 }
 
-// Les champs que l'étudiant a remplis : ceux qui sont vides ne sont pas envoyés
-// (le serveur refuse un sujet ou des missions vides, et un brouillon peut rester incomplet)
+// Les cinq champs du formulaire. Un champ vide vaut null : le serveur efface alors l'ancienne
+// valeur, sinon ce que l'étudiant a effacé reviendrait (un brouillon peut rester incomplet)
 function lireChamps() {
-  const champs = {};
+  const champs = {
+    sujet: null,
+    missions: null,
+    date_debut: null,
+    date_fin: null,
+    gratification: null,
+  };
   const sujet = element('convention-sujet').value.trim();
   const missions = element('convention-missions').value.trim();
   const debut = element('convention-debut').value;
@@ -310,7 +389,7 @@ function remplirRecapitulatif() {
   element('recap-periode').textContent = periode;
 
   let gratification = aRenseigner;
-  if (champs.gratification !== undefined) {
+  if (champs.gratification !== null) {
     gratification = formaterMontant(champs.gratification) + ' / mois';
   }
   element('recap-gratification').textContent = gratification;
@@ -359,6 +438,10 @@ export function ouvrirConvention() {
   conventionId = ctx.convention === null ? null : ctx.convention.id;
   remplirEtapeEntreprise(ctx.stage);
   remplirChamps(ctx.convention);
+  // Le stage ne commence pas avant son année universitaire : le calendrier grise les dates d'avant
+  // (le serveur vérifie aussi)
+  element('convention-debut').min =
+    ctx.stage.annee_universitaire.slice(0, 4) + '-09-01';
   calculerDuree();
   afficherEtape(1);
   ouvrirFenetre(ID_FENETRE);
@@ -375,7 +458,7 @@ async function enregistrer() {
       ...champs,
     });
     conventionId = creee.id;
-  } else if (Object.keys(champs).length > 0) {
+  } else {
     await appelerApi('PUT', '/conventions/' + conventionId, champs);
   }
   // Recharge la page derrière la fenêtre : elle connaît maintenant la convention
@@ -389,6 +472,10 @@ async function enregistrerLeBrouillon() {
   try {
     await enregistrer();
     fermerFenetre(ID_FENETRE);
+    afficherSucces(
+      element('message-page'),
+      "Brouillon enregistré. Votre maître de stage ne le voit pas encore : cliquez sur « Soumettre » quand il est complet.",
+    );
   } catch (err) {
     afficherErreur(zone, err.message);
   }
@@ -405,6 +492,11 @@ async function soumettre() {
     await appelerApi('POST', '/conventions/' + id + '/soumettre');
     fermerFenetre(ID_FENETRE);
     await rafraichirPage();
+    // Après le rafraîchissement, qui efface l'ancien message de la page
+    const attente = decrireAttenteConvention(lireContexte());
+    if (attente !== null) {
+      afficherSucces(element('message-page'), attente);
+    }
   } catch (err) {
     afficherErreur(zone, err.message);
   } finally {

@@ -123,12 +123,12 @@ function afficherJalons(ctx) {
 function creerLigneDocument(doc, peutRetirer) {
   const ligne = creerElement(
     'div',
-    'flex items-center justify-between gap-2 text-body-sm',
+    'flex flex-wrap items-center justify-between gap-2 text-body-sm',
   );
 
   const texte = creerElement('div', 'min-w-0');
   texte.append(
-    creerElement('p', 'text-text-primary truncate', doc.nom_original),
+    creerElement('p', 'text-text-primary break-all', doc.nom_original),
   );
   texte.append(
     creerElement(

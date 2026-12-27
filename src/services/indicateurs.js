@@ -1,5 +1,5 @@
 // src/services/indicateurs.js
-// Les requêtes SQL du tableau de bord de l'admin (conception, section 6).
+// Les requêtes SQL du tableau de bord de l'admin.
 // Chaque requête reçoit l'année universitaire ($1) et le département ($2) :
 // $2 vaut null pour l'administration générale (« ALL »), qui voit toute l'école.
 // « ($2::int IS NULL OR s.departement_id = $2) » veut dire : pas de filtre si $2 est null.
@@ -202,7 +202,118 @@ async function compterEtudiantsPlaces(annee, departementId) {
   return resultat.rows[0].nombre;
 }
 
+// ===================== « À traiter » (décidé le 27 décembre) =====================
+// Ce qui attend l'administration, toutes années confondues : un dossier oublié l'an dernier doit rester visible.
+// $1 : le département, ou null pour toute l'école.
+
+// Les stages déclarés sans encadrant : personne ne valide leur convention, sauf l'admin à sa place
+async function listerStagesSansEncadrant(departementId) {
+  const resultat = await db.query(
+    `SELECT s.id AS stage_id, u.prenom AS etudiant_prenom, u.nom AS etudiant_nom,
+            e.raison_sociale AS entreprise, e.statut AS entreprise_statut
+     FROM stages s
+     JOIN utilisateurs u ON u.id = s.etudiant_id
+     JOIN entreprises e ON e.id = s.entreprise_id
+     WHERE s.statut IN ('declare', 'en_cours') AND s.encadrant_id IS NULL
+       AND ($1::int IS NULL OR s.departement_id = $1)
+     ORDER BY s.created_at, s.id`,
+    [departementId],
+  );
+  return resultat.rows;
+}
+
+// Les stages déclarés dont le maître de stage n'a pas de compte : l'étudiant ne peut pas envoyer sa convention
+async function listerStagesSansMaitreDeStage(departementId) {
+  const resultat = await db.query(
+    `SELECT s.id AS stage_id, u.prenom AS etudiant_prenom, u.nom AS etudiant_nom,
+            e.raison_sociale AS entreprise, e.statut AS entreprise_statut
+     FROM stages s
+     JOIN utilisateurs u ON u.id = s.etudiant_id
+     JOIN entreprises e ON e.id = s.entreprise_id
+     WHERE s.statut IN ('declare', 'en_cours') AND s.maitre_stage_id IS NULL
+       AND ($1::int IS NULL OR s.departement_id = $1)
+     ORDER BY s.created_at, s.id`,
+    [departementId],
+  );
+  return resultat.rows;
+}
+
+// Les conventions à générer (validée par l'encadrant) et les scans signés à vérifier
+async function compterConventionsATraiter(departementId) {
+  const resultat = await db.query(
+    `SELECT COUNT(*) FILTER (WHERE c.statut = 'validee_encadrant')::int AS a_generer,
+            COUNT(*) FILTER (WHERE c.statut = 'signee')::int AS scans_a_verifier
+     FROM conventions c
+     JOIN stages s ON s.id = c.stage_id
+     WHERE ($1::int IS NULL OR s.departement_id = $1)`,
+    [departementId],
+  );
+  return resultat.rows[0];
+}
+
+async function compterAttestationsAValider(departementId) {
+  const resultat = await db.query(
+    `SELECT COUNT(*)::int AS nombre
+     FROM jalons j
+     JOIN stages s ON s.id = j.stage_id
+     WHERE j.type = 'attestation' AND j.statut = 'depose'
+       AND ($1::int IS NULL OR s.departement_id = $1)`,
+    [departementId],
+  );
+  return resultat.rows[0].nombre;
+}
+
+// Les entreprises sont communes à toute l'école : pas de filtre par département
+async function compterEntreprisesAValider() {
+  const resultat = await db.query(
+    `SELECT COUNT(*)::int AS nombre FROM entreprises WHERE statut = 'a_valider'`,
+  );
+  return resultat.rows[0].nombre;
+}
+
+// Rapport final validé, et pas encore de soutenance (même règle que la liste de l'onglet « Soutenances »)
+async function compterSoutenancesAPlanifier(departementId) {
+  const resultat = await db.query(
+    `SELECT COUNT(*)::int AS nombre
+     FROM stages s
+     WHERE s.statut = 'en_cours' AND ($1::int IS NULL OR s.departement_id = $1)
+       AND EXISTS (SELECT 1 FROM jalons j WHERE j.stage_id = s.id AND j.type = 'rapport_final' AND j.statut = 'valide')
+       AND NOT EXISTS (SELECT 1 FROM soutenances so WHERE so.stage_id = s.id AND so.statut IN ('planifiee', 'realisee'))`,
+    [departementId],
+  );
+  return resultat.rows[0].nombre;
+}
+
+// Les stages qui remplissent les 6 conditions de la clôture : les mêmes que listerManques (services/cloture.js),
+// à changer en même temps
+async function listerStagesACloturer(departementId) {
+  const resultat = await db.query(
+    `SELECT s.id AS stage_id, u.prenom AS etudiant_prenom, u.nom AS etudiant_nom,
+            e.raison_sociale AS entreprise
+     FROM stages s
+     JOIN utilisateurs u ON u.id = s.etudiant_id
+     JOIN entreprises e ON e.id = s.entreprise_id
+     WHERE s.statut = 'en_cours' AND ($1::int IS NULL OR s.departement_id = $1)
+       AND EXISTS (SELECT 1 FROM conventions c WHERE c.stage_id = s.id AND c.statut = 'validee')
+       AND EXISTS (SELECT 1 FROM jalons j WHERE j.stage_id = s.id AND j.type = 'rapport_final' AND j.statut = 'valide')
+       AND EXISTS (SELECT 1 FROM jalons j WHERE j.stage_id = s.id AND j.type = 'attestation' AND j.statut = 'valide')
+       AND EXISTS (SELECT 1 FROM evaluations ev WHERE ev.stage_id = s.id AND ev.type = 'stage')
+       AND EXISTS (SELECT 1 FROM soutenances so WHERE so.stage_id = s.id AND so.statut = 'realisee')
+       AND EXISTS (SELECT 1 FROM evaluations ev WHERE ev.stage_id = s.id AND ev.type = 'jury')
+     ORDER BY s.created_at, s.id`,
+    [departementId],
+  );
+  return resultat.rows;
+}
+
 module.exports = {
+  listerStagesACloturer,
+  listerStagesSansEncadrant,
+  listerStagesSansMaitreDeStage,
+  compterConventionsATraiter,
+  compterAttestationsAValider,
+  compterEntreprisesAValider,
+  compterSoutenancesAPlanifier,
   listerAnnees,
   compterStagesParStatut,
   compterStagesEnRetard,

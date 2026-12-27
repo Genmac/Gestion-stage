@@ -124,11 +124,23 @@ export function formaterDateHeure(texteDateHeure) {
 // On change seulement ses couleurs : ses autres classes (marges, arrondi) restent.
 // Les classes sont écrites en entier pour que Tailwind les trouve (voir tailwind.config.js).
 
+// Fait défiler jusqu'au message : dans une longue fenêtre, le bouton est en bas et le message en haut,
+// on croirait que rien ne se passe (test utilisateur du 27 décembre).
+// Dans une fenêtre, on le place au milieu : tout en haut, il serait caché par le titre, qui reste collé.
+function montrerMessage(zone) {
+  let position = 'nearest';
+  if (zone.closest('[id^="fenetre-"]') !== null) {
+    position = 'center';
+  }
+  zone.scrollIntoView({ behavior: 'smooth', block: position });
+}
+
 export function afficherErreur(zone, message) {
   zone.classList.remove('border-status-validated', 'bg-status-validated-bg', 'text-status-validated-text');
   zone.classList.add('border-status-refused', 'bg-status-refused-bg', 'text-status-refused-text');
   zone.textContent = message;
   zone.classList.remove('hidden');
+  montrerMessage(zone);
 }
 
 export function afficherSucces(zone, message) {
@@ -136,6 +148,7 @@ export function afficherSucces(zone, message) {
   zone.classList.add('border-status-validated', 'bg-status-validated-bg', 'text-status-validated-text');
   zone.textContent = message;
   zone.classList.remove('hidden');
+  montrerMessage(zone);
 }
 
 export function cacherMessage(zone) {
@@ -147,12 +160,23 @@ export function cacherMessage(zone) {
 // Dans la page, une fenêtre est un bloc <div id="fenetre-<nom>" class="hidden fixed inset-0 …">
 // copié d'une maquette. Sa croix et son bouton « Annuler » portent l'attribut data-fermer-fenetre.
 
+// Les fenêtres ouvertes, dans l'ordre d'ouverture : la dernière est celle du dessus
+let fenetresOuvertes = [];
+
+// Les fenêtres où l'utilisateur a tapé ou choisi quelque chose, pas encore enregistré
+const fenetresModifiees = new Set();
+
 export function ouvrirFenetre(id) {
   const fenetre = document.getElementById(id);
   if (fenetre === null) {
     console.error('Fenêtre introuvable : ' + id);
     return;
   }
+  // Déjà ouverte (un dossier qu'on redessine, par exemple) : elle garde sa place et ses saisies
+  if (fenetresOuvertes.includes(id)) {
+    return;
+  }
+  fenetresOuvertes.push(id);
   fenetre.classList.remove('hidden');
   // Le curseur va dans le premier champ : on peut taper tout de suite
   const premierChamp = fenetre.querySelector('input, select, textarea');
@@ -169,10 +193,39 @@ export function fermerFenetre(id) {
     return;
   }
   fenetre.classList.add('hidden');
+  fenetresOuvertes = fenetresOuvertes.filter((idOuverte) => idOuverte !== id);
+  fenetresModifiees.delete(id);
   for (const formulaire of fenetre.querySelectorAll('form')) {
     formulaire.reset();
   }
   for (const zone of fenetre.querySelectorAll('[role="alert"]')) {
+    cacherMessage(zone);
+  }
+}
+
+// L'utilisateur veut fermer (croix, « Annuler », Échap) : s'il a saisi quelque chose, on lui demande d'abord.
+// Après un enregistrement réussi, les modules appellent fermerFenetre directement : pas de question.
+function demanderFermeture(id) {
+  if (fenetresModifiees.has(id)) {
+    const confirme = window.confirm('Fermer sans enregistrer ? Ce que vous avez saisi sera perdu.');
+    if (!confirme) {
+      return;
+    }
+  }
+  fermerFenetre(id);
+}
+
+// Une saisie dans un formulaire de fenêtre. L'événement « input » ne vient que de l'utilisateur : un champ
+// prérempli par la page ne compte pas. Un champ de recherche non plus (attribut data-sans-confirmation).
+function noterSaisie(evenement) {
+  const champ = evenement.target;
+  const fenetre = champ.closest('[id^="fenetre-"]');
+  if (fenetre === null || champ.closest('form') === null || champ.hasAttribute('data-sans-confirmation')) {
+    return;
+  }
+  fenetresModifiees.add(fenetre.id);
+  // L'ancien message d'erreur ne correspond plus à ce qui est écrit
+  for (const zone of fenetre.querySelectorAll('[role="alert"].text-status-refused-text')) {
     cacherMessage(zone);
   }
 }
@@ -188,16 +241,16 @@ function ecouterFermetureDesFenetres() {
     }
     const fenetre = bouton.closest('[id^="fenetre-"]');
     if (fenetre !== null) {
-      fermerFenetre(fenetre.id);
+      demanderFermeture(fenetre.id);
     }
   });
 
+  document.addEventListener('input', noterSaisie);
+
   document.addEventListener('keydown', function (evenement) {
-    if (evenement.key !== 'Escape') {
-      return;
-    }
-    for (const fenetre of document.querySelectorAll('[id^="fenetre-"]:not(.hidden)')) {
-      fermerFenetre(fenetre.id);
+    // Seulement la fenêtre du dessus : celle de derrière peut contenir une saisie en cours
+    if (evenement.key === 'Escape' && fenetresOuvertes.length > 0) {
+      demanderFermeture(fenetresOuvertes[fenetresOuvertes.length - 1]);
     }
   });
 }

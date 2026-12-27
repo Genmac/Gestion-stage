@@ -280,7 +280,7 @@
           </div>
           <p id="texte-correction-convention" class="hidden px-4 py-3 rounded bg-status-pending-bg border border-status-pending text-status-pending-text font-label text-label-sm">Vous avez déjà confirmé cette convention. Tant que l'encadrant ne l'a pas validée, vous pouvez la renvoyer à l'étudiant pour correction : l'étudiant et l'encadrant seront prévenus.</p>
           <label id="zone-case-confirmation" class="flex items-center gap-3 cursor-pointer">
-            <input type="checkbox" id="case-confirmation" class="rounded border-border-strong text-primary focus:ring-primary">
+            <input type="checkbox" id="case-confirmation" data-sans-confirmation class="rounded border-border-strong text-primary focus:ring-primary">
             <span class="font-label text-label-md text-text-primary">Je confirme l'exactitude de ces informations</span>
           </label>
           <div id="zone-motif-correction" class="hidden flex flex-col gap-1.5">
@@ -289,7 +289,7 @@
           </div>
         </div>
         <footer class="px-6 py-4 bg-background border-t border-border-subtle flex flex-wrap items-center justify-end gap-3">
-          <button type="button" id="bouton-corriger-convention" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+          <button type="button" id="bouton-corriger-convention" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted disabled:opacity-60">
 <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit_note</span>Demander une correction</button>
           <button type="button" id="bouton-confirmer-convention" disabled class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
 <span class="material-symbols-outlined text-label-lg" aria-hidden="true">check</span>Confirmer</button>

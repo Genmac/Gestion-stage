@@ -24,6 +24,20 @@ router.get(
   jalonsController.listerATraiter,
 );
 
+// Modifier (nom et date) ou supprimer un jalon ajouté par l'encadrant ou l'admin
+router.put(
+  '/:id',
+  authentifier,
+  exigerRole('encadrant', 'admin'),
+  jalonsController.modifier,
+);
+router.delete(
+  '/:id',
+  authentifier,
+  exigerRole('encadrant', 'admin'),
+  jalonsController.supprimer,
+);
+
 router.put(
   '/:id/date-limite',
   authentifier,

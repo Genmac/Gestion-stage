@@ -7,16 +7,18 @@
 // /documents/:id.
 
 import { appelerApi, telechargerFichier } from '../commun/api.js';
-import { creerElement, creerBouton, viderElement, garderLesElementsDuStage, formaterDate, formaterDateHeure, afficherErreur, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
+import { creerElement, creerBouton, viderElement, garderLesElementsDuStage, formaterDate, formaterDateHeure, afficherErreur, afficherSucces, cacherMessage, ouvrirFenetre, fermerFenetre } from '../commun/outils.js';
 import { creerBadge, creerBadgeVisite, libelleMode } from './badges.js';
 import { chargerStagesSuivis, dateDuJourADakar, nomEtudiantDuStage } from './donnees.js';
-import { chargerCompteurs } from './compteurs.js';
+import { chargerCompteurs, attendUneVisite } from './compteurs.js';
+import { ouvrirApercu } from '../commun/apercu.js';
 
 const alerteSuivi = document.getElementById('alerte-suivi');
 const listeEvenements = document.getElementById('liste-prochains-evenements');
 const messageEvenements = document.getElementById('message-prochains-evenements');
 const listeARelire = document.getElementById('liste-a-relire');
 const messageARelire = document.getElementById('message-a-relire');
+const listeVisitesAPlanifier = document.getElementById('liste-visites-a-planifier');
 const listeVisites = document.getElementById('liste-visites');
 const messageVisites = document.getElementById('message-visites');
 
@@ -75,7 +77,8 @@ async function actualiser() {
 
 // Un petit raccourci : bouton grisé pendant l'envoi, erreur dans la zone de la fenêtre, fermeture si tout va bien.
 // envoyer : la fonction qui fait l'appel au serveur (elle peut lever une erreur).
-async function envoyerDepuisFenetre(idFenetre, alerte, bouton, envoyer) {
+// messageSucces : la phrase affichée en haut de l'onglet une fois l'action faite.
+async function envoyerDepuisFenetre(idFenetre, alerte, bouton, messageSucces, envoyer) {
   cacherMessage(alerte);
   bouton.disabled = true;
   try {
@@ -88,6 +91,7 @@ async function envoyerDepuisFenetre(idFenetre, alerte, bouton, envoyer) {
   bouton.disabled = false;
   fermerFenetre(idFenetre);
   await actualiser();
+  afficherSucces(alerteSuivi, messageSucces);
 }
 
 // ===================== PROCHAINES VISITES ET SOUTENANCES =====================
@@ -192,6 +196,30 @@ function creerLigneVisite(element, aujourdhui) {
   return ligne;
 }
 
+// Un stage en cours sans aucune visite : « Planifier » ouvre la fenêtre avec cet étudiant déjà choisi
+function creerLigneVisiteAPlanifier(stage) {
+  const ligne = creerLigne();
+  const titre = nomEtudiantDuStage(stage) + ' — ' + stage.entreprise_raison_sociale;
+  ligne.appendChild(creerGauche(creerBadge('À planifier', 'attente'), titre, 'Aucune visite pour le moment'));
+  ligne.appendChild(creerBoutonSecondaire('Planifier', 'event', function () {
+    ouvrirSiStageEnCours('fenetre-planifier-visite', choixStageVisite, champDateVisite);
+    choixStageVisite.value = String(stage.id);
+  }));
+  return ligne;
+}
+
+function afficherVisitesAPlanifier(visites) {
+  viderElement(listeVisitesAPlanifier);
+  for (const stage of stagesEnCours) {
+    const sesVisites = visites
+      .filter((element) => element.stage.id === stage.id)
+      .map((element) => element.visite);
+    if (attendUneVisite(stage, sesVisites)) {
+      listeVisitesAPlanifier.appendChild(creerLigneVisiteAPlanifier(stage));
+    }
+  }
+}
+
 // ===================== LE CHARGEMENT DE L'ONGLET =====================
 
 // Les visites de chaque stage suivi, chacune avec son stage : [ { visite, stage }, … ].
@@ -230,6 +258,7 @@ export async function chargerSuivi() {
 
     afficherListe(listeEvenements, messageEvenements, construireEvenements(visites, soutenances, aujourdhui).map(creerLigneEvenement));
     afficherListe(listeARelire, messageARelire, aRelire.map(creerLigneARelire));
+    afficherVisitesAPlanifier(visites);
     afficherListe(listeVisites, messageVisites, trierVisites(visites).map(function (element) {
       return creerLigneVisite(element, aujourdhui);
     }));
@@ -246,6 +275,9 @@ const champCommentaire = document.getElementById('champ-commentaire-relecture');
 const boutonTelecharger = document.getElementById('bouton-telecharger-version');
 const boutonValiderJalon = document.getElementById('bouton-valider-jalon');
 const boutonARevoir = document.getElementById('bouton-a-revoir-jalon');
+
+const blocNouvelleDate = document.getElementById('bloc-nouvelle-date-relecture');
+const champNouvelleDate = document.getElementById('champ-nouvelle-date-relecture');
 
 let jalonOuvertId = null;
 // Les documents du jalon, du plus récent au plus ancien
@@ -295,11 +327,18 @@ async function ouvrirRelecture(jalonATraiter) {
   }
   document.getElementById('sous-titre-relecture').textContent = sousTitre;
   remplirVersions(jalon.documents);
+  blocNouvelleDate.classList.toggle('hidden', jalon.date_limite >= dateDuJourADakar());
+  champNouvelleDate.min = dateDuJourADakar();
   ouvrirFenetre('fenetre-relire-rapport');
 }
 
 choixVersion.addEventListener('change', function () {
   afficherVersion(versions[Number(choixVersion.value)]);
+});
+
+document.getElementById('bouton-voir-version').addEventListener('click', function () {
+  const version = versions[Number(choixVersion.value)];
+  ouvrirApercu(version.id, version.nom_original);
 });
 
 boutonTelecharger.addEventListener('click', async function () {
@@ -315,7 +354,7 @@ boutonTelecharger.addEventListener('click', async function () {
 // « Valider » : le commentaire est facultatif. « À revoir » : il est obligatoire.
 boutonValiderJalon.addEventListener('click', function () {
   const commentaire = champCommentaire.value.trim();
-  envoyerDepuisFenetre('fenetre-relire-rapport', alerteRelecture, boutonValiderJalon, function () {
+  envoyerDepuisFenetre('fenetre-relire-rapport', alerteRelecture, boutonValiderJalon, 'Document validé. L\'étudiant est prévenu.', function () {
     return appelerApi('PUT', '/jalons/' + jalonOuvertId + '/valider', { commentaire: commentaire });
   });
 });
@@ -326,8 +365,16 @@ boutonARevoir.addEventListener('click', function () {
     afficherErreur(alerteRelecture, 'Le commentaire est obligatoire pour demander une révision.');
     return;
   }
-  envoyerDepuisFenetre('fenetre-relire-rapport', alerteRelecture, boutonARevoir, function () {
-    return appelerApi('PUT', '/jalons/' + jalonOuvertId + '/a-revoir', { commentaire: commentaire });
+  const corps = { commentaire: commentaire };
+  if (!blocNouvelleDate.classList.contains('hidden')) {
+    if (champNouvelleDate.value === '') {
+      afficherErreur(alerteRelecture, 'La date limite est passée : donnez une nouvelle date limite.');
+      return;
+    }
+    corps.date_limite = champNouvelleDate.value;
+  }
+  envoyerDepuisFenetre('fenetre-relire-rapport', alerteRelecture, boutonARevoir, 'Révision demandée. L\'étudiant est prévenu et doit déposer une nouvelle version.', function () {
+    return appelerApi('PUT', '/jalons/' + jalonOuvertId + '/a-revoir', corps);
   });
 });
 
@@ -374,7 +421,7 @@ formulaireJalon.addEventListener('submit', function (evenement) {
     afficherErreur(alerteJalon, 'Le libellé et la date limite sont obligatoires.');
     return;
   }
-  envoyerDepuisFenetre('fenetre-ajouter-jalon', alerteJalon, boutonEnregistrerJalon, function () {
+  envoyerDepuisFenetre('fenetre-ajouter-jalon', alerteJalon, boutonEnregistrerJalon, 'Jalon ajouté. L\'étudiant est prévenu.', function () {
     return appelerApi('POST', '/stages/' + choixStageJalon.value + '/jalons', { libelle: libelle, date_limite: champDateJalon.value });
   });
 });
@@ -398,7 +445,7 @@ formulaireVisite.addEventListener('submit', function (evenement) {
     afficherErreur(alerteVisite, 'La date de la visite est obligatoire.');
     return;
   }
-  envoyerDepuisFenetre('fenetre-planifier-visite', alerteVisite, boutonEnregistrerVisite, function () {
+  envoyerDepuisFenetre('fenetre-planifier-visite', alerteVisite, boutonEnregistrerVisite, 'Visite planifiée. L\'étudiant et le maître de stage sont prévenus.', function () {
     return appelerApi('POST', '/stages/' + choixStageVisite.value + '/visites', { date_visite: champDateVisite.value, mode: choixModeVisite.value });
   });
 });
@@ -425,7 +472,7 @@ formulaireCompteRendu.addEventListener('submit', function (evenement) {
     afficherErreur(alerteCompteRendu, 'Le compte rendu est obligatoire.');
     return;
   }
-  envoyerDepuisFenetre('fenetre-compte-rendu', alerteCompteRendu, boutonEnregistrerCompteRendu, function () {
+  envoyerDepuisFenetre('fenetre-compte-rendu', alerteCompteRendu, boutonEnregistrerCompteRendu, 'Compte rendu enregistré.', function () {
     return appelerApi('PUT', '/visites/' + visiteOuverteId + '/realiser', { compte_rendu: compteRendu });
   });
 });
@@ -445,7 +492,7 @@ function ouvrirAnnulationVisite(visite, titre) {
 formulaireAnnulation.addEventListener('submit', function (evenement) {
   evenement.preventDefault();
   const motif = champMotifAnnulation.value.trim();
-  envoyerDepuisFenetre('fenetre-annuler-visite', alerteAnnulation, boutonConfirmerAnnulation, function () {
+  envoyerDepuisFenetre('fenetre-annuler-visite', alerteAnnulation, boutonConfirmerAnnulation, 'Visite annulée. L\'étudiant et le maître de stage sont prévenus.', function () {
     return appelerApi('PUT', '/visites/' + visiteOuverteId + '/annuler', { motif: motif });
   });
 });

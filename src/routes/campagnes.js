@@ -15,6 +15,7 @@ const {
 const campagnesController = require("../controllers/campagnes");
 const candidaturesController = require("../controllers/candidatures");
 const transmissionsController = require("../controllers/transmissions");
+const envoisCvController = require("../controllers/envois-cv");
 
 const router = express.Router();
 
@@ -95,6 +96,14 @@ router.put(
   authentifier,
   exigerRole("admin"),
   transmissionsController.transmettre,
+);
+
+// Envoyer des CV à une entreprise par e-mail, depuis la plateforme (décidé le 27 décembre).
+router.post(
+  "/:id/envois",
+  authentifier,
+  exigerRole("admin"),
+  envoisCvController.envoyer,
 );
 
 // ===================== CANDIDATURES =====================

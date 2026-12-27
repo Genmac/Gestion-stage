@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Gestion des stages - Documents (B)",
-    "description": "Tests de B, branche b/documents : télécharger un document (GET /api/documents/:id).\n\nCette collection NE MODIFIE RIEN dans la base : elle peut être relancée sans db:reset (tant que rien d'autre n'a changé les documents du seed).\n\nPostman > Run collection, dans l'ordre.\nLes fichiers du seed (documents 1 à 22) n'existent PAS sur le disque : le téléchargement répond « Ce fichier n'est plus disponible. ». Le téléchargement d'un vrai fichier est testé dans la collection des jalons (branche b/jalons), où l'on dépose d'abord un fichier.\n\nRésultat attendu : tout vert, 0 échec.",
+    "description": "Tests de B, branche b/documents : télécharger un document (GET /api/documents/:id).\n\nCette collection NE MODIFIE RIEN dans la base : elle peut être relancée sans db:reset (tant que rien d'autre n'a changé les documents du seed).\n\nPostman > Run collection, dans l'ordre.\nLes fichiers du seed (uploads/demo/…) sont créés par npm run db:reset (db/fichiers-demo.js). Le téléchargement d'un vrai fichier est testé dans la collection des jalons (branche b/jalons), où l'on dépose d'abord un fichier.\n\nRésultat attendu : tout vert, 0 échec.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -405,16 +405,15 @@
           }
         },
         {
-          "name": "Cheikh, sa preuve d'acceptation (document 9) : le fichier du seed n'existe pas sur le disque : 404 « plus disponible »",
+          "name": "Cheikh, sa preuve d'acceptation (document 9) : 200, le PDF de démonstration",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
-                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));",
-                  "pm.test(\"Message : n'est plus disponible\", () => pm.expect(pm.response.json().error.message).to.include(\"n'est plus disponible\"));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));"
                 ]
               }
             }
@@ -440,16 +439,15 @@
           }
         },
         {
-          "name": "Mamadou, le document 17 du stage 10 qu'il encadre : même réponse (fichier du seed absent)",
+          "name": "Mamadou, le document 17 du stage 10 qu'il encadre : 200 aussi",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
-                  "pm.test('Code INTROUVABLE', () => pm.expect(pm.response.json().error.code).to.equal('INTROUVABLE'));",
-                  "pm.test(\"Message : n'est plus disponible\", () => pm.expect(pm.response.json().error.message).to.include(\"n'est plus disponible\"));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));"
                 ]
               }
             }

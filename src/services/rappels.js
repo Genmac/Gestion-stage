@@ -1,5 +1,5 @@
 // src/services/rappels.js
-// Le rappel « échéance proche » : la seule tâche automatique de la plateforme (conception.md §7).
+// Le rappel « échéance proche » : la seule tâche automatique de la plateforme.
 // Une fois au démarrage du serveur, puis toutes les 24 heures, on prévient de chaque jalon pas encore déposé
 // dont la date limite arrive dans 3 jours ou moins. Un jalon n'est rappelé qu'une fois (rappel_envoye).
 // Qui est prévenu : l'étudiant ; pour l'attestation, aussi le maître de stage, qui la dépose (décidé le 12 décembre).

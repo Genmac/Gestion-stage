@@ -28,6 +28,9 @@
 .fenetre-centree {
   max-height: calc(100vh - 4rem);
   overflow-y: auto;
+  /* Quand le navigateur fait défiler jusqu'à un champ obligatoire vide, il le place entre le titre et
+     les boutons collés, pas dessous */
+  scroll-padding: 6rem 0;
 }
 
 .fenetre-centree > header {

@@ -5,6 +5,7 @@
 // mais ne peut rien écrire : authentifier le refuse déjà pour toute méthode autre que GET.
 
 const campagnesService = require("../services/campagnes");
+const envoisCvService = require("../services/envois-cv");
 const entreprisesService = require("../services/entreprises");
 const pages = require("../services/pages");
 const { notifier } = require("../services/notifications");
@@ -88,6 +89,7 @@ async function lireCampagneAvecCandidatures(campagneId) {
   const campagne = await campagnesService.trouverCampagne(campagneId);
   campagne.candidatures =
     await campagnesService.listerCandidaturesDeLaCampagne(campagneId);
+  campagne.envois = await envoisCvService.listerEnvois(campagneId);
   return campagne;
 }
 
@@ -345,7 +347,7 @@ function verifierMotif(corps) {
 
 // ===================== LES ROUTES : LECTURE =====================
 
-// Un étudiant : les campagnes qu'il voit (campagnes-et-emails.md §4.2), avec ma_candidature
+// Un étudiant : les campagnes qu'il voit, avec ma_candidature
 async function listerPourEtudiant(req, res, next) {
   try {
     const profil = await campagnesService.trouverProfilEtudiant(
@@ -442,6 +444,7 @@ async function detail(req, res, next) {
     }
     campagne.candidatures =
       await campagnesService.listerCandidaturesDeLaCampagne(campagneId);
+    campagne.envois = await envoisCvService.listerEnvois(campagneId);
     return res.json({ success: true, data: campagne });
   } catch (err) {
     next(err);

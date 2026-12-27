@@ -41,6 +41,7 @@ const CODES_ERREUR = {
   403: 'ACCES_REFUSE',
   404: 'INTROUVABLE',
   409: 'CONFLIT',
+  413: 'FICHIER_TROP_GROS',
   429: 'TROP_DE_TENTATIVES',
   500: 'ERREUR_SERVEUR',
 };
@@ -57,7 +58,9 @@ function reinitialiserBase() {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('Refusé : ces tests effacent la base.');
   }
-  execSync('node db/schema.js && node db/seed.js', { cwd: RACINE, stdio: 'pipe' });
+  // Sans les fichiers de démonstration : plus rapide, et les fichiers de uploads/demo/ ne bougent pas
+  const environnement = { ...process.env, SEED_SANS_FICHIERS: '1' };
+  execSync('node db/schema.js && node db/seed.js', { cwd: RACINE, stdio: 'pipe', env: environnement });
 }
 
 // Lance une requête SQL pour vérifier ce qui est réellement écrit en base.

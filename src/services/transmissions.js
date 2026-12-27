@@ -1,7 +1,7 @@
 // La transmission des CV, HORS plateforme (décidé le 20 décembre) : l'admin télécharge les CV, les envoie
 // lui-même avec sa messagerie (un e-mail adapté à chaque entreprise), puis les marque « transmis » ici.
-// La plateforme n'envoie donc plus aucun CV : elle garde seulement le statut, pour que l'étudiant voie
-// « CV transmis » et que la campagne ne puisse plus être annulée.
+// Ici, la plateforme garde seulement le statut, pour que l'étudiant voie « CV transmis » et que la campagne
+// ne puisse plus être annulée. (Depuis le 27 décembre, elle peut aussi envoyer les CV : services/envois-cv.js.)
 
 const db = require("../config/db");
 

@@ -207,18 +207,14 @@ async function creerBrouillon(stageId, champs) {
   return resultat.rows[0].id;
 }
 
-// Modifie seulement les champs fournis : COALESCE garde l'ancienne valeur quand le nouveau est null.
+// Enregistre les cinq champs, tels que le contrôleur les a préparés : null vide le champ.
 // « AND statut IN (...) » : si la convention a changé de statut entre-temps (soumise par
 // un autre onglet, par exemple), rien n'est modifié.
 // Renvoie true si la modification a eu lieu, false sinon (le contrôleur répondra 409).
 async function modifierBrouillon(conventionId, champs) {
   const resultat = await db.query(
     `UPDATE conventions
-     SET sujet = COALESCE($2::varchar, sujet),
-         missions = COALESCE($3::text, missions),
-         date_debut = COALESCE($4::date, date_debut),
-         date_fin = COALESCE($5::date, date_fin),
-         gratification = COALESCE($6::numeric, gratification)
+     SET sujet = $2, missions = $3, date_debut = $4, date_fin = $5, gratification = $6
      WHERE id = $1 AND statut IN ('brouillon', 'a_corriger')`,
     [conventionId, champs.sujet, champs.missions, champs.date_debut, champs.date_fin, champs.gratification]
   );
@@ -676,6 +672,7 @@ async function refuserScan(conventionId, stageId, motif, utilisateurId) {
 }
 
 module.exports = {
+  lireDonneesPourPdf,
   trouverStageIdDeLaConvention,
   lireConventionComplete,
   lireConventionBrute,

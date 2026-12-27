@@ -6869,18 +6869,15 @@
           }
         },
         {
-          "name": "Convention du seed dont le fichier n'existe pas sur le disque (6)",
+          "name": "Convention du seed (6) : 200, le PDF de démonstration",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const reponse = pm.response.json();",
-                  "pm.test('Statut 404', () => pm.response.to.have.status(404));",
-                  "pm.test('Code INTROUVABLE', () => pm.expect(reponse.error.code).to.equal('INTROUVABLE'));",
-                  "pm.test('Aucun détail technique dans le message', () => pm.expect(reponse.error.message).to.not.match(/SQL|ENOENT|stack|constraint/i));",
-                  "pm.test('Message : fichier introuvable', () => pm.expect(reponse.error.message).to.include('introuvable'));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Un PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));"
                 ]
               }
             }

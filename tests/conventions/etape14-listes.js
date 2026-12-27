@@ -1,5 +1,5 @@
 // tests/conventions/etape14-listes.js
-// Étape 14 : les listes qui évitent un appel par stagiaire (décidé le 12 décembre, voir listes-serveur.md) :
+// Étape 14 : les listes qui évitent un appel par stagiaire (décidé le 12 décembre) :
 //   - GET /api/stages donne aussi la filière, le maître de stage et le résumé de la convention ;
 //   - GET /api/jalons, GET /api/visites, GET /api/evaluations : tout ce qui concerne les stages
 //     que l'utilisateur peut voir, en une seule réponse.

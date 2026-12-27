@@ -182,7 +182,7 @@ async function enregistrerNote(stageId, type, utilisateurId, champs, niveaux, co
 async function listerNotesAFaireMaitreStage(maitreStageId) {
   const resultat = await db.query(
     `SELECT s.id AS stage_id, ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom,
-            en.raison_sociale AS entreprise, s.poste,
+            en.raison_sociale AS entreprise, s.poste, s.annee_universitaire,
             to_char(c.date_fin, 'YYYY-MM-DD') AS date_fin
      FROM stages s
      JOIN conventions c ON c.stage_id = s.id
@@ -202,7 +202,7 @@ async function listerNotesAFaireMaitreStage(maitreStageId) {
 async function listerNotesAFaireEncadrant(encadrantId) {
   const resultat = await db.query(
     `SELECT s.id AS stage_id, ue.nom AS etudiant_nom, ue.prenom AS etudiant_prenom,
-            en.raison_sociale AS entreprise, s.poste,
+            en.raison_sociale AS entreprise, s.poste, s.annee_universitaire,
             to_char(c.date_fin, 'YYYY-MM-DD') AS date_fin
      FROM stages s
      JOIN conventions c ON c.stage_id = s.id

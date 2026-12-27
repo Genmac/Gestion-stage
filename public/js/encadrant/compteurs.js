@@ -2,12 +2,12 @@
 // Les compteurs du haut de la page (la carte « Conventions à valider » est tenue par conventions.js).
 //   Étudiants encadrés : les stages non annulés
 //   Rapports à relire  : GET /jalons/a-traiter
-//   Visites à planifier : les stages en cours qui n'ont ni visite planifiée ni visite réalisée
+//   Visites à planifier : les stages en cours, pas encore finis, qui n'ont ni visite planifiée ni visite réalisée
 //                         (GET /visites : toutes les visites en un seul appel)
 
 import { appelerApi } from '../commun/api.js';
 import { garderLesElementsDuStage } from '../commun/outils.js';
-import { chargerStagesSuivis } from './donnees.js';
+import { chargerStagesSuivis, dateDuJourADakar } from './donnees.js';
 
 function afficherCompteur(id, nombre) {
   document.getElementById(id).textContent = String(nombre);
@@ -23,14 +23,18 @@ function aUneVisite(visites) {
   return false;
 }
 
+// Un stage reste « en cours » jusqu'à sa clôture, même quand sa période est finie : il n'y a alors plus rien à visiter.
+// Exportée : l'onglet « Suivi » montre QUELS étudiants attendent une visite
+export function attendUneVisite(stage, visites) {
+  const periodeFinie = stage.convention_date_fin < dateDuJourADakar();
+  return stage.statut === 'en_cours' && !periodeFinie && !aUneVisite(visites);
+}
+
 async function compterVisitesAPlanifier(stages) {
-  const enCours = stages.filter(function (stage) {
-    return stage.statut === 'en_cours';
-  });
   const toutesLesVisites = await appelerApi('GET', '/visites');
   let nombre = 0;
-  for (const stage of enCours) {
-    if (!aUneVisite(garderLesElementsDuStage(toutesLesVisites, stage.id))) {
+  for (const stage of stages) {
+    if (attendUneVisite(stage, garderLesElementsDuStage(toutesLesVisites, stage.id))) {
       nombre = nombre + 1;
     }
   }

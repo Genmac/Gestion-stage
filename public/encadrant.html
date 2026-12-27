@@ -72,9 +72,9 @@
     <!-- ================= CONTENU ================= -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-6 py-8 flex flex-col gap-8">
 
-      <!-- Les 4 compteurs du haut (remplis par js/encadrant) -->
+      <!-- Les 4 compteurs du haut (remplis par js/encadrant) : un clic ouvre l'onglet concerné -->
       <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex items-center gap-4">
+        <a href="#etudiants" class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex items-center gap-4 hover:border-primary transition-colors duration-state-change">
           <div class="w-12 h-12 rounded-lg flex items-center justify-center shrink-0 bg-primary-tint text-primary-dark">
             <span class="material-symbols-outlined text-headline-md" aria-hidden="true">groups</span>
           </div>
@@ -82,8 +82,8 @@
             <span class="font-label text-label-md text-text-secondary">Étudiants encadrés</span>
             <span id="compteur-etudiants" class="font-headline text-display-lg text-text-primary tabular-nums leading-tight">–</span>
           </div>
-        </article>
-        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex items-center gap-4">
+        </a>
+        <a href="#conventions" class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex items-center gap-4 hover:border-primary transition-colors duration-state-change">
           <div class="w-12 h-12 rounded-lg flex items-center justify-center shrink-0 bg-status-pending-bg text-status-pending-text">
             <span class="material-symbols-outlined text-headline-md" aria-hidden="true">description</span>
           </div>
@@ -91,8 +91,8 @@
             <span class="font-label text-label-md text-text-secondary">Conventions à valider</span>
             <span id="compteur-conventions" class="font-headline text-display-lg text-primary-dark tabular-nums leading-tight">–</span>
           </div>
-        </article>
-        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex items-center gap-4">
+        </a>
+        <a href="#suivi" class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex items-center gap-4 hover:border-primary transition-colors duration-state-change">
           <div class="w-12 h-12 rounded-lg flex items-center justify-center shrink-0 bg-accent-tint text-accent-dark">
             <span class="material-symbols-outlined text-headline-md" aria-hidden="true">rate_review</span>
           </div>
@@ -100,8 +100,8 @@
             <span class="font-label text-label-md text-text-secondary">Rapports à relire</span>
             <span id="compteur-rapports" class="font-headline text-display-lg text-accent-dark tabular-nums leading-tight">–</span>
           </div>
-        </article>
-        <article class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex items-center gap-4">
+        </a>
+        <a href="#suivi" class="bg-surface rounded-lg border border-border-subtle p-5 shadow-sm flex items-center gap-4 hover:border-primary transition-colors duration-state-change">
           <div class="w-12 h-12 rounded-lg flex items-center justify-center shrink-0 bg-status-validated-bg text-status-validated-text">
             <span class="material-symbols-outlined text-headline-md" aria-hidden="true">event</span>
           </div>
@@ -109,7 +109,7 @@
             <span class="font-label text-label-md text-text-secondary">Visites à planifier</span>
             <span id="compteur-visites" class="font-headline text-display-lg text-text-primary tabular-nums leading-tight">–</span>
           </div>
-        </article>
+        </a>
       </section>
 
       <section class="flex flex-col gap-6">
@@ -257,6 +257,8 @@
               <button type="button" id="bouton-planifier-visite" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-md hover:bg-accent-dark">
 <span class="material-symbols-outlined text-label-lg" aria-hidden="true">event</span>Planifier une visite</button>
             </div>
+            <!-- Les stages en cours qui n'ont encore aucune visite : c'est le compteur « Visites à planifier » -->
+            <div id="liste-visites-a-planifier" class="divide-y divide-border-subtle border-b border-border-subtle"></div>
             <div id="liste-visites" class="divide-y divide-border-subtle"></div>
             <p id="message-visites" class="hidden px-6 py-8 text-center font-body text-body-md text-text-secondary">Aucune visite pour le moment.</p>
           </div>
@@ -265,6 +267,15 @@
         <!-- ===== ONGLET : soutenances ===== -->
         <section id="onglet-soutenances" role="tabpanel" class="hidden flex flex-col gap-6">
           <div id="alerte-soutenances" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+
+          <!-- Caché s'il n'y en a aucune (soutenances.js) -->
+          <div id="bloc-soutenances-a-confirmer" class="hidden bg-surface rounded-lg border border-status-pending shadow-sm">
+            <div class="px-6 py-4 border-b border-border-subtle">
+              <h2 class="font-headline text-headline-md text-text-primary">Soutenances passées à confirmer</h2>
+              <p class="font-body text-body-sm text-text-secondary">Leur date est arrivée. Si la soutenance a eu lieu, marquez-la réalisée : vous pourrez ensuite saisir la note du jury.</p>
+            </div>
+            <div id="liste-soutenances-a-confirmer" class="divide-y divide-border-subtle"></div>
+          </div>
 
           <div class="bg-surface rounded-lg border border-border-subtle shadow-sm">
             <div class="px-6 py-4 border-b border-border-subtle">
@@ -319,7 +330,7 @@
             <div class="flex flex-col gap-2.5">
               <button type="button" id="bouton-valider-convention" class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
 <span class="material-symbols-outlined text-label-lg" aria-hidden="true">check</span>Valider</button>
-              <button type="button" id="bouton-corriger-convention" class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+              <button type="button" id="bouton-corriger-convention" class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2.5 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted disabled:opacity-60">
 <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit_note</span>Demander une correction</button>
             </div>
           </form>
@@ -460,10 +471,12 @@
           <div class="bg-surface-muted rounded-lg border border-border-subtle p-6 flex flex-col gap-3">
             <div class="flex items-center gap-2">
               <span class="material-symbols-outlined text-status-refused text-headline-sm" aria-hidden="true">description</span>
-              <span id="relecture-nom-fichier" class="font-label text-label-md text-text-primary"></span>
+              <span id="relecture-nom-fichier" class="min-w-0 break-all font-label text-label-md text-text-primary"></span>
             </div>
             <p id="relecture-date-depot" class="font-body text-body-sm text-text-secondary"></p>
-            <div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="bouton-voir-version" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">visibility</span>Voir le document</button>
               <button type="button" id="bouton-telecharger-version" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-md hover:bg-surface-muted">
 <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>Télécharger</button>
             </div>
@@ -474,11 +487,17 @@
             <label for="champ-commentaire-relecture" class="font-label text-label-md text-text-primary">Commentaire pédagogique</label>
             <textarea id="champ-commentaire-relecture" rows="8" placeholder="Vos observations sur le fond, la méthodologie et la rédaction..." class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
             <p class="font-body text-body-sm text-text-secondary">Facultatif pour valider, obligatoire pour demander une révision.</p>
+            <!-- Affiché quand la date limite est passée (suivi.js) : sans nouvelle date, l'étudiant serait aussitôt en retard -->
+            <div id="bloc-nouvelle-date-relecture" class="hidden flex flex-col gap-1.5">
+              <label for="champ-nouvelle-date-relecture" class="font-label text-label-md text-text-primary">Nouvelle date limite (si « À revoir »)</label>
+              <input type="date" id="champ-nouvelle-date-relecture" class="w-full px-3.5 py-2 rounded border border-border-strong font-body text-body-md tabular-nums">
+              <p class="font-body text-body-sm text-text-secondary">La date limite est passée : donnez à l'étudiant le temps de corriger.</p>
+            </div>
           </div>
           <div class="flex flex-col gap-2.5">
             <button type="button" id="bouton-valider-jalon" class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
 <span class="material-symbols-outlined text-label-lg" aria-hidden="true">check</span>Valider</button>
-            <button type="button" id="bouton-a-revoir-jalon" class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
+            <button type="button" id="bouton-a-revoir-jalon" class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2.5 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted disabled:opacity-60">
 <span class="material-symbols-outlined text-label-lg" aria-hidden="true">undo</span>À revoir</button>
           </div>
         </div>
@@ -620,11 +639,11 @@
   </div>
 
 
-  <!-- Modifier la date limite d'un jalon (depuis le dossier de l'étudiant) : pour donner plus de temps, sans pression -->
+  <!-- Modifier un jalon (depuis le dossier de l'étudiant) : la date limite, et le nom si le jalon a été ajouté -->
   <div id="fenetre-date-jalon" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
     <div role="dialog" aria-modal="true" aria-labelledby="titre-date-jalon" class="fenetre-centree bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-md overflow-hidden my-4">
       <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between">
-        <h2 id="titre-date-jalon" class="font-headline text-headline-md text-text-primary">Modifier la date limite</h2>
+        <h2 id="titre-date-jalon" class="font-headline text-headline-md text-text-primary">Modifier le jalon</h2>
         <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
           <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
         </button>
@@ -633,8 +652,12 @@
         <div class="p-6 flex flex-col gap-4">
           <div id="alerte-date-jalon" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
           <p class="font-body text-body-md text-text-secondary">Jalon : <strong id="nom-jalon-date" class="text-text-primary"></strong></p>
+          <div id="bloc-libelle-jalon-modifie" class="flex flex-col gap-1.5">
+            <label for="champ-nouveau-libelle-jalon" class="font-label text-label-md text-text-primary">Libellé</label>
+            <input id="champ-nouveau-libelle-jalon" type="text" maxlength="150" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md">
+          </div>
           <div class="flex flex-col gap-1.5">
-            <label for="champ-nouvelle-date-jalon" class="font-label text-label-md text-text-primary">Nouvelle date limite</label>
+            <label for="champ-nouvelle-date-jalon" class="font-label text-label-md text-text-primary">Date limite</label>
             <input id="champ-nouvelle-date-jalon" type="date" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-md tabular-nums">
           </div>
           <p class="font-body text-body-sm text-text-secondary">L'étudiant est prévenu par une notification.</p>
@@ -643,6 +666,30 @@
           <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
           <button type="submit" id="bouton-enregistrer-date-jalon" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
 <span class="material-symbols-outlined text-label-lg" aria-hidden="true">save</span>Enregistrer</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- Supprimer un jalon ajouté : confirmation (seulement si aucun fichier n'est déposé) -->
+  <div id="fenetre-supprimer-jalon" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-labelledby="titre-supprimer-jalon" class="fenetre-centree bg-surface rounded-lg border border-border-subtle shadow-2xl w-full max-w-md overflow-hidden my-4">
+      <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between">
+        <h2 id="titre-supprimer-jalon" class="font-headline text-headline-md text-text-primary">Supprimer le jalon ?</h2>
+        <button type="button" data-fermer-fenetre aria-label="Fermer" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-text-secondary hover:bg-surface-muted">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <form id="formulaire-supprimer-jalon">
+        <div class="p-6 flex flex-col gap-4">
+          <div id="alerte-supprimer-jalon" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
+          <p class="font-body text-body-md text-text-secondary">Jalon : <strong id="nom-jalon-supprime" class="text-text-primary"></strong></p>
+          <p class="font-body text-body-sm text-text-secondary">Il sera supprimé définitivement. L'étudiant est prévenu par une notification.</p>
+        </div>
+        <footer class="px-6 py-4 bg-background border-t border-border-subtle flex items-center justify-end gap-3">
+          <button type="button" data-fermer-fenetre class="px-4 py-2 rounded bg-surface border border-border-strong text-text-primary font-label text-label-lg hover:bg-surface-muted">Annuler</button>
+          <button type="submit" id="bouton-confirmer-suppression-jalon" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-status-refused-text text-white font-label text-label-lg disabled:opacity-60">
+<span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>Supprimer</button>
         </footer>
       </form>
     </div>

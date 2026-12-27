@@ -109,7 +109,7 @@ function ouvrirNoteStage(stageId, evaluation, nomEtudiant, apres) {
   stageIdNote = stageId;
   apresNote = apres;
   ouvrirFenetre('fenetre-note-stage');
-  document.getElementById('sous-titre-note-stage').textContent = nomEtudiant + ' · à la place du maître de stage';
+  document.getElementById('sous-titre-note-stage').textContent = nomEtudiant + ' · à la place du maître de stage · l\'étudiant voit la note dès l\'enregistrement';
   remplirNiveaux(evaluation);
   const noteStage = evaluation.note_stage;
   if (noteStage !== null) {
