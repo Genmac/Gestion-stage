@@ -101,7 +101,10 @@ function afficherInformations(dossier) {
     creerLigne('Poste', dossier.poste + ' · accepté le ' + formaterDate(dossier.date_acceptation)),
     creerLignePreuve(dossier),
     creerLigne('Encadrant', encadrant, creerBoutonEncadrant(dossier)),
-    creerLigne('Maître de stage', nomMaitre, creerBoutonMaitreStage(dossier))
+    creerLigne('Maître de stage', nomMaitre, creerBoutonMaitreStage(dossier)),
+    // Sans compte, ce sont les coordonnées saisies par l'étudiant : l'admin en a besoin pour créer le compte
+    creerLigne('E-mail du maître de stage', maitre.email || 'Non renseigné'),
+    creerLigne('Téléphone du maître de stage', maitre.telephone || 'Non renseigné')
   );
   if (!maitre.a_un_compte && dossier.statut === 'declare' && peutEcrire()) {
     zoneInformations.appendChild(creerAideCompteMaitreStage());

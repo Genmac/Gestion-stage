@@ -52,7 +52,8 @@ export async function ouvrirChoixMaitreStage(dossier) {
       (maitre) => nomComplet(maitre.prenom, maitre.nom, '') + (maitre.fonction ? ' · ' + maitre.fonction : ''),
       (maitre) => maitre.utilisateur_id);
     if (maitres.length === 0) {
-      texteMaitre.textContent = 'Cette entreprise n\'a pas encore de compte de maître de stage : créez-le dans l\'onglet « Utilisateurs ».';
+      // On AJOUTE cette phrase : les coordonnées affichées au-dessus servent justement à créer le compte
+      texteMaitre.textContent += ' Cette entreprise n\'a pas encore de compte de maître de stage : créez-le dans l\'onglet « Utilisateurs ».';
     }
   } catch (err) {
     afficherErreur(document.getElementById('alerte-maitre-stage'), err.message);
