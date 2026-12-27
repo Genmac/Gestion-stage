@@ -3,12 +3,15 @@
 // remise à zéro de la base, démarrage du serveur, connexion des comptes du seed,
 // envoi d'une requête et vérification de la réponse.
 
+const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 const assert = require('node:assert/strict');
 
 const RACINE = path.resolve(__dirname, '../..');
 const MOT_DE_PASSE = 'password123';
+const DOSSIER_UPLOADS = path.join(RACINE, 'uploads');
+const DOSSIER_PDF = path.join(DOSSIER_UPLOADS, 'conventions');
 
 // Un nom court par compte du seed (tous ont le mot de passe password123)
 const COMPTES = {
@@ -49,6 +52,57 @@ const CODES_ERREUR = {
 let serveur = null;
 let adresse = '';
 const jetons = {};
+
+// ----- Les PDF des conventions générées -----
+// uploads/conventions/ contient aussi les PDF de la vraie base de développement : les tests ne doivent jamais
+// vider ce dossier. Un test qui génère note les PDF présents AVANT, et supprime ensuite seulement les nouveaux.
+
+function listerPdfConventions() {
+  if (!fs.existsSync(DOSSIER_PDF)) {
+    return [];
+  }
+  return fs.readdirSync(DOSSIER_PDF);
+}
+
+function listerNouveauxPdf(pdfAvant) {
+  return listerPdfConventions().filter((nom) => !pdfAvant.includes(nom));
+}
+
+function supprimerNouveauxPdf(pdfAvant) {
+  for (const nom of listerNouveauxPdf(pdfAvant)) {
+    fs.unlinkSync(path.join(DOSSIER_PDF, nom));
+  }
+}
+
+// ----- Les fichiers déposés par les tests -----
+// Le serveur range chaque fichier déposé dans uploads/, à côté de ceux de la vraie base de développement.
+// envoyerFichier note donc ce que chaque dépôt a ajouté, et arreterServeur supprime ces fichiers à la fin.
+// On compare autour de CHAQUE dépôt, pas du début à la fin des tests : un fichier déposé par quelqu'un
+// sur son propre serveur pendant ces deux minutes serait sinon supprimé avec les nôtres.
+
+const fichiersDeposes = [];
+
+function listerUploads() {
+  if (!fs.existsSync(DOSSIER_UPLOADS)) {
+    return [];
+  }
+  return fs.readdirSync(DOSSIER_UPLOADS);
+}
+
+function noterNouveauxFichiers(nomsAvant) {
+  for (const nom of listerUploads()) {
+    if (!nomsAvant.includes(nom)) {
+      fichiersDeposes.push(nom);
+    }
+  }
+}
+
+// force : un fichier déjà supprimé par le serveur (dépôt refusé, fichier retiré) n'est pas une erreur
+function supprimerFichiersDeposes() {
+  for (const nom of fichiersDeposes) {
+    fs.rmSync(path.join(DOSSIER_UPLOADS, nom), { force: true });
+  }
+}
 
 // ----- Base de données -----
 
@@ -119,6 +173,7 @@ async function arreterServeur() {
   });
   const db = require('../../src/config/db');
   await db.pool.end();
+  supprimerFichiersDeposes();
 }
 
 // ----- Requêtes -----
@@ -203,7 +258,9 @@ async function envoyerFichier(chemin, qui, fichier, nomChamp, champs, lettre) {
     formulaire.append('lettre', new Blob([lettre.octets], { type: lettre.typeMime }), lettre.nom);
   }
 
+  const nomsAvant = listerUploads();
   const reponse = await fetch(adresse + chemin, { method: 'POST', headers: entetes, body: formulaire });
+  noterNouveauxFichiers(nomsAvant);
   let json = null;
   try {
     json = await reponse.json();
@@ -248,6 +305,9 @@ function listerIds(reponse) {
 }
 
 module.exports = {
+  listerPdfConventions,
+  listerNouveauxPdf,
+  supprimerNouveauxPdf,
   reinitialiserBase,
   interrogerBase,
   cloturerLeStageDAwa,

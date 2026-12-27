@@ -1,7 +1,7 @@
 // tests/conventions/etape6-refus-generation.js
 // Étape 6 : refuser (convention refusée + stage annulé) et générer (numéro, sans PDF)
 
-const { describe, it, before } = require('node:test');
+const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const aide = require('./aide');
 
@@ -94,7 +94,12 @@ describe('Étape 6a : refuser (POST /:id/refuser)', () => {
 });
 
 describe('Étape 6b : générer (POST /:id/generer)', () => {
-  before(() => aide.reinitialiserBase());
+  let pdfAvant = [];
+  before(() => {
+    aide.reinitialiserBase();
+    pdfAvant = aide.listerPdfConventions();
+  });
+  after(() => aide.supprimerNouveauxPdf(pdfAvant));
 
   it('un étudiant, un encadrant, un maître de stage ne peuvent pas générer (403)', async () => {
     for (const qui of ['ibrahima', 'seydou', 'babacar']) {
@@ -165,7 +170,12 @@ describe('Étape 6b : générer (POST /:id/generer)', () => {
 });
 
 describe('Étape 6c : un numéro déjà attribué est conservé', () => {
-  before(() => aide.reinitialiserBase());
+  let pdfAvant = [];
+  before(() => {
+    aide.reinitialiserBase();
+    pdfAvant = aide.listerPdfConventions();
+  });
+  after(() => aide.supprimerNouveauxPdf(pdfAvant));
 
   it('une convention qui a déjà un numéro le garde, et la séquence n\'avance pas', async () => {
     await aide.interrogerBase(`UPDATE conventions SET numero = 'CONV-2026-0099' WHERE id = 5`);
@@ -184,7 +194,12 @@ describe('Étape 6c : un numéro déjà attribué est conservé', () => {
 });
 
 describe('Étape 6d : deux générations en même temps', () => {
-  before(() => aide.reinitialiserBase());
+  let pdfAvant = [];
+  before(() => {
+    aide.reinitialiserBase();
+    pdfAvant = aide.listerPdfConventions();
+  });
+  after(() => aide.supprimerNouveauxPdf(pdfAvant));
 
   it('une seule réussit (200), l\'autre est refusée (409), un seul numéro est attribué', async () => {
     const reponses = await Promise.all([

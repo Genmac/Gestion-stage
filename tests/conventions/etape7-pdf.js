@@ -9,32 +9,15 @@ const { PDFDocument } = require('pdf-lib');
 const aide = require('./aide');
 
 const ANNEE = new Date().getFullYear();
-const DOSSIER_PDF = path.resolve('uploads', 'conventions');
 const MODELE = path.resolve('ressources', 'modele-convention.pdf');
 
-// Supprime les PDF créés par ces tests (la base est remise à zéro : ils ne servent plus à rien).
-function viderDossierPdf() {
-  if (!fs.existsSync(DOSSIER_PDF)) {
-    return;
-  }
-  for (const nom of fs.readdirSync(DOSSIER_PDF)) {
-    fs.unlinkSync(path.join(DOSSIER_PDF, nom));
-  }
-}
-
-function compterFichiersPdf() {
-  if (!fs.existsSync(DOSSIER_PDF)) {
-    return 0;
-  }
-  return fs.readdirSync(DOSSIER_PDF).length;
-}
-
 describe('Étape 7a : la génération crée le PDF, le téléchargement le sert', () => {
+  let pdfAvant = [];
   before(() => {
     aide.reinitialiserBase();
-    viderDossierPdf();
+    pdfAvant = aide.listerPdfConventions();
   });
-  after(() => viderDossierPdf());
+  after(() => aide.supprimerNouveauxPdf(pdfAvant));
 
   it('avant la génération, le PDF n\'est pas disponible (404)', async () => {
     const reponse = await aide.appelerFichier('/api/conventions/4/pdf', 'khady');
@@ -105,11 +88,12 @@ describe('Étape 7a : la génération crée le PDF, le téléchargement le sert'
 });
 
 describe('Étape 7b : régénération (le numéro est conservé, l\'ancien fichier est supprimé)', () => {
+  let pdfAvant = [];
   before(() => {
     aide.reinitialiserBase();
-    viderDossierPdf();
+    pdfAvant = aide.listerPdfConventions();
   });
-  after(() => viderDossierPdf());
+  after(() => aide.supprimerNouveauxPdf(pdfAvant));
 
   it('la deuxième génération garde le numéro, change de fichier et supprime l\'ancien', async () => {
     const premiere = await aide.appeler('POST', '/api/conventions/5/generer', 'adminGestion');
@@ -127,16 +111,17 @@ describe('Étape 7b : régénération (le numéro est conservé, l\'ancien fichi
     assert.notEqual(apres[0].chemin_pdf, avant[0].chemin_pdf);
     assert.equal(fs.existsSync(path.resolve(avant[0].chemin_pdf)), false);   // l'ancien est supprimé
     assert.equal(fs.existsSync(path.resolve(apres[0].chemin_pdf)), true);
-    assert.equal(compterFichiersPdf(), 1);
+    assert.equal(aide.listerNouveauxPdf(pdfAvant).length, 1);
   });
 });
 
 describe('Étape 7c : si la création du PDF échoue, rien ne change', () => {
+  let pdfAvant = [];
   before(() => {
     aide.reinitialiserBase();
-    viderDossierPdf();
+    pdfAvant = aide.listerPdfConventions();
   });
-  after(() => viderDossierPdf());
+  after(() => aide.supprimerNouveauxPdf(pdfAvant));
 
   it('erreur 500, convention inchangée, aucun fichier ; le numéro consommé laisse un trou', async () => {
     // On cache le modèle le temps d'un appel. Le « finally » le remet toujours en place.
@@ -162,7 +147,7 @@ describe('Étape 7c : si la création du PDF échoue, rien ne change', () => {
        WHERE objet = 'convention' AND objet_id = 5 AND nouveau_statut = 'generee'`
     );
     assert.equal(historique[0].nombre, 0);
-    assert.equal(compterFichiersPdf(), 0);
+    assert.equal(aide.listerNouveauxPdf(pdfAvant).length, 0);
   });
 
   it('la génération suivante réussit : le numéro 0007 est perdu, elle reçoit 0008', async () => {

@@ -8,7 +8,6 @@ const path = require('path');
 const aide = require('./aide');
 
 const DOSSIER_UPLOADS = path.resolve('uploads');
-const DOSSIER_PDF = path.resolve('uploads', 'conventions');
 const PDF_VALIDE = Buffer.from('%PDF-1.4\n% faux scan pour les tests\n');
 const UNE_JOURNEE = 24 * 60 * 60 * 1000;
 
@@ -28,11 +27,6 @@ function supprimerNouveauxFichiers(fichiersAvant) {
   for (const nom of listerFichiersUploads()) {
     if (!fichiersAvant.includes(nom)) {
       fs.unlinkSync(path.join(DOSSIER_UPLOADS, nom));
-    }
-  }
-  if (fs.existsSync(DOSSIER_PDF)) {
-    for (const nom of fs.readdirSync(DOSSIER_PDF)) {
-      fs.unlinkSync(path.join(DOSSIER_PDF, nom));
     }
   }
 }
@@ -393,11 +387,16 @@ describe('Étape 8d : deux validations en même temps (double clic)', () => {
 
 describe('Étape 8e : le circuit complet, de « soumise » au stage en cours', () => {
   let fichiersAvant = [];
+  let pdfAvant = [];
   before(() => {
     aide.reinitialiserBase();
     fichiersAvant = listerFichiersUploads();
+    pdfAvant = aide.listerPdfConventions();
   });
-  after(() => supprimerNouveauxFichiers(fichiersAvant));
+  after(() => {
+    supprimerNouveauxFichiers(fichiersAvant);
+    aide.supprimerNouveauxPdf(pdfAvant);
+  });
 
   it('Mariama (convention 2) : confirmer, valider, générer, déposer, valider le scan', async () => {
     aide.verifierSucces(await aide.appeler('POST', '/api/conventions/2/confirmer', 'babacar'), 200);
