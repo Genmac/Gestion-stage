@@ -113,7 +113,7 @@ function verifierHoraires(corps) {
 
 // Le jury (27 décembre) : son nombre de membres n'est pas fixe. Ce ne sont pas des comptes : on garde
 // seulement un nom, par exemple « Pr Abdou Karim Ndoye », et une qualité.
-const QUALITES_JURY = ['president', 'rapporteur', 'examinateur', 'invite'];
+const QUALITES_JURY = ['president', 'rapporteur', 'examinateur', 'superviseur', 'invite'];
 const NOMBRE_MAXIMAL_MEMBRES = 20;
 
 function verifierMembreJury(membre) {
@@ -130,7 +130,7 @@ function verifierMembreJury(membre) {
     return 'Le nom d\'un membre du jury ne doit contenir ni chiffre ni symbole.';
   }
   if (!QUALITES_JURY.includes(membre.qualite)) {
-    return 'La qualité d\'un membre du jury doit être : président, rapporteur, examinateur ou invité.';
+    return 'La qualité d\'un membre du jury doit être : président, rapporteur, examinateur, superviseur ou invité.';
   }
   return null;
 }
@@ -139,7 +139,7 @@ function compterMembres(jury, qualite) {
   return jury.filter((membre) => membre.qualite === qualite).length;
 }
 
-// Exactement un président et au moins un rapporteur ; examinateurs et invités : autant qu'on veut
+// Exactement un président et au moins un rapporteur ; examinateurs, superviseurs et invités : autant qu'on veut
 function verifierJury(corps) {
   if (!Array.isArray(corps.jury)) {
     return 'Précisez les membres du jury.';

@@ -13,6 +13,7 @@ export const LIBELLES_QUALITE_JURY = {
   president: 'Président',
   rapporteur: 'Rapporteur',
   examinateur: 'Examinateur',
+  superviseur: 'Superviseur',
   invite: 'Invité',
 };
 
@@ -39,6 +40,7 @@ export function creerJurySoutenance(soutenance) {
   ajouterMembres(bloc, soutenance.jury, 'president');
   ajouterMembres(bloc, soutenance.jury, 'rapporteur');
   ajouterMembres(bloc, soutenance.jury, 'examinateur');
+  ajouterMembres(bloc, soutenance.jury, 'superviseur');
   bloc.appendChild(creerLigneInformation('Encadrant', soutenance.encadrant_nom || 'Pas encore affecté'));
   bloc.appendChild(creerLigneInformation('Maître de stage', soutenance.maitre_stage_nom || 'Non renseigné'));
 

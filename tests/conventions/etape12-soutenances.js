@@ -562,6 +562,7 @@ describe('Étape 12i : modifier (PUT /api/soutenances/:id)', () => {
       { nom: '  Dr Mame Fall  ', qualite: 'rapporteur' },
       { nom: 'Dr Aliou Ba', qualite: 'rapporteur' },
       { nom: 'Mme Ndiaye', qualite: 'examinateur' },
+      { nom: 'Dr Khady Sow', qualite: 'superviseur' },
       { nom: 'M. Lo', qualite: 'invite' },
     ];
     const reponse = await aide.appeler('PUT', '/api/soutenances/1', 'adminInformatique',
@@ -571,7 +572,7 @@ describe('Étape 12i : modifier (PUT /api/soutenances/:id)', () => {
     assert.equal(reponse.json.data.heure_debut, '11:00');
     assert.equal(reponse.json.data.salle, 'Salle A102');
     assert.equal(reponse.json.data.statut, 'planifiee');
-    // le nouveau jury remplace l'ancien en entier : cinq membres, deux rapporteurs, noms sans espaces autour
+    // le nouveau jury remplace l'ancien en entier : six membres, deux rapporteurs, noms sans espaces autour
     nouveauJury[1].nom = 'Dr Mame Fall';
     assert.deepEqual(reponse.json.data.jury, nouveauJury);
 

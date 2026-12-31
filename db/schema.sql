@@ -404,7 +404,7 @@ CREATE TABLE membres_jury (
     id SERIAL PRIMARY KEY,                              -- donne aussi l'ordre de saisie
     soutenance_id INT NOT NULL REFERENCES soutenances(id) ON DELETE CASCADE,
     nom VARCHAR(150) NOT NULL,
-    qualite VARCHAR(20) NOT NULL CHECK (qualite IN ('president', 'rapporteur', 'examinateur', 'invite'))
+    qualite VARCHAR(20) NOT NULL CHECK (qualite IN ('president', 'rapporteur', 'examinateur', 'superviseur', 'invite'))
 );
 
 -- La base refuse un deuxième président pour la même soutenance
