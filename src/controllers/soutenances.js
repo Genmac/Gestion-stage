@@ -5,6 +5,8 @@
 const soutenancesService = require('../services/soutenances');
 const { trouverStageAccessible } = require('../services/acces');
 const { notifier } = require('../services/notifications');
+const { dateTropLointaine } = require('../services/dates');
+const { nomDePersonneInvalide } = require('../services/textes');
 
 // ===================== PETITES FONCTIONS COMMUNES =====================
 
@@ -89,6 +91,9 @@ function verifierDate(corps, dateDuJour) {
   if (corps.date < dateDuJour) {
     return 'La date de la soutenance ne peut pas être dans le passé.';
   }
+  if (dateTropLointaine(corps.date)) {
+    return 'La date de la soutenance est trop lointaine (plus de 5 ans) : vérifiez l\'année.';
+  }
   return null;
 }
 
@@ -120,6 +125,9 @@ function verifierMembreJury(membre) {
   }
   if (membre.nom.trim().length > 150) {
     return 'Le nom d\'un membre du jury ne doit pas dépasser 150 caractères.';
+  }
+  if (nomDePersonneInvalide(membre.nom)) {
+    return 'Le nom d\'un membre du jury ne doit contenir ni chiffre ni symbole.';
   }
   if (!QUALITES_JURY.includes(membre.qualite)) {
     return 'La qualité d\'un membre du jury doit être : président, rapporteur, examinateur ou invité.';

@@ -212,6 +212,18 @@ async function appeler(methode, chemin, qui, corps) {
   return { statut: reponse.status, json: json };
 }
 
+// Comme appeler, sans corps, avec un jeton donné au lieu d'un nom de compte.
+async function appelerAvecJeton(methode, chemin, jeton) {
+  const reponse = await fetch(adresse + chemin, { method: methode, headers: { Authorization: 'Bearer ' + jeton } });
+  return { statut: reponse.status, json: await reponse.json() };
+}
+
+// Les en-têtes d'une réponse (une page ou l'API).
+async function lireEntetes(chemin) {
+  const reponse = await fetch(adresse + chemin);
+  return reponse.headers;
+}
+
 // Comme appeler, mais pour une réponse qui peut être un fichier (le PDF) :
 // renvoie { statut, typeContenu, disposition, octets, json }.
 // json n'est rempli que si la réponse est du JSON (les erreurs).
@@ -270,8 +282,8 @@ async function envoyerFichier(chemin, qui, fichier, nomChamp, champs, lettre) {
   return { statut: reponse.status, json: json };
 }
 
-// Connecte chaque compte une seule fois : le jeton ne contient que l'id,
-// il reste valable après chaque remise à zéro de la base.
+// Connecte chaque compte une seule fois : le jeton dépend de l'id et du mot de passe haché, que le seed remet
+// toujours à la même valeur. Il reste donc valable après chaque remise à zéro de la base.
 async function connecterTous() {
   const noms = Object.keys(COMPTES);
   for (const nom of noms) {
@@ -284,6 +296,14 @@ async function connecterTous() {
     }
     jetons[nom] = reponse.json.data.jeton;
   }
+}
+
+// ----- Dates -----
+
+// Une date lointaine mais acceptée (la limite est de 5 ans) : dateDansDesAnnees(2, '12-31') → '2028-12-31' en 2026.
+// Calculée, pour que les tests marchent encore dans quelques années.
+function dateDansDesAnnees(nombre, moisEtJour) {
+  return String(new Date().getFullYear() + nombre) + '-' + moisEtJour;
 }
 
 // ----- Vérifications -----
@@ -305,6 +325,7 @@ function listerIds(reponse) {
 }
 
 module.exports = {
+  dateDansDesAnnees,
   listerPdfConventions,
   listerNouveauxPdf,
   supprimerNouveauxPdf,
@@ -317,6 +338,8 @@ module.exports = {
   arreterServeur,
   connecterTous,
   appeler,
+  appelerAvecJeton,
+  lireEntetes,
   appelerFichier,
   envoyerFichier,
   verifierSucces,

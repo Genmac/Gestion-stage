@@ -14,8 +14,10 @@ const {
 } = require('../services/notifications');
 const { supprimerFichierDepose } = require('../middleware/upload');
 const { dateDuJour, verifierDate, formaterDate } = require('../services/dates');
+const { texteSansLettre } = require('../services/textes');
 
 const LONGUEUR_MAX_LIBELLE = 150;
+const LONGUEUR_MAX_COMMENTAIRE = 2000;
 
 // ---------- Petits outils ----------
 
@@ -104,6 +106,9 @@ function verifierLibelle(valeur) {
   }
   if (valeur.trim().length > LONGUEUR_MAX_LIBELLE) {
     return `Le libellé est trop long (${LONGUEUR_MAX_LIBELLE} caractères au maximum).`;
+  }
+  if (texteSansLettre(valeur)) {
+    return 'Le libellé doit contenir au moins une lettre.';
   }
   return null;
 }
@@ -652,6 +657,14 @@ async function decider(req, res, next, nouveauStatut) {
       );
     }
     const commentaire = nettoyerCommentaire(corps.commentaire);
+    if (commentaire !== null && commentaire.length > LONGUEUR_MAX_COMMENTAIRE) {
+      return repondreErreur(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        `Le commentaire ne doit pas dépasser ${LONGUEUR_MAX_COMMENTAIRE} caractères.`,
+      );
+    }
     if (nouveauStatut === 'a_revoir' && commentaire === null) {
       return repondreErreur(
         res,

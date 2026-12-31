@@ -3,7 +3,7 @@
 // tant que ce n'est pas fait. Après le changement, on relit le profil et on va vers la page du rôle.
 
 import { appelerApi } from '../commun/api.js';
-import { lireJeton, lireUtilisateur, enregistrerUtilisateur, deconnecter } from '../commun/session.js';
+import { lireJeton, lireUtilisateur, enregistrerJeton, enregistrerUtilisateur, deconnecter } from '../commun/session.js';
 import { pageDuRole } from '../commun/garde.js';
 import { afficherErreur, afficherSucces, cacherMessage } from '../commun/outils.js';
 
@@ -57,10 +57,11 @@ async function enregistrer(evenement) {
 
   boutonEnregistrer.disabled = true;
   try {
-    await appelerApi('PUT', '/auth/mot-de-passe', {
+    const reponse = await appelerApi('PUT', '/auth/mot-de-passe', {
       ancien_mot_de_passe: champAncien.value,
       nouveau_mot_de_passe: champNouveau.value,
     });
+    enregistrerJeton(reponse.jeton);
   } catch (err) {
     afficherErreur(zoneMessage, err.message);
     boutonEnregistrer.disabled = false;

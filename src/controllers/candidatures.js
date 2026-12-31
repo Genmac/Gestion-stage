@@ -15,6 +15,7 @@ const {
 } = require("../services/notifications");
 const { envoyerEmail } = require("../services/emails");
 const { supprimerFichierDepose } = require("../middleware/upload");
+const { texteSansLettre } = require("../services/textes");
 
 const LONGUEUR_MAXIMALE_POSTE = 150;
 const CODE_DOUBLON_SQL = "23505";
@@ -440,6 +441,9 @@ function verifierPoste(corps) {
   }
   if (corps.poste.trim().length > LONGUEUR_MAXIMALE_POSTE) {
     return "Le poste ne doit pas dépasser 150 caractères.";
+  }
+  if (texteSansLettre(corps.poste)) {
+    return "Le poste doit contenir au moins une lettre.";
   }
   return null;
 }

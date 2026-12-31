@@ -91,8 +91,9 @@ async function listerMaitresStageActifs(entrepriseId) {
 // Enregistre une entreprise. Proposée par un étudiant : statut 'a_valider' (un admin doit la valider) ;
 // créée par un admin : statut 'validee' tout de suite (décidé le 12 décembre).
 // donnees : { raisonSociale, secteurActivite, adresse, ville, pays, email, telephone } déjà vérifiées et nettoyées.
-async function creerEntreprise(donnees, auteurId, statut) {
-  const resultat = await db.query(
+// connexion : db, ou le client d'une transaction (proposerEntreprise).
+async function enregistrerEntreprise(connexion, donnees, auteurId, statut) {
+  const resultat = await connexion.query(
     `INSERT INTO entreprises (raison_sociale, secteur_activite, adresse, ville, pays, email, telephone, statut, proposee_par)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      RETURNING id, raison_sociale, secteur_activite, adresse, ville, pays, email, telephone, statut, proposee_par, created_at`,
@@ -109,6 +110,40 @@ async function creerEntreprise(donnees, auteurId, statut) {
     ],
   );
   return resultat.rows[0];
+}
+
+// L'admin crée une entreprise, validée tout de suite
+async function creerEntrepriseValidee(donnees, adminId) {
+  return enregistrerEntreprise(db, donnees, adminId, 'validee');
+}
+
+// Un étudiant propose une entreprise, sauf s'il en a déjà « maximum » en attente (décidé le 31 décembre).
+// Renvoie l'entreprise, ou null si la limite est atteinte. FOR UPDATE verrouille le compte de l'étudiant :
+// cent propositions envoyées en même temps passent l'une après l'autre, et chacune compte les précédentes.
+async function proposerEntreprise(donnees, etudiantId, maximum) {
+  const client = await db.getTransactionClient();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT id FROM utilisateurs WHERE id = $1 FOR UPDATE', [etudiantId]);
+    const enAttente = await client.query(
+      `SELECT COUNT(*)::int AS nombre
+       FROM entreprises
+       WHERE proposee_par = $1 AND statut = 'a_valider'`,
+      [etudiantId],
+    );
+    if (enAttente.rows[0].nombre >= maximum) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    const entreprise = await enregistrerEntreprise(client, donnees, etudiantId, 'a_valider');
+    await client.query('COMMIT');
+    return entreprise;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 // L'admin corrige les informations d'une entreprise (faute, déménagement). Le statut ne change pas.
@@ -176,7 +211,8 @@ module.exports = {
   trouverEntreprisesParNom,
   trouverEntrepriseParId,
   listerMaitresStageActifs,
-  creerEntreprise,
+  creerEntrepriseValidee,
+  proposerEntreprise,
   modifierEntreprise,
   validerEntreprise,
   rejeterEntreprise,

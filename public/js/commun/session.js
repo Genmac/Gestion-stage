@@ -12,6 +12,11 @@ export function enregistrerSession(jeton, utilisateur) {
   localStorage.setItem(CLE_UTILISATEUR, JSON.stringify(utilisateur));
 }
 
+// Après un changement de mot de passe : le serveur refuse l'ancien jeton et en donne un nouveau
+export function enregistrerJeton(jeton) {
+  localStorage.setItem(CLE_JETON, jeton);
+}
+
 // Après un changement de mot de passe, par exemple : on met à jour l'utilisateur sans toucher au jeton
 export function enregistrerUtilisateur(utilisateur) {
   localStorage.setItem(CLE_UTILISATEUR, JSON.stringify(utilisateur));

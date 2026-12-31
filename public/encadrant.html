@@ -325,7 +325,7 @@
           <form id="formulaire-convention" class="lg:col-span-2 flex flex-col gap-4">
             <div class="flex flex-col gap-1.5">
               <label for="champ-motif-convention" class="font-label text-label-md text-text-primary">Motif (obligatoire pour une demande de correction)</label>
-              <textarea id="champ-motif-convention" rows="4" placeholder="Précisez les corrections attendues..." class="w-full px-3 py-2 rounded border border-border-strong font-body text-body-sm"></textarea>
+              <textarea id="champ-motif-convention" maxlength="1000" rows="4" placeholder="Précisez les corrections attendues..." class="w-full px-3 py-2 rounded border border-border-strong font-body text-body-sm"></textarea>
             </div>
             <div class="flex flex-col gap-2.5">
               <button type="button" id="bouton-valider-convention" class="inline-flex items-center gap-1.5 justify-center w-full px-4 py-2.5 rounded bg-accent text-on-accent font-label text-label-lg hover:bg-accent-dark disabled:opacity-60">
@@ -485,7 +485,7 @@
         <div class="flex flex-col justify-between gap-4">
           <div class="flex flex-col gap-2">
             <label for="champ-commentaire-relecture" class="font-label text-label-md text-text-primary">Commentaire pédagogique</label>
-            <textarea id="champ-commentaire-relecture" rows="8" placeholder="Vos observations sur le fond, la méthodologie et la rédaction..." class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
+            <textarea id="champ-commentaire-relecture" maxlength="2000" rows="8" placeholder="Vos observations sur le fond, la méthodologie et la rédaction..." class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
             <p class="font-body text-body-sm text-text-secondary">Facultatif pour valider, obligatoire pour demander une révision.</p>
             <!-- Affiché quand la date limite est passée (suivi.js) : sans nouvelle date, l'étudiant serait aussitôt en retard -->
             <div id="bloc-nouvelle-date-relecture" class="hidden flex flex-col gap-1.5">
@@ -595,7 +595,7 @@
           <div id="alerte-compte-rendu" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
           <div class="flex flex-col gap-1.5">
             <label for="champ-compte-rendu" class="font-label text-label-md text-text-primary">Compte rendu</label>
-            <textarea id="champ-compte-rendu" rows="6" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
+            <textarea id="champ-compte-rendu" maxlength="4000" rows="6" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
           </div>
           <p class="font-body text-body-sm text-text-secondary">Une visite réalisée ne peut plus être modifiée.</p>
         </div>
@@ -625,7 +625,7 @@
           <div id="alerte-annuler-visite" role="alert" class="hidden px-4 py-3 rounded border font-body text-body-sm"></div>
           <div class="flex flex-col gap-1.5">
             <label for="champ-motif-annulation-visite" class="font-label text-label-md text-text-primary">Motif (facultatif)</label>
-            <textarea id="champ-motif-annulation-visite" rows="3" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
+            <textarea id="champ-motif-annulation-visite" maxlength="1000" rows="3" class="w-full px-3.5 py-2.5 rounded border border-border-strong font-body text-body-sm"></textarea>
           </div>
           <p class="font-body text-body-sm text-text-secondary">L'étudiant et le maître de stage sont prévenus.</p>
         </div>

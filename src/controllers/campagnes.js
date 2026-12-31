@@ -11,10 +11,12 @@ const pages = require("../services/pages");
 const { notifier } = require("../services/notifications");
 const { supprimerFichierDuDisque } = require("../middleware/upload");
 const annonces = require("../services/annonces");
+const { noterErreur } = require("../services/journal");
 const {
   listerAnneesUniversitairesPossibles,
   verifierDate,
 } = require("../services/dates");
+const { texteSansLettre } = require("../services/textes");
 
 const TYPES_DE_CAMPAGNE = ["offre", "envoi_cv"];
 
@@ -102,6 +104,9 @@ function verifierTitre(corps) {
   }
   if (corps.titre.trim().length > 150) {
     return "Le titre ne doit pas dépasser 150 caractères.";
+  }
+  if (texteSansLettre(corps.titre)) {
+    return "Le titre doit contenir au moins une lettre.";
   }
   return null;
 }
@@ -485,9 +490,9 @@ async function creer(req, res, next) {
     try {
       await annonces.annoncerCampagne(campagneId);
     } catch (err) {
-      console.error(
+      noterErreur(
         "Annonce de la campagne " + campagneId + " non envoyée :",
-        err.message,
+        err,
       );
     }
     const campagne = await lireCampagneAvecCandidatures(campagneId);

@@ -14,7 +14,17 @@ const {
 const { supprimerFichierDepose } = require("../middleware/upload");
 const pages = require("../services/pages");
 const {
+  nomDePersonneInvalide,
+  texteSansLettre,
+} = require("../services/textes");
+const {
+  telephoneInvalide,
+  emailInvalide,
+  MESSAGE_TELEPHONE,
+} = require("../services/coordonnees");
+const {
   listerAnneesUniversitairesPossibles,
+  dateTropAncienne,
 } = require("../services/dates");
 
 function repondreIdentifiantInvalide(res) {
@@ -396,6 +406,15 @@ async function annuler(req, res, next) {
       });
     }
     const motif = req.body.motif.trim();
+    if (motif.length > LONGUEUR_MAX_MOTIF) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: `Le motif ne doit pas dépasser ${LONGUEUR_MAX_MOTIF} caractères.`,
+        },
+      });
+    }
 
     // Pour un étudiant, trouverStageAccessible ne renvoie que SON stage : celui d'un autre donne 404
     const stage = await trouverStageAccessible(req.utilisateur, stageId);
@@ -454,6 +473,7 @@ async function annuler(req, res, next) {
 
 // Tailles maximales des colonnes de la table stages (voir db/schema.sql) : au-delà, PostgreSQL refuserait (500)
 const LONGUEUR_MAX_POSTE = 150;
+const LONGUEUR_MAX_MOTIF = 1000;
 const LONGUEUR_MAX_MS_NOM = 150;
 const LONGUEUR_MAX_MS_EMAIL = 255;
 const LONGUEUR_MAX_MS_TELEPHONE = 30;
@@ -506,6 +526,9 @@ function verifierDateAcceptation(texte) {
   if (texte > dateDuJour()) {
     return "La date d'acceptation ne peut pas être dans le futur.";
   }
+  if (dateTropAncienne(texte)) {
+    return "La date d'acceptation est trop ancienne (plus de 5 ans) : vérifiez l'année.";
+  }
   return null;
 }
 
@@ -521,6 +544,9 @@ function verifierChampsDeclaration(corps) {
   if (poste.length > LONGUEUR_MAX_POSTE) {
     return `Le poste est trop long (${LONGUEUR_MAX_POSTE} caractères au maximum).`;
   }
+  if (texteSansLettre(poste)) {
+    return "Le poste doit contenir au moins une lettre.";
+  }
   return verifierDateAcceptation(lireTexte(corps.date_acceptation));
 }
 
@@ -534,7 +560,10 @@ function verifierCoordonneesMaitreStage(corps) {
   if (nom.length > LONGUEUR_MAX_MS_NOM) {
     return `Le nom du maître de stage est trop long (${LONGUEUR_MAX_MS_NOM} caractères au maximum).`;
   }
-  if (!email.includes("@")) {
+  if (nomDePersonneInvalide(nom)) {
+    return "Le nom du maître de stage ne doit contenir ni chiffre ni symbole.";
+  }
+  if (emailInvalide(email)) {
     return "L'email du maître de stage est obligatoire et doit être valide.";
   }
   if (email.length > LONGUEUR_MAX_MS_EMAIL) {
@@ -542,6 +571,9 @@ function verifierCoordonneesMaitreStage(corps) {
   }
   if (lireTexte(corps.ms_telephone).length > LONGUEUR_MAX_MS_TELEPHONE) {
     return `Le téléphone du maître de stage est trop long (${LONGUEUR_MAX_MS_TELEPHONE} caractères au maximum).`;
+  }
+  if (telephoneInvalide(corps.ms_telephone)) {
+    return MESSAGE_TELEPHONE;
   }
   return null;
 }
@@ -815,6 +847,16 @@ async function declarer(req, res, next) {
         );
       }
       throw err;
+    }
+    // Une autre déclaration envoyée en même temps vient de passer
+    if (stageId === null) {
+      return refuserDeclaration(
+        req,
+        res,
+        409,
+        "CONFLIT",
+        "Un stage vient déjà d'être déclaré. Rechargez la page.",
+      );
     }
     // Le fichier appartient maintenant à la base : si une erreur survenait plus loin,
     // gererErreurUpload ne doit surtout plus le supprimer (même règle que deposerScan, dans conventions).

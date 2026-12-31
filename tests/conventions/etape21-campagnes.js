@@ -26,7 +26,7 @@ function corpsCampagne(changements) {
     filieres: [FILIERE],
     niveau: "L3",
     places: 3,
-    date_limite: "2099-12-31",
+    date_limite: aide.dateDansDesAnnees(2, "12-31"),
     annee_universitaire: ANNEE_EN_COURS,
     ...changements,
   };
@@ -339,7 +339,7 @@ describe("Étape 21b : créer une campagne", () => {
     assert.equal(campagne.ouverte_aux_candidatures, true);
     assert.equal(campagne.niveau, "L3");
     assert.equal(campagne.places, 3);
-    assert.equal(campagne.date_limite, "2099-12-31");
+    assert.equal(campagne.date_limite, aide.dateDansDesAnnees(2, "12-31"));
     assert.match(campagne.annee_universitaire, /^\d{4}-\d{4}$/);
     assert.deepEqual(campagne.filieres, [FILIERE]);
     assert.deepEqual(campagne.candidatures, []);
@@ -452,7 +452,7 @@ describe("Étape 21b : créer une campagne", () => {
       { places: "3" },
       { date_limite: undefined },
       { date_limite: "31/12/2099" },
-      { date_limite: "2099-02-31" },
+      { date_limite: aide.dateDansDesAnnees(2, "02-31") },
       { date_limite: "2020-01-01" },
     ];
     for (const changement of mauvais) {
@@ -577,7 +577,7 @@ describe("Étape 21c : modifier, fermer, annuler", () => {
         filieres: [],
         niveau: null,
         places: 5,
-        date_limite: "2100-01-15",
+        date_limite: aide.dateDansDesAnnees(3, "01-15"),
       }),
     );
     aide.verifierSucces(reponse, 200);
@@ -587,7 +587,7 @@ describe("Étape 21c : modifier, fermer, annuler", () => {
     assert.deepEqual(campagne.filieres, []);
     assert.equal(campagne.niveau, null);
     assert.equal(campagne.places, 5);
-    assert.equal(campagne.date_limite, "2100-01-15");
+    assert.equal(campagne.date_limite, aide.dateDansDesAnnees(3, "01-15"));
     assert.equal(campagne.type, "offre");
     assert.equal(campagne.entreprise_id, 1);
   });
@@ -745,7 +745,7 @@ describe("Étape 21c : modifier, fermer, annuler", () => {
       "PUT",
       "/api/campagnes/" + campagneId,
       "adminInformatique",
-      corpsCampagne({ date_limite: "2101-01-01" }),
+      corpsCampagne({ date_limite: aide.dateDansDesAnnees(4, "01-01") }),
     );
     aide.verifierSucces(reponse, 200);
     assert.equal(reponse.json.data.statut, "fermee");
@@ -950,7 +950,7 @@ describe("Étape 21c : modifier, fermer, annuler", () => {
     aide.verifierSucces(reponse, 200);
     assert.equal(reponse.json.data.statut, "ouverte");
     assert.equal(reponse.json.data.ouverte_aux_candidatures, true);
-    assert.equal(reponse.json.data.date_limite, "2099-12-31");
+    assert.equal(reponse.json.data.date_limite, aide.dateDansDesAnnees(2, "12-31"));
     // Elle est ouverte : la rouvrir encore est un conflit
     aide.verifierRefus(
       await aide.appeler(
@@ -989,11 +989,11 @@ describe("Étape 21c : modifier, fermer, annuler", () => {
       "PUT",
       "/api/campagnes/" + campagneId + "/rouvrir",
       "adminInformatique",
-      { date_limite: "2100-06-30" },
+      { date_limite: aide.dateDansDesAnnees(3, "06-30") },
     );
     aide.verifierSucces(reponse, 200);
     assert.equal(reponse.json.data.statut, "ouverte");
-    assert.equal(reponse.json.data.date_limite, "2100-06-30");
+    assert.equal(reponse.json.data.date_limite, aide.dateDansDesAnnees(3, "06-30"));
   });
 
   it("rouvrir : admin d'un autre département 404 ; administration générale 403", async () => {

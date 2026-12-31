@@ -1,5 +1,6 @@
 .env
 uploads/
+logs/
 node_modules/
 
 # Fabriqué par « npm run css » à partir de public/css/source.css

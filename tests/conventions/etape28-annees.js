@@ -99,7 +99,7 @@ describe('Étape 28b : un stage à la fois', () => {
       type: 'offre',
       entreprise_id: 1,
       titre: 'Offre de l\'année en cours',
-      date_limite: '2099-12-31',
+      date_limite: aide.dateDansDesAnnees(2, '12-31'),
       annee_universitaire: ANNEE_EN_COURS,
     });
     aide.verifierSucces(creation, 201);

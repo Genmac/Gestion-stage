@@ -82,7 +82,7 @@ CREATE TABLE etudiants (
     -- Code permanent de Polytech : 6 chiffres, le premier est la promo (jamais 0), ex. 501699 (décidé le 21 décembre)
     code_permanent VARCHAR(6) UNIQUE NOT NULL CHECK (code_permanent ~ '^[1-9][0-9]{5}$'),
     filiere VARCHAR(100),
-    niveau VARCHAR(50),                                 -- 'L3', 'DIC2'…
+    niveau VARCHAR(50),                                 -- L1, L2, L3, M1 ou M2 (vérifié par le serveur) ; vide = non précisé
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -135,7 +135,7 @@ CREATE TABLE campagnes (
     entreprise_id INT REFERENCES entreprises(id) ON DELETE RESTRICT,              -- une entreprise validée (offre seulement)
     titre VARCHAR(150) NOT NULL,          -- le poste (offre) ou le nom du vivier (envoi de CV)
     description TEXT,
-    niveau VARCHAR(50),                   -- 'L3', 'DIC2'… ; vide = tous les niveaux
+    niveau VARCHAR(50),                   -- L1, L2, L3, M1 ou M2 ; vide = tous les niveaux
     places INT CHECK (places > 0),        -- indicatif seulement ; vide = non précisé
     date_limite DATE NOT NULL,            -- dernier jour pour candidater
     annee_universitaire VARCHAR(9) NOT NULL,

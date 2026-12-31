@@ -7,6 +7,8 @@
 
 const jwt = require('jsonwebtoken');
 const authService = require('../services/auth');
+const { jetonVaAvecLeMotDePasse } = require('../services/jetons');
+const { limiterEcritures, limiterDepots } = require('./limites');
 
 // Les seules parties de l'API où l'admin « ALL » peut écrire : son propre compte (mot de passe),
 // ses notifications (marquer lues), la gestion des comptes, qu'il garde entière,
@@ -49,6 +51,11 @@ async function authentifier(req, res, next) {
     if (!utilisateur) {
       return repondreNonAuthentifie(res, 'Ce compte n\'existe plus.');
     }
+    // Le mot de passe a changé depuis que ce jeton a été donné : il ne marche plus (voir services/jetons.js)
+    const motDePasseHache = await authService.trouverMotDePasse(utilisateur.id);
+    if (!jetonVaAvecLeMotDePasse(contenuJeton, motDePasseHache)) {
+      return repondreNonAuthentifie(res, 'Session expirée ou invalide. Reconnectez-vous.');
+    }
     // 401 : le front déconnecte l'utilisateur sur un 401
     if (utilisateur.statut === 'desactive') {
       return repondreNonAuthentifie(res, 'Votre compte est désactivé. Contactez l\'administration.');
@@ -67,7 +74,13 @@ async function authentifier(req, res, next) {
       return res.status(403).json({ success: false, error: { code: 'ACCES_REFUSE', message: 'L\'administration générale consulte seulement : cette action revient à l\'administration du département.' } });
     }
 
-    next();
+    // Les deux limites, l'une après l'autre ; si tout va bien, la seconde appelle next (la suite de la route)
+    limiterEcritures(req, res, function (err) {
+      if (err) {
+        return next(err);
+      }
+      limiterDepots(req, res, next);
+    });
   } catch (err) {
     next(err);
   }

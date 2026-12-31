@@ -8,6 +8,8 @@ const {
   notifier,
   notifierAdminsDuDepartement,
 } = require('../services/notifications');
+const { telephoneInvalide, emailInvalide, MESSAGE_TELEPHONE } = require('../services/coordonnees');
+const { texteSansLettre } = require('../services/textes');
 
 // Tailles maximales des colonnes de la table entreprises (voir db/schema.sql)
 const LONGUEUR_MAX_RAISON_SOCIALE = 255;
@@ -18,6 +20,7 @@ const LONGUEUR_MAX_PAYS = 100;
 const PAYS_PAR_DEFAUT = 'Sénégal';    // décidé le 12 décembre : un pays vide veut dire « Sénégal »
 const LONGUEUR_MAX_EMAIL = 255;
 const LONGUEUR_MAX_TELEPHONE = 30;
+const PROPOSITIONS_EN_ATTENTE_MAXIMUM = 3;   // par étudiant (décidé le 31 décembre)
 
 function repondreIdentifiantInvalide(res) {
   return res.status(400).json({
@@ -52,6 +55,9 @@ function verifierChampsObligatoires(corps) {
   if (corps.raison_sociale.trim().length > LONGUEUR_MAX_RAISON_SOCIALE) {
     return 'La raison sociale est trop longue (255 caractères au maximum).';
   }
+  if (texteSansLettre(corps.raison_sociale)) {
+    return 'La raison sociale doit contenir au moins une lettre.';
+  }
   if (
     typeof corps.secteur_activite !== 'string' ||
     corps.secteur_activite.trim() === ''
@@ -60,6 +66,9 @@ function verifierChampsObligatoires(corps) {
   }
   if (corps.secteur_activite.trim().length > LONGUEUR_MAX_SECTEUR) {
     return 'Le secteur d\'activité est trop long (100 caractères au maximum).';
+  }
+  if (texteSansLettre(corps.secteur_activite)) {
+    return 'Le secteur d\'activité doit contenir au moins une lettre.';
   }
   return null;
 }
@@ -83,8 +92,14 @@ function verifierChampsFacultatifs(corps) {
   if (champFacultatifInvalide(corps.ville, LONGUEUR_MAX_VILLE)) {
     return 'La ville doit être un texte de 255 caractères au maximum.';
   }
+  if (texteSansLettre(corps.ville)) {
+    return 'La ville doit contenir au moins une lettre.';
+  }
   if (champFacultatifInvalide(corps.pays, LONGUEUR_MAX_PAYS)) {
     return 'Le pays doit être un texte de 100 caractères au maximum.';
+  }
+  if (texteSansLettre(corps.pays)) {
+    return 'Le pays doit contenir au moins une lettre.';
   }
   if (champFacultatifInvalide(corps.email, LONGUEUR_MAX_EMAIL)) {
     return 'L\'email doit être un texte de 255 caractères au maximum.';
@@ -92,12 +107,15 @@ function verifierChampsFacultatifs(corps) {
   if (
     typeof corps.email === 'string' &&
     corps.email.trim() !== '' &&
-    !corps.email.includes('@')
+    emailInvalide(corps.email)
   ) {
     return 'L\'email de l\'entreprise n\'est pas valide.';
   }
   if (champFacultatifInvalide(corps.telephone, LONGUEUR_MAX_TELEPHONE)) {
     return 'Le téléphone doit être un texte de 30 caractères au maximum.';
+  }
+  if (telephoneInvalide(corps.telephone)) {
+    return MESSAGE_TELEPHONE;
   }
   return null;
 }
@@ -185,21 +203,30 @@ async function proposer(req, res, next) {
     }
     const donnees = preparerDonnees(req.body);
 
-    let statut = 'a_valider';
-    if (req.utilisateur.role === 'admin') {
-      statut = 'validee';
-    }
-
     // On cherche les doublons AVANT d'insérer, sinon la nouvelle entreprise se trouverait elle-même
     const entreprisesSimilaires =
       await entreprisesService.trouverEntreprisesParNom(donnees.raisonSociale);
-    const entreprise = await entreprisesService.creerEntreprise(
-      donnees,
-      req.utilisateur.id,
-      statut,
-    );
+    let entreprise;
+    if (req.utilisateur.role === 'admin') {
+      entreprise = await entreprisesService.creerEntrepriseValidee(donnees, req.utilisateur.id);
+    } else {
+      entreprise = await entreprisesService.proposerEntreprise(
+        donnees,
+        req.utilisateur.id,
+        PROPOSITIONS_EN_ATTENTE_MAXIMUM,
+      );
+    }
+    if (entreprise === null) {
+      return res.status(409).json({
+        success: false,
+        error: {
+          code: 'CONFLIT',
+          message: `Vous avez déjà ${PROPOSITIONS_EN_ATTENTE_MAXIMUM} entreprises en attente de validation. Attendez la réponse de l'administration.`,
+        },
+      });
+    }
 
-    if (statut === 'a_valider') {
+    if (entreprise.statut === 'a_valider') {
       const etudiant = req.utilisateur;
       await notifierAdminsDuDepartement(
         etudiant.departement_id,

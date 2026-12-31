@@ -563,10 +563,21 @@ async function trouverEtudiantActif(etudiantId) {
 
 // auteurId : l'étudiant lui-même, ou l'admin qui déclare à sa place (décidé le 12 décembre).
 // La preuve et l'historique gardent le nom de celui qui a vraiment fait la déclaration.
+// Renvoie l'id du stage, ou null si l'étudiant a déjà un stage pas fini. Le contrôleur l'a déjà vérifié, mais deux
+// déclarations envoyées en même temps passeraient toutes les deux : FOR UPDATE les met l'une après l'autre.
 async function declarerStage(etudiantId, departementId, donnees, fichier, auteurId) {
   const client = await db.getTransactionClient();
   try {
     await client.query('BEGIN');
+    await client.query('SELECT id FROM utilisateurs WHERE id = $1 FOR UPDATE', [etudiantId]);
+    const nonTermine = await client.query(
+      `SELECT id FROM stages WHERE etudiant_id = $1 AND statut IN ('declare', 'en_cours')`,
+      [etudiantId]
+    );
+    if (nonTermine.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return null;
+    }
     const resultat = await client.query(
       `INSERT INTO stages (etudiant_id, departement_id, annee_universitaire, entreprise_id, poste, date_acceptation,
                            maitre_stage_id, ms_nom, ms_email, ms_telephone)

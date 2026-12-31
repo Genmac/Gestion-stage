@@ -40,7 +40,8 @@ const zonePagination = document.getElementById("pagination-utilisateurs");
 
 let pageAffichee = 1; // la liste est découpée en pages de 50 par le serveur
 
-// Les niveaux proposés à la création d'un étudiant (modifie cette liste si l'école en a d'autres)
+// Les niveaux possibles d'un étudiant. Même liste sur le serveur (src/controllers/utilisateurs.js), qui refuse
+// les autres valeurs : à changer ensemble.
 const NIVEAUX_ETUDIANT = ["L1", "L2", "L3", "M1", "M2"];
 
 const LIBELLES_ROLE = {
@@ -539,16 +540,11 @@ function remplirRoles(roleActuel) {
   }
 }
 
-// La liste des niveaux. Si le compte a un niveau qui n'est pas dans la liste (ancien compte, import), on le garde
-function remplirNiveaux(niveauActuel) {
-  const niveaux = NIVEAUX_ETUDIANT.slice();
-  if (niveauActuel && !niveaux.includes(niveauActuel)) {
-    niveaux.push(niveauActuel);
-  }
+function remplirNiveaux() {
   remplirListeDeroulante(
     document.getElementById("champ-niveau"),
     "Choisir le niveau",
-    niveaux,
+    NIVEAUX_ETUDIANT,
     (niveau) => niveau,
     (niveau) => niveau,
   );
@@ -583,7 +579,7 @@ async function ouvrirFormulaire(compte) {
     afficherErreur(document.getElementById("alerte-utilisateur"), err.message);
   }
   remplirEntreprises(document.getElementById("champ-entreprise-utilisateur"));
-  remplirNiveaux(compte === null ? "" : compte.niveau);
+  remplirNiveaux();
   remplirRoles(compte === null ? "" : compte.role);
   if (estAdministrationGenerale()) {
     remplirDepartements(

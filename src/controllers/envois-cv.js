@@ -5,6 +5,7 @@
 const campagnesService = require('../services/campagnes');
 const envoisCvService = require('../services/envois-cv');
 const { notifier } = require('../services/notifications');
+const { emailInvalide } = require('../services/coordonnees');
 const {
   lireIdentifiantCampagne,
   verifierListeCandidatures,
@@ -14,10 +15,6 @@ const {
 const LONGUEUR_MAX_OBJET = 150;
 const LONGUEUR_MAX_TEXTE = 5000;
 const LONGUEUR_MAX_ADRESSE = 255;
-
-// UNE seule adresse : ni espace, ni virgule, ni point-virgule. Sinon « a@x.sn, b@y.sn » partirait à deux entreprises,
-// et chacune verrait l'adresse de l'autre.
-const FORME_ADRESSE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 
 // Les campagnes dont un e-mail est en train de partir (quelques secondes) : contre le double clic,
 // qui enverrait deux fois le même e-mail à l'entreprise.
@@ -36,7 +33,9 @@ function verifierCourriel(corps) {
     return "L'adresse e-mail du destinataire est obligatoire.";
   }
   const adresse = corps.destinataire.trim();
-  if (adresse.length > LONGUEUR_MAX_ADRESSE || !FORME_ADRESSE.test(adresse)) {
+  // UNE seule adresse (emailInvalide refuse la virgule). Sinon « a@x.sn, b@y.sn » partirait à deux entreprises,
+  // et chacune verrait l'adresse de l'autre.
+  if (adresse.length > LONGUEUR_MAX_ADRESSE || emailInvalide(adresse)) {
     return "L'adresse e-mail du destinataire n'est pas valide (une seule adresse par envoi).";
   }
   if (typeof corps.objet !== 'string' || corps.objet.trim() === '') {

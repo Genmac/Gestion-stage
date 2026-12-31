@@ -3,12 +3,12 @@
 // Chaque fonction : lit la requête, vérifie, appelle le service, répond.
 
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const authService = require('../services/auth');
+const { fabriquerJeton } = require('../services/jetons');
+const { calculerEmpreinte, verifierNouveauMotDePasse } = require('../services/mots-de-passe');
 
-// Coût de bcrypt : 10
-const COUT_BCRYPT = 10;
-const LONGUEUR_MINIMALE_MOT_DE_PASSE = 8;
+// Une empreinte qui n'est celle d'aucun compte (voir connexion)
+const EMPREINTE_FACTICE = bcrypt.hashSync('aucun compte', 10);
 
 // Le même message que l'email existe ou non
 function repondreIdentifiantsIncorrects(res) {
@@ -34,6 +34,9 @@ async function connexion(req, res, next) {
     // Les emails sont enregistrés en minuscules
     const utilisateur = await authService.trouverUtilisateurParEmail(email.trim().toLowerCase());
     if (!utilisateur) {
+      // Comparaison pour rien : sans elle, la réponse serait bien plus rapide pour un e-mail inconnu,
+      // et on pourrait deviner qui a un compte en mesurant le temps de réponse
+      await bcrypt.compare(motDePasse, EMPREINTE_FACTICE);
       return repondreIdentifiantsIncorrects(res);
     }
 
@@ -49,10 +52,8 @@ async function connexion(req, res, next) {
 
     await authService.enregistrerConnexion(utilisateur.id);
 
-    // Le jeton ne contient que l'id : le reste est relu en base à chaque requête (authentifier)
-    const jeton = jwt.sign({ id: utilisateur.id }, process.env.JWT_SECRET, {
-      expiresIn: process.env.JWT_EXPIRES_IN || '8h',
-    });
+    // Le jeton ne contient ni le nom ni le rôle : le compte est relu en base à chaque requête (authentifier)
+    const jeton = fabriquerJeton(utilisateur.id, utilisateur.mot_de_passe);
 
     return res.json({
       success: true,
@@ -88,11 +89,12 @@ async function changerMotDePasse(req, res, next) {
     if (typeof ancienMotDePasse !== 'string' || ancienMotDePasse === '') {
       return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'L\'ancien mot de passe est obligatoire.' } });
     }
-    if (typeof nouveauMotDePasse !== 'string' || nouveauMotDePasse.length < LONGUEUR_MINIMALE_MOT_DE_PASSE) {
-      return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Le nouveau mot de passe doit contenir au moins 8 caractères.' } });
-    }
     if (nouveauMotDePasse === ancienMotDePasse) {
       return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Le nouveau mot de passe doit être différent de l\'ancien.' } });
+    }
+    const erreurMotDePasse = verifierNouveauMotDePasse(nouveauMotDePasse);
+    if (erreurMotDePasse !== null) {
+      return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: erreurMotDePasse } });
     }
 
     const empreinteActuelle = await authService.trouverMotDePasse(req.utilisateur.id);
@@ -103,10 +105,12 @@ async function changerMotDePasse(req, res, next) {
       return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'L\'ancien mot de passe est incorrect.' } });
     }
 
-    const nouvelleEmpreinte = await bcrypt.hash(nouveauMotDePasse, COUT_BCRYPT);
+    const nouvelleEmpreinte = await calculerEmpreinte(nouveauMotDePasse);
     await authService.changerMotDePasse(req.utilisateur.id, nouvelleEmpreinte);
 
-    return res.json({ success: true, data: { message: 'Mot de passe modifié.' } });
+    // Tous les anciens jetons sont maintenant refusés : on en donne un nouveau à cette session, qui reste ouverte
+    const jeton = fabriquerJeton(req.utilisateur.id, nouvelleEmpreinte);
+    return res.json({ success: true, data: { message: 'Mot de passe modifié.', jeton: jeton } });
   } catch (err) {
     next(err);
   }

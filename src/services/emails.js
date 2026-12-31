@@ -5,6 +5,7 @@
 // (services/envois-cv.js), où l'e-mail EST l'action : s'il ne part pas, rien ne doit être enregistré.
 
 const { habillerEmail, LOGO } = require("./modele-email");
+const { noterErreur } = require("./journal");
 
 // Pendant les tests (NODE_ENV=test) : rien ne part, chaque e-mail est rangé ici pour que les tests le lisent.
 const emailsDesTests = [];
@@ -49,7 +50,7 @@ function fabriquerTransporteur() {
     // Chargé ici et pas en haut du fichier : les tests, et un serveur sans SMTP, n'en ont pas besoin
     nodemailer = require("nodemailer");
   } catch (err) {
-    console.error(
+    noterErreur(
       "E-mail non envoyé : nodemailer n'est pas installé (npm install nodemailer).",
     );
     return null;
@@ -130,7 +131,7 @@ async function envoyerEmail({
   try {
     const adresses = lireDestinataires(destinataires);
     if (adresses.length === 0) {
-      console.error(
+      noterErreur(
         "E-mail non envoyé : aucun destinataire (« " + objet + " »).",
       );
       return false;
@@ -188,7 +189,7 @@ async function envoyerEmail({
     );
     return true;
   } catch (err) {
-    console.error("E-mail non envoyé (« " + objet + " ») :", err.message);
+    noterErreur("E-mail non envoyé (« " + objet + " ») :", err);
     return false;
   }
 }

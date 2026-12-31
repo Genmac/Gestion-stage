@@ -8,6 +8,9 @@ const { trouverStageAccessible } = require('../services/acces');
 const { notifier, decrireAuteur } = require('../services/notifications');
 const { dateDuJour, verifierDate, formaterDate } = require('../services/dates');
 
+const LONGUEUR_MAX_COMPTE_RENDU = 4000;
+const LONGUEUR_MAX_MOTIF = 1000;
+
 function repondreErreur(res, statut, code, message) {
   return res
     .status(statut)
@@ -224,6 +227,14 @@ async function realiser(req, res, next) {
         'Le compte rendu est obligatoire.',
       );
     }
+    if (req.body.compte_rendu.trim().length > LONGUEUR_MAX_COMPTE_RENDU) {
+      return repondreErreur(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        `Le compte rendu ne doit pas dépasser ${LONGUEUR_MAX_COMPTE_RENDU} caractères.`,
+      );
+    }
 
     const chargement = await chargerVisiteEtStage(req.utilisateur, visiteId);
     if (chargement === null) {
@@ -295,6 +306,14 @@ async function annuler(req, res, next) {
         400,
         'VALIDATION_ERROR',
         'Le motif doit être un texte.',
+      );
+    }
+    if (typeof motifDonne === 'string' && motifDonne.trim().length > LONGUEUR_MAX_MOTIF) {
+      return repondreErreur(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        `Le motif ne doit pas dépasser ${LONGUEUR_MAX_MOTIF} caractères.`,
       );
     }
 

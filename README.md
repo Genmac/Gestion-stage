@@ -48,7 +48,7 @@ Vérification : `GET http://localhost:3000/api/sante` doit répondre `{ "success
 | `npm run dev` | lance le serveur (redémarre à chaque modification) |
 | `npm run db:schema` | efface et recrée toutes les tables (vides) |
 | `npm run db:seed` | insère les données de démonstration (refusé si `NODE_ENV=production`) |
-| `npm run db:reset` | les deux à la suite |
+| `npm run db:reset` | les deux à la suite, puis vide les fichiers de `logs/` |
 | `npm test` | lance les tests |
 
 ## Comptes de démonstration

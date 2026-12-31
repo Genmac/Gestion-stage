@@ -12,6 +12,7 @@ const authService = require('../services/auth');
 const stagesService = require('../services/stages');
 const { trouverStageAccessible } = require('../services/acces');
 const { notifier, notifierAdminsDuDepartement, decrireAuteur } = require('../services/notifications');
+const { noterErreur } = require('../services/journal');
 
 const LONGUEUR_MAXIMALE_APPRECIATION = 2000;
 const LONGUEUR_MAXIMALE_MISSIONS = 4000;
@@ -403,7 +404,7 @@ async function prevenirApresSaisie(stage, type, resultat, auteur, note) {
       );
     }
   } catch (err) {
-    console.error('Notification après la saisie d\'une note impossible :', err.message);
+    noterErreur('Notification après la saisie d\'une note impossible :', err);
   }
 }
 

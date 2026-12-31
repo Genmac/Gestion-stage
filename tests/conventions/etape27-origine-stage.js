@@ -23,7 +23,7 @@ async function creerCampagneTest() {
       description: "Campagne de test C5.",
       niveau: "L3",
       places: 3,
-      dateLimite: "2099-12-31",
+      dateLimite: aide.dateDansDesAnnees(2, "12-31"),
       anneeUniversitaire: "2026-2027",
       filieres: [FILIERE],
     },

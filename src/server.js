@@ -7,6 +7,12 @@ const express = require("express");
 const cors = require("cors");
 const db = require("./config/db");
 const gererErreurs = require("./middleware/erreurs");
+const journaliserRequetes = require("./middleware/journal");
+const {
+  ajouterEntetesDeSecurite,
+  interdireLeCache,
+} = require("./middleware/entetes");
+const { ouvrirJournal } = require("./services/journal");
 
 // Sans clé secrète, les jetons seraient signés avec une clé vide : le serveur refuse de démarrer
 if (!process.env.JWT_SECRET) {
@@ -15,12 +21,22 @@ if (!process.env.JWT_SECRET) {
 }
 
 const app = express();
+app.disable("x-powered-by"); // ne pas annoncer qu'on utilise Express
+app.use(ajouterEntetesDeSecurite);
+app.use("/api", interdireLeCache);
 
 // En production, le serveur est derrière un serveur intermédiaire (nginx…) qui reçoit les visiteurs :
 // TRUST_PROXY=1 dans .env indique d'en croire son en-tête X-Forwarded-For pour connaître la vraie
 // adresse IP de chaque visiteur (sinon tous auraient l'adresse de nginx, pour la limite de connexion).
 if (process.env.TRUST_PROXY === "1") {
   app.set("trust proxy", 1);
+}
+
+// Le journal des requêtes de l'API (pas des images ni du CSS), écrit dans logs/. Placé avant express.json
+// pour noter aussi les requêtes au JSON invalide. Pas pendant les tests, qui importent « app » sans démarrer le serveur.
+if (require.main === module) {
+  ouvrirJournal();
+  app.use("/api", journaliserRequetes);
 }
 
 // CORS : quelles adresses ont le droit d'appeler l'API depuis un navigateur.

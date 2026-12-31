@@ -31,9 +31,13 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
+const { noterErreur } = require('../services/journal');
 
 const DOSSIER_UPLOADS = 'uploads';
 const TAILLE_MAXIMALE = 10 * 1024 * 1024; // 10 Mo, en octets
+// Les champs de texte qui accompagnent le fichier : peu nombreux et courts (gardés en mémoire pendant la lecture)
+const CHAMPS_MAXIMUM = 20;
+const TAILLE_MAXIMALE_CHAMP = 10 * 1024; // 10 Ko
 const EXTENSIONS_AUTORISEES = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
 
 //On le dossier crée au démarrage s'il manque
@@ -67,14 +71,14 @@ function filtrerExtension(req, fichier, rappel) {
 const upload = multer({
   storage: stockage,
   fileFilter: filtrerExtension,
-  limits: { fileSize: TAILLE_MAXIMALE, files: 1 },
+  limits: { fileSize: TAILLE_MAXIMALE, files: 1, fields: CHAMPS_MAXIMUM, fieldSize: TAILLE_MAXIMALE_CHAMP },
 });
 
 // La candidature : au plus un CV (champ « cv ») et une lettre de motivation (champ « lettre »).
 const uploadCandidature = multer({
   storage: stockage,
   fileFilter: filtrerExtension,
-  limits: { fileSize: TAILLE_MAXIMALE, files: 2 },
+  limits: { fileSize: TAILLE_MAXIMALE, files: 2, fields: CHAMPS_MAXIMUM, fieldSize: TAILLE_MAXIMALE_CHAMP },
 }).fields([
   { name: 'cv', maxCount: 1 },
   { name: 'lettre', maxCount: 1 },
@@ -181,7 +185,7 @@ async function supprimerFichierDepose(req) {
     try {
       await fs.promises.unlink(fichier.path);
     } catch (err) {
-      console.error('Fichier déposé non supprimé :', fichier.path, err.message);
+      noterErreur('Fichier déposé non supprimé : ' + fichier.path, err);
     }
   }
 }
@@ -198,7 +202,7 @@ async function supprimerFichierDuDisque(chemin) {
     await fs.promises.unlink(cheminComplet);
   } catch (err) {
     if (err.code !== 'ENOENT') {
-      console.error('Fichier retiré non supprimé du disque :', cheminComplet, err.message);
+      noterErreur('Fichier retiré non supprimé du disque : ' + cheminComplet, err);
     }
   }
 }
@@ -226,7 +230,7 @@ async function gererErreurUpload(err, req, res, next) {
     });
   }
   if (err instanceof multer.MulterError) {
-    return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Le fichier envoyé est invalide.' } });
+    return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Le formulaire ou le fichier envoyé est invalide.' } });
   }
   next(err);
 }

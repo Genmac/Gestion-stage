@@ -1,12 +1,13 @@
 // src/services/notifications.js
 // Crée les notifications internes (la cloche de chaque utilisateur).
 // Règle de l'équipe : une notification ne bloque jamais l'action qui l'a déclenchée.
-// Si l'écriture échoue, on le note dans la console et on renvoie null, sans lever d'erreur :
+// Si l'écriture échoue, on le note dans logs/erreur.log et on renvoie null, sans lever d'erreur :
 // la convention reste confirmée, le stage reste déclaré et l'action reste visible
 // dans une liste « à traiter », car une notification n'est jamais le seul moyen de savoir.
 // À appeler APRÈS le commit d'une transaction, jamais dedans.
 
 const db = require('../config/db');
+const { noterErreur } = require('./journal');
 
 // Prévient une personne. Renvoie l'id de la notification créée, ou null en cas d'échec.
 // lien : la page à ouvrir quand on clique, par exemple 'etudiant.html#convention' (facultatif).
@@ -20,7 +21,7 @@ async function notifier(utilisateurId, message, lien) {
     );
     return resultat.rows[0].id;
   } catch (err) {
-    console.error(`Notification non créée pour l'utilisateur ${utilisateurId} :`, err.message);
+    noterErreur(`Notification non créée pour l'utilisateur ${utilisateurId} :`, err);
     return null;
   }
 }
@@ -39,7 +40,7 @@ async function notifierAdminsDuDepartement(departementId, message, lien) {
     );
     return resultat.rowCount;
   } catch (err) {
-    console.error(`Notification non créée pour les admins du département ${departementId} :`, err.message);
+    noterErreur(`Notification non créée pour les admins du département ${departementId} :`, err);
     return null;
   }
 }

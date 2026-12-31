@@ -8,6 +8,8 @@ const conventionsService = require('../services/conventions');
 const { trouverStageAccessible } = require('../services/acces');
 const { notifier, notifierAdminsDuDepartement, decrireAuteur } = require('../services/notifications');
 const { supprimerFichierDepose } = require('../middleware/upload');
+const { dateTropLointaine } = require('../services/dates');
+const { texteSansLettre } = require('../services/textes');
 
 // ===================== PETITES FONCTIONS COMMUNES =====================
 
@@ -149,6 +151,7 @@ function presenterConvention(ligne) {
 const FORMAT_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const GRATIFICATION_MAXIMALE = 9999999999;   // limite de la colonne NUMERIC(12, 2)
 const LONGUEUR_MAXIMALE_MOTIF = 1000;
+const LONGUEUR_MAXIMALE_MISSIONS = 4000;
 
 // « 2026-02-30 » a le bon format mais n'existe pas : on le détecte en recalculant la date.
 function dateValide(texte) {
@@ -170,10 +173,16 @@ function verifierTextes(corps) {
     if (corps.sujet.trim().length > 255) {
       return 'Le sujet ne doit pas dépasser 255 caractères.';
     }
+    if (texteSansLettre(corps.sujet)) {
+      return 'Le sujet doit contenir au moins une lettre.';
+    }
   }
   if (corps.missions !== undefined && corps.missions !== null) {
     if (typeof corps.missions !== 'string' || corps.missions.trim() === '') {
       return 'Les missions ne peuvent pas être vides.';
+    }
+    if (corps.missions.trim().length > LONGUEUR_MAXIMALE_MISSIONS) {
+      return 'Les missions ne doivent pas dépasser 4000 caractères.';
     }
   }
   return null;
@@ -187,6 +196,11 @@ function verifierDates(corps, dateDebutActuelle, dateFinActuelle) {
   }
   if (corps.date_fin !== undefined && corps.date_fin !== null && !dateValide(corps.date_fin)) {
     return 'La date de fin est invalide (format attendu : AAAA-MM-JJ).';
+  }
+
+  // Une date non envoyée (undefined) ou vidée (null) donne une comparaison fausse : rien n'est refusé
+  if (dateTropLointaine(corps.date_debut) || dateTropLointaine(corps.date_fin)) {
+    return 'Une des dates est trop lointaine (plus de 5 ans) : vérifiez l\'année.';
   }
 
   let dateDebut = dateDebutActuelle;

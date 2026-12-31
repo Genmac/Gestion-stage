@@ -25,7 +25,7 @@ async function creerCampagne(titre, type) {
     titre: titre,
     filieres: [],
     niveau: null,
-    date_limite: '2099-12-31',
+    date_limite: aide.dateDansDesAnnees(2, '12-31'),
     annee_universitaire: ANNEE_EN_COURS,
   };
   if (type === 'offre') {

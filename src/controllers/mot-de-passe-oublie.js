@@ -5,9 +5,10 @@ const authService = require("../services/auth");
 const reinitialisations = require("../services/reinitialisations");
 const emailsAcces = require("../services/emails-acces");
 const { envoyerEmail } = require("../services/emails");
-const { calculerEmpreinte } = require("../services/mots-de-passe");
-
-const LONGUEUR_MINIMALE_MOT_DE_PASSE = 8;
+const {
+  calculerEmpreinte,
+  verifierNouveauMotDePasse,
+} = require("../services/mots-de-passe");
 
 // Le MÊME message que le compte existe ou non : on ne révèle jamais si une adresse a un compte
 const MESSAGE_DEMANDE =
@@ -70,14 +71,9 @@ async function reinitialiser(req, res, next) {
       return repondreValidation(res, MESSAGE_LIEN_INVALIDE);
     }
     // Vérifié AVANT d'utiliser le lien : un mot de passe trop court ne doit pas « consommer » le lien
-    if (
-      typeof nouveauMotDePasse !== "string" ||
-      nouveauMotDePasse.length < LONGUEUR_MINIMALE_MOT_DE_PASSE
-    ) {
-      return repondreValidation(
-        res,
-        "Le nouveau mot de passe doit contenir au moins 8 caractères.",
-      );
+    const erreurMotDePasse = verifierNouveauMotDePasse(nouveauMotDePasse);
+    if (erreurMotDePasse !== null) {
+      return repondreValidation(res, erreurMotDePasse);
     }
 
     const empreinteMotDePasse = await calculerEmpreinte(nouveauMotDePasse);

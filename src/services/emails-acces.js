@@ -7,6 +7,7 @@
 
 const db = require("../config/db");
 const { envoyerEmail } = require("./emails");
+const { noterErreur } = require("./journal");
 
 // L'adresse de la plateforme, pour le lien de l'e-mail
 function lireAdresseDeLaPlateforme() {
@@ -86,11 +87,11 @@ async function envoyerAcces(compteId, compte, motDePasse) {
       );
     } catch (err) {
       // L'e-mail est parti : on ne le transforme pas en échec pour une trace manquée
-      console.error(
+      noterErreur(
         "Date d'envoi des accès non enregistrée pour le compte " +
           compteId +
           " :",
-        err.message,
+        err,
       );
     }
   }

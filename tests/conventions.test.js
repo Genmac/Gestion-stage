@@ -96,3 +96,19 @@ require("./conventions/etape32-modele-email");
 // ===================== 27 DÉCEMBRE : LES CORRECTIONS DU TEST UTILISATEUR =====================
 
 require("./conventions/etape33-test-utilisateur");
+
+// ===================== 31 DÉCEMBRE : LE NIVEAU D'UN ÉTUDIANT =====================
+
+require("./conventions/etape34-niveau-etudiant");
+
+// ===================== 31 DÉCEMBRE : LES TÉLÉPHONES ET LES E-MAILS =====================
+
+require("./conventions/etape35-coordonnees");
+
+// ===================== 31 DÉCEMBRE : LES AUTRES CHAMPS DES FORMULAIRES =====================
+
+require("./conventions/etape36-champs-formulaires");
+
+// ===================== 31 DÉCEMBRE : LES ATTAQUES POSSIBLES =====================
+
+require("./conventions/etape37-attaques");

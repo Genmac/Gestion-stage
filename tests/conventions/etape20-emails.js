@@ -669,7 +669,7 @@ describe("Étape 20d : mot de passe oublié", () => {
     aide.verifierSucces(
       await aide.appeler("POST", "/api/auth/reinitialiser-mot-de-passe", null, {
         jeton: jeton,
-        nouveau_mot_de_passe: "HuitCaracteres",
+        nouveau_mot_de_passe: "HuitCaracteres1",
       }),
       200,
     );

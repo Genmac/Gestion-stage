@@ -2128,7 +2128,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "// Le serveur refuse maintenant l'ancien jeton : on garde le nouveau",
+                  "pm.collectionVariables.set('jeton_lamine', pm.response.json().data.jeton);"
                 ]
               }
             }

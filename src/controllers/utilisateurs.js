@@ -11,9 +11,20 @@ const {
 } = require("../services/mots-de-passe");
 const pages = require("../services/pages");
 const emailsAcces = require("../services/emails-acces");
+const {
+  telephoneInvalide,
+  emailInvalide,
+  MESSAGE_TELEPHONE,
+} = require("../services/coordonnees");
+const {
+  nomDePersonneInvalide,
+  texteSansLettre,
+} = require("../services/textes");
 
 const ROLES = ["etudiant", "encadrant", "maitre_stage", "admin"];
 const STATUTS = ["actif", "desactive"];
+// Les niveaux possibles d'un étudiant. Même liste dans la page (public/js/admin/utilisateurs.js) : à changer ensemble.
+const NIVEAUX_ETUDIANT = ["L1", "L2", "L3", "M1", "M2"];
 
 // ---------- Réponses d'erreur ----------
 
@@ -90,6 +101,15 @@ function texteFacultatifInvalide(valeur, longueurMaximale) {
   return typeof valeur !== "string" || valeur.trim().length > longueurMaximale;
 }
 
+// Le niveau est facultatif (absent, null ou vide) ; sinon il vient de la liste. On le vérifie ici même si la page
+// propose une liste déroulante : n'importe qui peut la modifier avec l'inspecteur du navigateur.
+function niveauInvalide(valeur) {
+  if (valeur === undefined || valeur === null || valeur === "") {
+    return false;
+  }
+  return !NIVEAUX_ETUDIANT.includes(valeur);
+}
+
 // ---------- Identité (nom, prénom, email, téléphone) ----------
 
 function verifierIdentite(corps) {
@@ -99,14 +119,20 @@ function verifierIdentite(corps) {
   if (texteObligatoireInvalide(corps.prenom, 100)) {
     return "Le prénom est obligatoire (100 caractères au maximum).";
   }
+  if (nomDePersonneInvalide(corps.nom) || nomDePersonneInvalide(corps.prenom)) {
+    return "Le nom et le prénom ne doivent contenir ni chiffre ni symbole.";
+  }
   if (
     texteObligatoireInvalide(corps.email, 255) ||
-    !corps.email.includes("@")
+    emailInvalide(corps.email)
   ) {
     return "L'email est obligatoire et doit être valide.";
   }
   if (texteFacultatifInvalide(corps.telephone, 30)) {
     return "Le téléphone doit être un texte de 30 caractères au maximum.";
+  }
+  if (telephoneInvalide(corps.telephone)) {
+    return MESSAGE_TELEPHONE;
   }
   return null;
 }
@@ -131,13 +157,19 @@ function verifierProfil(role, corps) {
     if (texteFacultatifInvalide(corps.filiere, 100)) {
       return "La filière doit être un texte de 100 caractères au maximum.";
     }
-    if (texteFacultatifInvalide(corps.niveau, 50)) {
-      return "Le niveau doit être un texte de 50 caractères au maximum.";
+    if (texteSansLettre(corps.filiere)) {
+      return "La filière doit contenir au moins une lettre.";
+    }
+    if (niveauInvalide(corps.niveau)) {
+      return "Le niveau doit être l'un de ceux-ci : " + NIVEAUX_ETUDIANT.join(", ") + ".";
     }
   }
   if (role === "encadrant") {
     if (texteFacultatifInvalide(corps.specialite, 100)) {
       return "La spécialité doit être un texte de 100 caractères au maximum.";
+    }
+    if (texteSansLettre(corps.specialite)) {
+      return "La spécialité doit contenir au moins une lettre.";
     }
   }
   if (role === "maitre_stage") {
@@ -146,6 +178,9 @@ function verifierProfil(role, corps) {
     }
     if (texteFacultatifInvalide(corps.fonction, 100)) {
       return "La fonction doit être un texte de 100 caractères au maximum.";
+    }
+    if (texteSansLettre(corps.fonction)) {
+      return "La fonction doit contenir au moins une lettre.";
     }
   }
   return null;

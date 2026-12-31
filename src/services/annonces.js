@@ -2,6 +2,7 @@
 const campagnesService = require("./campagnes");
 const notificationsService = require("./notifications");
 const emailsService = require("./emails");
+const { noterErreur } = require("./journal");
 
 const LIEN_ETUDIANT = "etudiant.html#obtenir-stage";
 const TAILLE_PAQUET_EMAILS = 50;
@@ -110,10 +111,7 @@ async function annoncerCampagne(campagneId) {
       });
     }
   } catch (err) {
-    console.error(
-      `Annonce de la campagne ${campagneId} non envoyée :`,
-      err.message,
-    );
+    noterErreur(`Annonce de la campagne ${campagneId} non envoyée :`, err);
   }
 }
 

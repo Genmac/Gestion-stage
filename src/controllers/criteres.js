@@ -3,6 +3,7 @@
 // Chaque fonction : lit la requête, vérifie, appelle le service, répond. Aucun SQL ici.
 
 const criteresService = require('../services/criteres');
+const { texteSansLettre } = require('../services/textes');
 
 const LONGUEUR_MAXIMALE_LIBELLE = 100;
 const ORDRE_MAXIMAL = 1000000;   // bien en dessous de la limite d'un entier PostgreSQL
@@ -63,6 +64,9 @@ function verifierLibelle(corps) {
   }
   if (corps.libelle.trim().length > LONGUEUR_MAXIMALE_LIBELLE) {
     return 'Le libellé ne doit pas dépasser 100 caractères.';
+  }
+  if (texteSansLettre(corps.libelle)) {
+    return 'Le libellé doit contenir au moins une lettre.';
   }
   return null;
 }

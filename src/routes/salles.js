@@ -1,6 +1,6 @@
 // src/routes/salles.js
 // Les salles de soutenance : la liste (formulaire de planification) et leur gestion, réservées aux admins.
-// L'admin « ALL » ne fait que lire : authentifier refuse ses écritures.
+// L'admin « ALL » les gère aussi : elles sont communes à toute l'école (exception prévue dans authentifier).
 // Branché dans server.js sous /api/salles.
 
 const express = require('express');

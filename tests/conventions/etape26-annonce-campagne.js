@@ -3,6 +3,7 @@ const { describe, it, before } = require("node:test");
 const assert = require("node:assert/strict");
 
 const aide = require("./aide");
+const { formaterDate } = require("../../src/services/dates");
 
 // On conserve la vraie fonction avant les tests C2/C3 qui peuvent remplacer
 // temporairement la propriété annoncerCampagne du module.
@@ -25,7 +26,7 @@ async function creerCampagneTest(titre) {
       description: "Campagne de test C4.",
       niveau: "L3",
       places: 3,
-      dateLimite: "2099-12-31",
+      dateLimite: aide.dateDansDesAnnees(2, "12-31"),
       anneeUniversitaire: "2026-2027",
       filieres: [FILIERE],
     },
@@ -56,7 +57,8 @@ describe("C4 : annonce d'une campagne aux étudiants visés", () => {
        WHERE message = $1 AND lien = $2
        ORDER BY utilisateur_id`,
       [
-        "Une nouvelle campagne « Annonce C4 ciblage » de Teranga Digital est disponible. Date limite : 31/12/2099.",
+        "Une nouvelle campagne « Annonce C4 ciblage » de Teranga Digital est disponible. Date limite : " +
+          formaterDate(aide.dateDansDesAnnees(2, "12-31")) + ".",
         "etudiant.html#obtenir-stage",
       ],
     );
@@ -83,7 +85,7 @@ describe("C4 : annonce d'une campagne aux étudiants visés", () => {
     assert.equal(email.copieCachee, true);
     assert.equal(email.objet, "Nouvelle campagne : Annonce C4 ciblage");
     assert.match(email.texte, /Teranga Digital/);
-    assert.match(email.texte, /31\/12\/2099/);
+    assert.ok(email.texte.includes(formaterDate(aide.dateDansDesAnnees(2, "12-31"))));
     assert.match(email.texte, /etudiant\.html#obtenir-stage/);
   });
 

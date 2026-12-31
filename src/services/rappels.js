@@ -7,6 +7,7 @@
 const db = require('../config/db');
 const { notifier } = require('./notifications');
 const { formaterDate } = require('./dates');
+const { noterErreur } = require('./journal');
 
 const VINGT_QUATRE_HEURES = 24 * 60 * 60 * 1000;
 
@@ -72,13 +73,13 @@ async function envoyerRappelsEcheanceProche() {
   return nombre;
 }
 
-// Rien n'est écrit dans la console quand tout va bien. Une erreur (base injoignable…) y est notée :
+// Rien n'est écrit quand tout va bien. Une erreur (base injoignable…) est notée dans logs/erreur.log :
 // elle ne doit jamais arrêter le serveur.
 async function lancerRappelsSansErreur() {
   try {
     await envoyerRappelsEcheanceProche();
   } catch (err) {
-    console.error('Rappels « échéance proche » impossibles :', err.message);
+    noterErreur('Rappels « échéance proche » impossibles :', err);
   }
 }
 

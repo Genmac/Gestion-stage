@@ -22,7 +22,7 @@ async function creerCampagne(type) {
     titre: 'Campagne de test',
     filieres: [],
     niveau: null,
-    date_limite: '2099-12-31',
+    date_limite: aide.dateDansDesAnnees(2, '12-31'),
     annee_universitaire: listerAnneesUniversitairesPossibles(new Date())[1],
   });
   aide.verifierSucces(reponse, 201);

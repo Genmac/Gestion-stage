@@ -8,6 +8,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const db = require('../config/db');
 const { creerPdfConvention } = require('./pdf-convention');
+const { noterErreur } = require('./journal');
 
 const DOSSIER_PDF = 'uploads/conventions';
 
@@ -449,7 +450,7 @@ async function supprimerFichierSansErreur(chemin) {
     await fs.promises.unlink(chemin);
   } catch (err) {
     if (err.code !== 'ENOENT') {
-      console.error('Fichier non supprimé :', chemin, err.message);
+      noterErreur('Fichier non supprimé : ' + chemin, err);
     }
   }
 }

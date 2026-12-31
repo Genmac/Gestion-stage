@@ -11,7 +11,23 @@ function dateDuJour() {
   return `${annee}-${mois}-${jour}`;
 }
 
-// Renvoie un message d'erreur, ou null si le texte est une vraie date AAAA-MM-JJ.
+// Une date à plus de 5 ans d'aujourd'hui est une faute de frappe (2206 au lieu de 2026) : décidé le 31 décembre.
+const ANNEES_MAXIMUM = 5;
+
+// « 2026-12-31 » décalée de 5 ans : « 2031-12-31 ». Deux dates AAAA-MM-JJ se comparent comme des textes.
+function decalerAnnees(date, nombre) {
+  return String(Number(date.slice(0, 4)) + nombre) + date.slice(4);
+}
+
+function dateTropLointaine(texte) {
+  return texte > decalerAnnees(dateDuJour(), ANNEES_MAXIMUM);
+}
+
+function dateTropAncienne(texte) {
+  return texte < decalerAnnees(dateDuJour(), -ANNEES_MAXIMUM);
+}
+
+// Renvoie un message d'erreur, ou null si le texte est une vraie date AAAA-MM-JJ, dans moins de 5 ans.
 // « nom » est le début de la phrase : « La date limite », « La date de la visite »…
 function verifierDate(texte, nom) {
   if (typeof texte !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(texte.trim())) {
@@ -29,6 +45,9 @@ function verifierDate(texte, nom) {
     date.getDate() !== jour
   ) {
     return `${nom} n'existe pas.`;
+  }
+  if (dateTropLointaine(propre)) {
+    return `${nom} est trop lointaine (plus de 5 ans) : vérifiez l'année.`;
   }
   return null;
 }
@@ -58,6 +77,8 @@ function listerAnneesUniversitairesPossibles(date) {
 }
 
 module.exports = {
+  dateTropLointaine,
+  dateTropAncienne,
   dateDuJour,
   verifierDate,
   formaterDate,
